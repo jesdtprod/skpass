@@ -1,10 +1,10 @@
 /* Shared homepage mesh and ambient lime glow across portal and admin views. */
-body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login) {
+body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login, .register-page) {
   background: radial-gradient(ellipse at 48% 12%, #a3e63512, transparent 48%), #10141a !important;
   background-attachment: fixed !important;
 }
 /* The homepage's original ambient spot, shared independently of page layout. */
-body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login)::before {
+body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login, .register-page)::before {
   content: "";
   position: fixed;
   top: 0;
@@ -33,4 +33,10 @@ body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login)::before {
 }
 body.admin-home {
   background: #10141a !important;
+}
+@media (hover: none) and (pointer: coarse) {
+  html body:is(.pass-page, .register-page)::before {
+    background: radial-gradient(ellipse 460px 400px at 50% 175px, #91df1618, transparent),
+      var(--mesh, none);
+  }
 }
