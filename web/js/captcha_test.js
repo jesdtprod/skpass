@@ -6,20 +6,21 @@ function widget(loaded = true, width = 240) {
   const container = { dataset: {}, getBoundingClientRect: () => ({ width }) };
   const scripts = [], states = [];
   const events = {};
-  let callbacks, resets = 0;
+  let callbacks, resets = 0, renders = 0, removed = 0;
   const sdk = {
     render: (_, options) => {
       callbacks = options;
-      return 0;
+      return renders++;
     },
     reset: () => resets++,
+    remove: () => removed++,
   };
   const env = { turnstile: sdk, addEventListener: (name, fn) => events[name] = fn };
   const mount = new Function(
     "globalThis",
     "document",
     "turnstile",
-    "matchMedia",
+    "ResizeObserver",
     "setTimeout",
     "clearTimeout",
     "TURNSTILE_SITE_KEY",
@@ -33,7 +34,12 @@ function widget(loaded = true, width = 240) {
       head: { append: (script) => scripts.push(script) },
     },
     sdk,
-    () => ({ matches: true }),
+    class {
+      constructor(callback) {
+        events.resize = callback;
+      }
+      observe() {}
+    },
     () => 1,
     () => {},
     "test-site-key",
@@ -48,6 +54,12 @@ function widget(loaded = true, width = 240) {
     container,
     callbacks: () => callbacks,
     resets: () => resets,
+    renders: () => renders,
+    removed: () => removed,
+    resize: (nextWidth) => {
+      width = nextWidth;
+      events.resize();
+    },
   };
 }
 
@@ -100,4 +112,22 @@ Deno.test("verification fits the actual form width and reserves the matching lay
     assertEquals(test.callbacks().size, size);
     assertEquals(test.container.dataset.size, size);
   }
+});
+
+Deno.test("responsive preview changes rebuild the widget only across its size boundary", () => {
+  const test = widget(true, 430);
+  test.env.onTurnstileLoad();
+  test.callbacks().callback("old-token");
+  test.resize(254);
+  assertEquals(test.callbacks().size, "compact");
+  assertEquals(test.api.getToken(), "");
+  assertEquals(test.removed(), 1);
+  assertEquals(test.renders(), 2);
+  test.resize(260);
+  test.resize(0);
+  assertEquals(test.renders(), 2);
+  test.resize(430);
+  assertEquals(test.callbacks().size, "flexible");
+  assertEquals(test.removed(), 2);
+  assertEquals(test.renders(), 3);
 });

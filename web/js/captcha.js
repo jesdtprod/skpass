@@ -4,18 +4,22 @@ import { TURNSTILE_SITE_KEY } from "./config.js";
 export function mountCaptcha(selector, onState = () => {}) {
   let widgetId = null;
   let token = "";
-  let state = "loading", script, timer;
+  let state = "loading", script, timer, observer;
+  const container = document.querySelector(selector);
   const setState = (next) => {
     state = next;
     onState(next);
   };
-  globalThis.onTurnstileLoad = () => {
-    clearTimeout(timer);
-    if (widgetId !== null) return;
-    setState("ready");
-    const container = document.querySelector(selector);
-    const size = container.getBoundingClientRect().width < 300 ? "compact" : "flexible";
+  function render() {
+    const width = container.getBoundingClientRect().width;
+    if (!width) return;
+    const size = width < 300 ? "compact" : "flexible";
+    if (widgetId !== null && container.dataset.size === size) return;
+    if (widgetId !== null) turnstile.remove(widgetId);
+    widgetId = null;
+    token = "";
     container.dataset.size = size;
+    setState("ready");
     widgetId = turnstile.render(selector, {
       sitekey: TURNSTILE_SITE_KEY,
       size,
@@ -37,6 +41,14 @@ export function mountCaptcha(selector, onState = () => {}) {
         setState("expired");
       },
     });
+  }
+  globalThis.onTurnstileLoad = () => {
+    clearTimeout(timer);
+    render();
+    if (!observer && typeof ResizeObserver === "function") {
+      observer = new ResizeObserver(render);
+      observer.observe(container);
+    }
   };
   function load() {
     setState("loading");

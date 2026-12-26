@@ -16,16 +16,7 @@
   --verification-height: 140px;
 }
 .captcha > div {
-  min-height: var(--verification-height);
   margin-inline: auto;
-}
-.captcha iframe {
-  display: block;
-  min-height: var(--verification-height) !important;
-  max-height: none !important;
-  margin-inline: auto;
-  border: 0;
-  flex-shrink: 0;
 }
 .verification-status {
   margin: 8px 0 12px;
