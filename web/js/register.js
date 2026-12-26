@@ -69,7 +69,7 @@ function clearRequestKey() {
 // ---- Turnstile
 const captchaMessages = {
   loading: "Loading verification...",
-  ready: "Complete the verification below.",
+  ready: "Complete the verification above.",
   verified: "Verification complete. You can submit your request.",
   expired: "Verification expired. Retry to continue.",
   error: "Verification could not load. Check your connection and retry.",

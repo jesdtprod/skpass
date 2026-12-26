@@ -19,6 +19,7 @@ export function mountCaptcha(selector, onState = () => {}) {
     widgetId = turnstile.render(selector, {
       sitekey: TURNSTILE_SITE_KEY,
       size,
+      theme: "dark",
       callback: (t) => {
         token = t;
         setState("verified");

@@ -17,7 +17,7 @@ class SKPassHeader extends HTMLElement {
     }
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = new URL("css/header.css?v=mobile-actions-2", base).href;
+    css.href = new URL("css/header.css?v=menu-3", base).href;
     // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
     const guard = document.createElement("style");
     guard.textContent = "header{display:none}";
@@ -33,17 +33,23 @@ class SKPassHeader extends HTMLElement {
         <img src="${new URL("icons/logo.webp", base).href}" width="40" height="40" alt="SKPass" />
         <span><strong>Province of Sultan Kudarat</strong><small>Digital Access &amp; Security Division</small></span>
       </a>
-      <nav aria-label="Site navigation">
-        <button class="support" type="button" commandfor="support-modal" command="show-modal" aria-controls="support-modal" aria-haspopup="dialog" aria-label="Support Desk" title="Support Desk"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 14v-3a9 9 0 0 1 18 0v3" />
-              <rect x="3" y="11" width="4" height="7" rx="2" />
-              <rect x="17" y="11" width="4" height="7" rx="2" />
-              <path d="M21 16v2a4 4 0 0 1-4 4h-3" />
-              <path d="M11 22h3" />
-            </svg><span>Support Desk</span></button>
-        <a class="staff" href="${
+      <nav aria-label="Header actions">
+        <details class="site-menu">
+          <summary aria-label="Navigation menu" title="Navigation menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
+          <div class="menu-panel">
+            <span class="menu-heading">SKPass navigation</span>
+            <nav aria-label="Site navigation">
+              <a class="menu-item" href="${base.href}">Home</a>
+              <a class="menu-item" href="${new URL("register/", base).href}">Register My Vehicle</a>
+              <a class="menu-item" href="${new URL("my-qr/", base).href}">My QR</a>
+              <a class="menu-item" href="${new URL("find/", base).href}">Find My QR</a>
+              <button class="support menu-item" type="button" commandfor="support-modal" command="show-modal" aria-controls="support-modal" aria-haspopup="dialog">Support Desk</button>
+              <a class="menu-item staff-portal" href="${
       new URL("login/", base).href
-    }" aria-label="Official Staff Portal" title="Official Staff Portal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>Official Staff Portal &rarr;</span></a>
+    }">Official Staff Portal</a>
+            </nav>
+          </div>
+        </details>
         <slot name="header-actions"></slot>
       </nav>
     </div></header>
@@ -136,9 +142,38 @@ class SKPassHeader extends HTMLElement {
     this.bind(root);
   }
 
+  disconnectedCallback() {
+    document.removeEventListener("click", this.outsideMenu);
+    this.bound = false;
+  }
+
   bind(root) {
     if (this.bound) return;
     this.bound = true;
+
+    const menu = root.querySelector(".site-menu");
+    const closeMenu = () => {
+      if (menu) menu.open = false;
+    };
+    root.addEventListener?.("keydown", (event) => {
+      if (event.key === "Escape" && menu?.open) {
+        closeMenu();
+        menu.querySelector("summary").focus();
+      }
+    });
+    root.addEventListener?.("click", (event) => {
+      if (event.target.closest?.(".menu-item")) closeMenu();
+    });
+    this.outsideMenu = (event) => {
+      if (!event.composedPath().includes(this)) closeMenu();
+    };
+    document.addEventListener("click", this.outsideMenu);
+    const current = new URL(location.href);
+    root.querySelectorAll?.(".menu-item[href]").forEach((link) => {
+      if (new URL(link.href).pathname === current.pathname) {
+        link.setAttribute("aria-current", "page");
+      }
+    });
 
     const modal = root.querySelector(".support-modal");
     const openBtn = root.querySelector(".support");

@@ -71,12 +71,6 @@ body.register-page {
   line-height: 1.8;
   max-width: 300px;
 }
-.registration-aside > div:last-child {
-  text-align: left;
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid #ffffff12;
-}
 .registration-aside a {
   font-size: 12px;
   line-height: 1.8;
@@ -216,11 +210,6 @@ body.register-page {
   .registration-description {
     max-width: 460px;
     font-size: 13px;
-  }
-  .registration-aside > div:last-child {
-    margin-top: 16px;
-    padding-top: 0;
-    border: 0;
   }
   .register-page .registration-layout [data-purpose="registration-card"] > .p-6 {
     padding: 24px 20px;
@@ -607,12 +596,6 @@ body.register-page {
   font-size: 36px;
   margin-bottom: 8px;
 }
-.registration-aside > div:last-child {
-  text-align: center;
-  margin-top: 8px;
-  padding-top: 0;
-  border: 0;
-}
 @media (max-width: 767px) {
   .registration-title {
     font-size: 32px;
@@ -753,10 +736,6 @@ body.register-page {
     text-align: left;
   }
   .registration-description,
-  .registration-aside > div:last-child {
-    text-align: left;
-    font-size: 14px;
-  }
   .register-page .registration-layout [data-purpose="registration-card"] > .p-6 {
     padding: 24px 16px;
   }

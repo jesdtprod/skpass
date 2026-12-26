@@ -6,7 +6,18 @@ const form = document.getElementById("find-form");
 const alertBox = document.getElementById("alert");
 const btn = document.getElementById("submit");
 const skeleton = document.getElementById("search-skeleton");
-const captcha = mountCaptcha("#captcha");
+const verificationMessages = {
+  loading: "Loading verification...",
+  ready: "Complete the verification above.",
+  verified: "Verification complete. You can find your pass.",
+  expired: "Verification expired. Retry to continue.",
+  error: "Verification could not load. Check your connection and retry.",
+};
+const captcha = mountCaptcha("#captcha", (state) => {
+  document.getElementById("captcha-status").textContent = verificationMessages[state];
+  document.getElementById("captcha-retry").hidden = !["error", "expired"].includes(state);
+});
+document.getElementById("captcha-retry").addEventListener("click", () => captcha.retry());
 
 const initialPlate = new URLSearchParams(location.search).get("plate");
 if (initialPlate && form?.plate) {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
-    <title>SKPass - Find my <span class="mobile-intro-accent">QR</span> | Vehicle Gate Pass</title>
+    <title>SKPass - Find my QR | Vehicle Gate Pass</title>
     <meta
       name="description"
       content="Retrieve your approved provincial vehicle gate QR pass using your registered plate number and mobile phone."
@@ -50,12 +50,6 @@
       background: rgba(6, 78, 59, 0.35);
       border: 1px solid rgba(34, 197, 94, 0.4);
       color: #bbf7d0;
-    }
-    .captcha-frame {
-      display: flex;
-      justify-content: center;
-      margin: 1rem 0;
-      min-height: 65px;
     }
     </style>
     <link rel="stylesheet" href="../css/portal.css" />
@@ -105,8 +99,6 @@
             Retrieve your approved digital gate pass using your registered plate number and mobile phone.
           </p>
         </div>
-
-        <skpass-navigation></skpass-navigation>
 
         <!-- Alert Notification Box -->
         <div id="alert" class="alert error" role="alert" hidden></div>
@@ -201,7 +193,11 @@
           </div>
 
           <!-- Turnstile Captcha Mount -->
-          <div id="captcha" class="captcha-frame captcha"></div>
+          <div id="captcha" class="captcha" tabindex="-1" aria-describedby="captcha-status"></div>
+          <p id="captcha-status" class="verification-status"
+            role="status">Loading verification...</p>
+          <button id="captcha-retry" class="verification-retry" type="button"
+            hidden>Retry verification</button>
 
           <!-- Submit Button -->
           <button
@@ -284,8 +280,6 @@
           <!-- Action Button Shimmer -->
           <div class="h-11 w-full rounded-xl sk-shimmer-brand"></div>
         </div>
-
-        <script type="module" src="../js/page-navigation.js"></script>
       </div>
     </main>
     <!-- END: MainContentContainer -->

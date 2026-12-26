@@ -126,48 +126,93 @@ nav {
 .divider {
   color: #475569;
 }
-.support {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+.site-menu {
+  position: relative;
+}
+.site-menu summary {
   display: flex;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  min-height: 44px;
-}
-.support svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-.staff {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 1px solid #33415599;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  list-style: none;
+  border: 1px solid #ffffff16;
   border-radius: var(--radius-compact);
-  font-weight: 600;
-  white-space: nowrap;
-  color: #cbd5e1;
+  background: #ffffff04;
+  color: #bdcdd7;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-.staff svg {
+.site-menu summary::-webkit-details-marker {
   display: none;
-  flex-shrink: 0;
 }
-a:hover,
-.support:hover {
-  color: #e9eef0;
+.site-menu summary:hover,
+.site-menu[open] summary {
+  color: #a3e635;
+  border-color: #a3e63555;
 }
-a:focus-visible,
-.support:focus-visible {
+.site-menu summary:focus-visible,
+.menu-item:focus-visible {
   outline: 2px solid #a3e635;
-  outline-offset: 4px;
-  border-radius: 4px;
+  outline-offset: 3px;
+}
+.site-menu summary:active,
+.menu-item:active {
+  opacity: .65;
+}
+.menu-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 50;
+  width: min(300px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid #ffffff16;
+  border-radius: var(--radius-card);
+  background: #171f24;
+  box-shadow: 0 18px 50px #0008;
+  text-align: left;
+}
+.menu-heading {
+  display: block;
+  padding: 8px 12px;
+  color: #8ca1ad;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.menu-panel nav {
+  display: grid;
+  gap: 4px;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: #dce6ec;
+  font: 500 14px/1.5 "Plus Jakarta Sans", sans-serif;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.menu-item:hover,
+.menu-item[aria-current="page"] {
+  color: #b2eb65;
+  background: #a3e6350b;
+  border-color: #a3e63526;
+}
+:host([admin]) .staff-portal,
+:host([scanner]) .staff-portal {
+  display: none;
 }
 @media (max-width: 900px) {
   .status {
@@ -181,23 +226,6 @@ a:focus-visible,
   .inner {
     gap: 12px;
   }
-  .support span {
-    display: none;
-  }
-  .support,
-  .staff {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 7px;
-    flex-shrink: 0;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-  }
   .brand {
     gap: 8px;
   }
@@ -206,12 +234,6 @@ a:focus-visible,
   }
   .brand small {
     font-size: 12px;
-  }
-  .staff svg {
-    display: block;
-  }
-  .staff span {
-    display: none;
   }
   nav {
     gap: 6px;
@@ -559,32 +581,18 @@ dialog.support-modal[open] .modal-card {
   }
 }
 
-/* Fingers need about 44px: the reach is bigger than what is drawn, and a press shows at once. */
-.brand,
-.support,
-.staff {
+/* The brand and menu keep a 44px tap target and immediate pressed feedback. */
+.brand {
   position: relative;
   touch-action: manipulation;
 }
 a:active {
   opacity: .55;
 }
-.support:active {
-  opacity: .55;
-}
 @media (pointer: coarse) {
-  .brand::after,
-  .support::after,
-  .staff::after {
+  .brand::after {
     content: "";
     position: absolute;
-    inset: -12px 0 -12px -12px;
-  }
-  /* The two buttons sit 6px apart, so each takes its half of the gap and the free side. */
-  .support::after {
-    inset: -7px -3px -7px -12px;
-  }
-  .staff::after {
-    inset: -7px -12px -7px -3px;
+    inset: 0;
   }
 }

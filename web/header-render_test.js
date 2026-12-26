@@ -20,7 +20,11 @@ Deno.test("published header includes its markup and styles without JavaScript or
     );
     assert(html.startsWith('<template shadowrootmode="open"><style>'));
     assert(html.includes("Province of Sultan Kudarat"));
-    assert(html.includes(`href="${base}login/"`));
+    for (const route of ["register/", "my-qr/", "find/", "login/"]) {
+      assert(html.includes(`href="${base}${route}"`));
+    }
+    assert(html.includes('<details class="site-menu">'));
+    assert(html.includes('aria-label="Navigation menu"'));
     assert(html.includes(`class="brand" href="${base}"`));
     assert(html.includes('commandfor="support-modal" command="show-modal"'));
     assert(html.includes('commandfor="support-modal" command="close"'));
@@ -51,10 +55,11 @@ Deno.test("prerendered header keeps support controls working without rebuilding 
     "import.meta.url",
     '"https://app.test/js/header.js"',
   );
-  new Function("HTMLElement", "document", "customElements", source)(
+  new Function("HTMLElement", "document", "customElements", "location", source)(
     class {},
     { addEventListener() {} },
     { define: (_, component) => Header = component },
+    { href: "https://app.test/" },
   );
   const header = new Header();
   header.shadowRoot = { querySelector: (selector) => controls.get(selector) };
@@ -65,4 +70,39 @@ Deno.test("prerendered header keeps support controls working without rebuilding 
   controls.get(".modal-close-btn").click();
   assertEquals(opened, 1);
   assertEquals(closed, 1);
+});
+
+Deno.test("navigation closes on Escape, outside taps and route selection", () => {
+  let Header, focused = false;
+  const handlers = {}, documentHandlers = {};
+  const menu = { open: true, querySelector: () => ({ focus: () => focused = true }) };
+  const root = {
+    querySelector: (selector) => selector === ".site-menu" ? menu : null,
+    querySelectorAll: () => [],
+    addEventListener: (name, handler) => handlers[name] = handler,
+  };
+  const source = read("js/header.js").replaceAll(
+    "import.meta.url",
+    '"https://app.test/js/header.js"',
+  );
+  new Function("HTMLElement", "document", "customElements", "location", source)(
+    class {},
+    { addEventListener: (name, handler) => documentHandlers[name] = handler },
+    { define: (_, component) => Header = component },
+    { href: "https://app.test/" },
+  );
+  const header = new Header();
+  header.shadowRoot = root;
+  header.connectedCallback();
+  handlers.keydown({ key: "Escape" });
+  assertEquals(menu.open, false);
+  assert(focused);
+  menu.open = true;
+  documentHandlers.click({ composedPath: () => [header] });
+  assertEquals(menu.open, true);
+  documentHandlers.click({ composedPath: () => [] });
+  assertEquals(menu.open, false);
+  menu.open = true;
+  handlers.click({ target: { closest: () => ({}) } });
+  assertEquals(menu.open, false);
 });

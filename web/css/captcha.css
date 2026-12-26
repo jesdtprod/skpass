@@ -1,16 +1,55 @@
 /* Let Turnstile own its iframe dimensions; reserve room for either widget size. */
 .captcha {
+  --verification-height: 65px;
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 81px;
-  padding: 8px 0;
+  min-height: calc(var(--verification-height) + 24px);
+  padding: 12px 0;
   overflow: visible;
   text-align: center;
+  border-radius: var(--radius-control, 12px);
+  background: #11181d;
+  box-shadow: inset 0 0 0 1px #ffffff12;
 }
 .captcha[data-size="compact"] {
-  min-height: 156px;
+  --verification-height: 140px;
 }
 .captcha > div {
+  min-height: var(--verification-height);
   margin-inline: auto;
+}
+.captcha iframe {
+  display: block;
+  min-height: var(--verification-height) !important;
+  max-height: none !important;
+  margin-inline: auto;
+  border: 0;
+  flex-shrink: 0;
+}
+.verification-status {
+  margin: 8px 0 12px;
+  color: #a9bbc5;
+  font: 400 14px/1.6 "Plus Jakarta Sans", sans-serif;
+}
+.verification-retry {
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid #37434b;
+  border-radius: var(--radius-control, 12px);
+  background: #11181d;
+  color: #dce6ec;
+  font: 600 14px/1.5 "Plus Jakarta Sans", sans-serif;
+  cursor: pointer;
+}
+.verification-retry[hidden] {
+  display: none;
+}
+.verification-retry:hover {
+  border-color: #a3e635;
+}
+.verification-retry:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 3px;
 }

@@ -65,6 +65,7 @@ Deno.test("verification announces loading, success, expiry and retry separately"
   assertEquals(test.api.getState(), "loading");
   test.env.onTurnstileLoad();
   assertEquals(test.callbacks().size, "compact");
+  assertEquals(test.callbacks().theme, "dark");
   assertEquals(test.api.getState(), "ready");
   test.callbacks().callback("verified-token");
   assertEquals(test.api.getState(), "verified");

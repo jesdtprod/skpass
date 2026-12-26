@@ -128,8 +128,6 @@ Deno.test("small text links are easy to tap", () => {
   const css = read("css/portal.css");
   assert(/@media \(pointer: coarse\)[\s\S]*\.tap-target::after/.test(css));
   const links = [
-    ["register/index.html", "Back to home"],
-    ["register/index.html", "Already registered on this device"],
     ["my-qr/index.html", "Find my QR"],
     ["login/index.html", "Forgot password?"],
   ];
