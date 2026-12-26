@@ -27,6 +27,11 @@ body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login, .register-
   pointer-events: none;
   opacity: .75;
   mask-image: linear-gradient(transparent, #000 100px, #000 calc(100% - 32px), transparent);
+  /* Paint with the page, even while the interactive canvas script is downloading. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' fill='none' stroke='%2386ba9e'%3E%3Cpath d='M19 0v36M0 19h36' stroke-opacity='.09'/%3E%3Cpath d='M0 1h3.5M34.5 1H36M1 0v3.5M1 34.5V36' stroke-opacity='.18'/%3E%3Ccircle cx='19' cy='19' r='1.7' stroke='none' fill='%2386ba9e' fill-opacity='.24'/%3E%3C/svg%3E");
+}
+.portal-pattern[data-pattern-ready] {
+  background-image: none;
 }
 .admin-home #content {
   background: transparent;

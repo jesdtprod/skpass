@@ -76,6 +76,7 @@ function initPortalPattern(canvas, context) {
         context.stroke();
       }
     }
+    canvas.dataset.patternReady = "";
   }
 
   function resize() {
