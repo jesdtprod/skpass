@@ -417,11 +417,8 @@ export function start(ctx) {
     }
   });
   document.addEventListener("click", (e) => {
-    if (!panel.hidden && !e.composedPath().includes(wrap)) {
-      panel.hidden = true;
-      bell.setAttribute("aria-expanded", "false");
-    }
-  });
+    if (!panel.hidden && !e.composedPath().includes(wrap)) closePanel();
+  }, true);
   panel.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closePanel();

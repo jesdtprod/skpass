@@ -74,7 +74,7 @@ Deno.test("prerendered header keeps support controls working without rebuilding 
 
 Deno.test("navigation closes on Escape, outside taps and route selection", () => {
   let Header, focused = false;
-  const handlers = {}, documentHandlers = {};
+  const handlers = {}, documentHandlers = {}, documentCapture = {};
   const menu = { open: true, querySelector: () => ({ focus: () => focused = true }) };
   const root = {
     querySelector: (selector) => selector === ".site-menu" ? menu : null,
@@ -87,19 +87,28 @@ Deno.test("navigation closes on Escape, outside taps and route selection", () =>
   );
   new Function("HTMLElement", "document", "customElements", "location", source)(
     class {},
-    { addEventListener: (name, handler) => documentHandlers[name] = handler },
+    {
+      addEventListener: (name, handler, capture) => {
+        documentHandlers[name] = handler;
+        documentCapture[name] = capture;
+      },
+    },
     { define: (_, component) => Header = component },
     { href: "https://app.test/" },
   );
   const header = new Header();
   header.shadowRoot = root;
   header.connectedCallback();
+  assertEquals(documentCapture.click, true);
   handlers.keydown({ key: "Escape" });
   assertEquals(menu.open, false);
   assert(focused);
   menu.open = true;
-  documentHandlers.click({ composedPath: () => [header] });
+  documentHandlers.click({ composedPath: () => [menu, header] });
   assertEquals(menu.open, true);
+  documentHandlers.click({ composedPath: () => [header] });
+  assertEquals(menu.open, false);
+  menu.open = true;
   documentHandlers.click({ composedPath: () => [] });
   assertEquals(menu.open, false);
   menu.open = true;

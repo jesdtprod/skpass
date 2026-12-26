@@ -143,7 +143,7 @@ class SKPassHeader extends HTMLElement {
   }
 
   disconnectedCallback() {
-    document.removeEventListener("click", this.outsideMenu);
+    document.removeEventListener("click", this.outsideMenu, true);
     this.bound = false;
   }
 
@@ -165,9 +165,9 @@ class SKPassHeader extends HTMLElement {
       if (event.target.closest?.(".menu-item")) closeMenu();
     });
     this.outsideMenu = (event) => {
-      if (!event.composedPath().includes(this)) closeMenu();
+      if (!event.composedPath().includes(menu)) closeMenu();
     };
-    document.addEventListener("click", this.outsideMenu);
+    document.addEventListener("click", this.outsideMenu, true);
     const current = new URL(location.href);
     root.querySelectorAll?.(".menu-item[href]").forEach((link) => {
       if (new URL(link.href).pathname === current.pathname) {
