@@ -114,6 +114,14 @@ const DENIAL = {
 };
 export const denialLabel = (code) => DENIAL[code] ?? "Not allowed";
 
+/** The Result cell of a movement: its warning, a missing exit scan, both, or "ok". */
+export function movementResult({ warning, missing_exit }) {
+  const parts = [];
+  if (warning) parts.push(warning.replaceAll("_", " "));
+  if (missing_exit) parts.push("No exit scan");
+  return parts.length ? { cls: "warning", label: parts.join(", ") } : { cls: "ok", label: "ok" };
+}
+
 /** Items that need a person, in priority order. Each: { tone, text, href, cta }. */
 export function attentionItems({ pending, oldestPendingMs, warnings, blocked, longInside }) {
   const out = [];

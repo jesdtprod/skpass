@@ -8,11 +8,22 @@ import {
   greeting,
   hourBuckets,
   localParts,
+  movementResult,
   pct,
   peakHour,
   relTime,
   trend,
 } from "./dashboard-calc.js";
+
+Deno.test("movementResult names warnings and entries without an exit scan", () => {
+  assertEquals(movementResult({ missing_exit: true }), { cls: "warning", label: "No exit scan" });
+  assertEquals(movementResult({ warning: "double_in" }), { cls: "warning", label: "double in" });
+  assertEquals(
+    movementResult({ warning: "double_in", missing_exit: true }).label,
+    "double in, No exit scan",
+  );
+  assertEquals(movementResult({}), { cls: "ok", label: "ok" });
+});
 
 Deno.test("greeting by hour", () => {
   assertEquals(greeting(8), "Good morning");

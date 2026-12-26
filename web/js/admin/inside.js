@@ -24,7 +24,7 @@ export async function render(root, ctx) {
     h(
       "p",
       { class: "sub" },
-      "Vehicles whose last scan was an entry. Updates every 30 seconds. ",
+      "Vehicles that entered today and have not left. The list starts empty at midnight. ",
       count,
     ),
     box,

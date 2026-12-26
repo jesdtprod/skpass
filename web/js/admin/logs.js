@@ -1,3 +1,4 @@
+import { movementResult } from "./dashboard-calc.js";
 import { tableSkeleton } from "./skeleton.js";
 import { addDays, downloadText, fmtTime, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
 
@@ -5,7 +6,7 @@ const PAGE = 50;
 const EXPORT_PAGE = 1000;
 const EXPORT_MAX = 10000;
 const SELECT =
-  "id,direction,result,warning,scanned_at,vehicles!inner(plate,owner_name,category),gates(name),profiles:scanned_by(full_name)";
+  "id,direction,result,warning,missing_exit,scanned_at,vehicles!inner(plate,owner_name,category),gates(name),profiles:scanned_by(full_name)";
 
 export async function render(root, ctx) {
   const today = todayLocal();
@@ -26,7 +27,14 @@ export async function render(root, ctx) {
     to: h("input", { type: "date", value: f.to }),
     gate: h("select", {}, sel([["", "All gates"], ...(gates ?? []).map((g) => [g.id, g.name])])),
     direction: h("select", {}, sel([["", "In & out"], ["IN", "IN only"], ["OUT", "OUT only"]])),
-    result: h("select", {}, sel([["", "All results"], ["ok", "OK"], ["warning", "Warnings"]])),
+    result: h(
+      "select",
+      {},
+      sel([["", "All results"], ["ok", "OK"], ["warning", "Warnings"], [
+        "missing_exit",
+        "No exit scan",
+      ]]),
+    ),
     plate: h("input", { type: "search", placeholder: "Plate", "aria-label": "Plate" }),
   };
   const box = h(
@@ -69,7 +77,8 @@ export async function render(root, ctx) {
     if (f.to) q = q.lt("scanned_at", new Date(`${addDays(f.to, 1)}T00:00:00`).toISOString());
     if (f.gate) q = q.eq("gate_id", f.gate);
     if (f.direction) q = q.eq("direction", f.direction);
-    if (f.result) q = q.eq("result", f.result);
+    if (f.result === "missing_exit") q = q.is("missing_exit", true);
+    else if (f.result) q = q.eq("result", f.result);
     const p = safeTerm(f.plate);
     if (p) q = q.ilike("vehicles.plate", `%${p}%`);
     return q;
@@ -90,6 +99,7 @@ export async function render(root, ctx) {
     }
     const tbody = h("tbody");
     for (const r of data) {
+      const res = movementResult(r);
       tbody.append(h(
         "tr",
         {},
@@ -98,13 +108,7 @@ export async function render(root, ctx) {
         h("td", {}, r.vehicles.owner_name),
         h("td", { class: "cat" }, r.vehicles.category),
         h("td", {}, pill(r)),
-        h(
-          "td",
-          {},
-          r.warning
-            ? h("span", { class: "st warning", title: r.warning }, r.warning.replaceAll("_", " "))
-            : h("span", { class: "st ok" }, "ok"),
-        ),
+        h("td", {}, h("span", { class: `st ${res.cls}` }, res.label)),
         h("td", {}, gateOf(r)),
         h("td", {}, r.profiles?.full_name ?? ""),
       ));
@@ -175,6 +179,7 @@ export async function render(root, ctx) {
       "Direction",
       "Result",
       "Warning",
+      "Missing exit",
       "Gate",
       "Guard",
     ]];
@@ -194,6 +199,7 @@ export async function render(root, ctx) {
           r.direction,
           r.result,
           r.warning ?? "",
+          r.missing_exit ? "yes" : "",
           gateOf(r),
           r.profiles?.full_name ?? "",
         ]);
