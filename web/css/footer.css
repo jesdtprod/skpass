@@ -229,9 +229,7 @@ a:focus-visible {
     line-height: 1.5;
   }
   .footer-links {
-    gap: 8px;
-    padding-top: 8px;
-    border-top: 1px solid #ffffff12;
+    display: none;
   }
   .legal {
     max-width: 38ch;

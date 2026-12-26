@@ -6,7 +6,7 @@ class SKPassFooter extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
-    stylesheet.href = new URL("../css/footer.css?v=mobile-footer-2", import.meta.url).href;
+    stylesheet.href = new URL("../css/footer.css?v=mobile-footer-3", import.meta.url).href;
     // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
     const guard = document.createElement("style");
     guard.textContent = "footer{display:none}";
