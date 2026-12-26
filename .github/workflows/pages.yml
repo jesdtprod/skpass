@@ -2,10 +2,9 @@ name: Deploy to GitHub Pages
 
 on:
   push:
+    # Every push: GitHub's own branch build (if it is still on) runs on every push too, and
+    # would otherwise be left live in place of web/.
     branches: [main]
-    paths:
-      - "web/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -39,6 +38,10 @@ jobs:
       - run: |
           sed -i "s/skpass-shell-v[0-9]*/skpass-shell-${GITHUB_SHA::8}/" web/sw.js
           grep -q "skpass-shell-${GITHUB_SHA::8}" web/sw.js
+      # With Settings > Pages > Source on "Deploy from a branch", GitHub also publishes the whole
+      # repository. The deploy that ends last stays live, so wait until that one is done.
+      # Set the source to "GitHub Actions" and this wait can go.
+      - run: sleep 90
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

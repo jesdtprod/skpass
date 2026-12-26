@@ -95,7 +95,9 @@ turn notifications on again (old subscriptions are bound to the old key).
 ## Deploying a change
 
 1. `deno task check` (format, lint and tests) must pass; the GitHub workflow runs it too.
-2. Push to `main`. GitHub Pages publishes `web/`.
+2. Push to `main`. GitHub Pages publishes `web/`. In the repository, set **Settings > Pages >
+   Source** to **GitHub Actions**. On "Deploy from a branch" GitHub publishes the whole repository
+   as well, and whichever deploy ends last stays live.
 3. Database changes are migrations in `supabase/migrations/`: `npx supabase db push --remote`.
 4. Function changes: `npx supabase functions deploy <name> --use-api`.
 5. Phones keep the whole app saved. Every deploy renames that saved copy (no need to edit `CACHE` in

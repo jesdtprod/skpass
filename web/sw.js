@@ -3,6 +3,9 @@
 // Every deploy gets a new name (.github/workflows/pages.yml puts the commit id here), so phones
 // replace all the saved files together instead of mixing an old file with a new one.
 const CACHE = "skpass-shell-v28";
+// A name the deploy did not replace (a copy served straight from the repository) never changes,
+// so that copy also has to fetch newer files as it goes.
+const UNSTAMPED = /-v\d+$/.test(CACHE);
 // Editing on your own computer: always take the fresh file.
 const DEV = self.location.hostname === "localhost";
 const SHELL = [
@@ -163,7 +166,13 @@ self.addEventListener("fetch", (event) => {
     return network.catch(offline);
   };
 
-  event.respondWith(DEV ? download() : saved().then((hit) => hit ?? download()));
+  event.respondWith(
+    DEV ? download() : saved().then((hit) => {
+      if (!hit) return download();
+      if (UNSTAMPED) download();
+      return hit;
+    }),
+  );
 });
 
 // ---------------------------------------------------------------- Web Push

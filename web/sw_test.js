@@ -5,7 +5,9 @@ const read = (path) => Deno.readTextFileSync(new URL(path, root));
 const source = read("sw.js");
 
 /** Run sw.js with a fake worker environment and return its event handlers. */
-function loadWorker({ cached = {}, network, saving = Promise.resolve(), host = "app.test" }) {
+function loadWorker(
+  { cached = {}, network, saving = Promise.resolve(), host = "app.test", deployed = true },
+) {
   const handlers = {};
   const stored = new Map(Object.entries(cached));
   const caches = {
@@ -32,7 +34,9 @@ function loadWorker({ cached = {}, network, saving = Promise.resolve(), host = "
     registration: { scope: "https://app.test/" },
     addEventListener: (name, fn) => handlers[name] = fn,
   };
-  new Function("self", "caches", "fetch", source)(self, caches, network);
+  // The deploy workflow swaps the version number for the commit id.
+  const code = deployed ? source.replace(/skpass-shell-v\d+/, "skpass-shell-abcd1234") : source;
+  new Function("self", "caches", "fetch", code)(self, caches, network);
   return { handlers, stored };
 }
 
@@ -63,6 +67,19 @@ Deno.test("a saved page or file is shown at once, without using the network", as
     await done();
     assertEquals(calls, 0, path);
   }
+});
+
+Deno.test("a copy the deploy never renamed still picks up newer files", async () => {
+  // Served straight from the repository, its cache name never changes.
+  const worker = loadWorker({
+    deployed: false,
+    cached: { "https://app.test/js/a.js": "saved" },
+    network: slow("new", 50),
+  });
+  const { body, done } = await get(worker, "js/a.js");
+  assertEquals(body, "saved");
+  await done();
+  assertEquals(worker.stored.get("https://app.test/js/a.js"), "new");
 });
 
 Deno.test("a saved file answers for the same file with a ?v= or ?plate= address", async () => {
@@ -98,6 +115,14 @@ Deno.test("every deploy saves the app under a new name", () => {
     replace.replace("${GITHUB_SHA::8}", "abcd1234"),
   );
   assert(stamped.includes('const CACHE = "skpass-shell-abcd1234";'), "the stamp did not apply");
+});
+
+Deno.test("the deployed web/ folder is always the version left live", () => {
+  // GitHub may also publish the repository root on every push; this deploy has to run for
+  // every push too, and finish after that one.
+  const workflow = read("../.github/workflows/pages.yml");
+  assert(!/^\s*paths:/m.test(workflow), "some pushes skip the deploy");
+  assert(/sleep \d\d+/.test(workflow), "the deploy no longer waits for the branch build");
 });
 
 Deno.test("saving a copy never holds the page back", async () => {
