@@ -1,0 +1,16 @@
+/* Let Turnstile own its iframe dimensions; reserve room for either widget size. */
+.captcha {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 81px;
+  padding: 8px 0;
+  overflow: visible;
+  text-align: center;
+}
+.captcha[data-size="compact"] {
+  min-height: 156px;
+}
+.captcha > div {
+  margin-inline: auto;
+}

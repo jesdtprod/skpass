@@ -14,6 +14,7 @@ const SHELL = [
   "./css/base.css",
   "./css/portal.css",
   "./css/mobile-intro.css",
+  "./css/captcha.css",
   "./js/config.js",
   "./js/pwa.js",
   "./js/footer.js",

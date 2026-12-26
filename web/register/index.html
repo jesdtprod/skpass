@@ -51,11 +51,6 @@
       content: "\2022";
       color: #ef4444;
     }
-
-    /* Cloudflare Turnstile dark container center */
-    .captcha iframe {
-      margin: 0 auto;
-    }
     </style>
     <link rel="stylesheet" href="../css/form-controls.css?v=1" />
     <link rel="stylesheet" href="../css/control-shapes.css" />
@@ -63,6 +58,7 @@
     <link rel="stylesheet" href="../css/tw/register.css?v=static-1" />
     <link rel="stylesheet" href="../css/modal-system.css" />
     <link rel="stylesheet" href="../css/mobile-intro.css" />
+    <link rel="stylesheet" href="../css/captcha.css" />
   </head>
   <body
     class="site-theme register-page text-slate-200 min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white antialiased"
@@ -575,7 +571,7 @@
                     class="field-hint">Check your details and complete verification to submit.</p>
                   <!-- Cloudflare Turnstile Captcha Container -->
                   <div class="field">
-                    <div id="captcha" class="captcha flex justify-center py-2" tabindex="-1"
+                    <div id="captcha" class="captcha" tabindex="-1"
                       aria-describedby="captcha-status"></div>
                     <p id="captcha-status" class="field-hint"
                       role="status">Loading verification...</p>

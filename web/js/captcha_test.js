@@ -2,7 +2,8 @@ import { assertEquals } from "jsr:@std/assert@1";
 
 const source = Deno.readTextFileSync(new URL("./captcha.js", import.meta.url))
   .replace(/^import .*;\r?$/gm, "").replace(/^export /gm, "");
-function widget(loaded = true) {
+function widget(loaded = true, width = 240) {
+  const container = { dataset: {}, getBoundingClientRect: () => ({ width }) };
   const scripts = [], states = [];
   const events = {};
   let callbacks, resets = 0;
@@ -27,6 +28,7 @@ function widget(loaded = true) {
     env,
     {
       readyState: loaded ? "complete" : "loading",
+      querySelector: () => container,
       createElement: () => ({ remove() {} }),
       head: { append: (script) => scripts.push(script) },
     },
@@ -37,7 +39,16 @@ function widget(loaded = true) {
     "test-site-key",
   );
   const api = mount("#captcha", (state) => states.push(state));
-  return { api, env, scripts, states, events, callbacks: () => callbacks, resets: () => resets };
+  return {
+    api,
+    env,
+    scripts,
+    states,
+    events,
+    container,
+    callbacks: () => callbacks,
+    resets: () => resets,
+  };
 }
 
 Deno.test("verification starts after page load so it cannot hold page navigation open", () => {
@@ -74,4 +85,18 @@ Deno.test("verification exposes a script-load error and can retry", () => {
   test.api.retry();
   assertEquals(test.scripts.length, 2);
   assertEquals(test.api.getState(), "loading");
+});
+
+Deno.test("verification fits the actual form width and reserves the matching layout", () => {
+  for (
+    const [width, size] of [[240, "compact"], [299, "compact"], [300, "flexible"], [
+      600,
+      "flexible",
+    ]]
+  ) {
+    const test = widget(true, width);
+    test.env.onTurnstileLoad();
+    assertEquals(test.callbacks().size, size);
+    assertEquals(test.container.dataset.size, size);
+  }
 });

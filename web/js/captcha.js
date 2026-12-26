@@ -13,9 +13,12 @@ export function mountCaptcha(selector, onState = () => {}) {
     clearTimeout(timer);
     if (widgetId !== null) return;
     setState("ready");
+    const container = document.querySelector(selector);
+    const size = container.getBoundingClientRect().width < 300 ? "compact" : "flexible";
+    container.dataset.size = size;
     widgetId = turnstile.render(selector, {
       sitekey: TURNSTILE_SITE_KEY,
-      size: matchMedia("(max-width: 380px)").matches ? "compact" : "flexible",
+      size,
       callback: (t) => {
         token = t;
         setState("verified");

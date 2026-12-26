@@ -680,7 +680,6 @@ body.register-page {
 }
 .registration-review #captcha {
   max-width: 100%;
-  min-height: 65px;
 }
 .registration-secondary,
 .registration-primary {
@@ -771,8 +770,8 @@ body.register-page {
     display: none;
   }
 }
-@media (max-width: 380px) {
-  .registration-review #captcha {
-    min-height: 140px;
+@media (min-width: 1024px) {
+  .register-page #phone-hint {
+    display: none;
   }
 }
