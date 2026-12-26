@@ -5,7 +5,7 @@ class SKPassFooter extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
-    stylesheet.href = new URL("../css/footer.css?v=copyright-5", import.meta.url).href;
+    stylesheet.href = new URL("../css/footer.css?v=copyright-6", import.meta.url).href;
     // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
     const guard = document.createElement("style");
     guard.textContent = "footer{display:none}";
@@ -13,7 +13,7 @@ class SKPassFooter extends HTMLElement {
     root.append(stylesheet);
     const template = document.createElement("template");
     template.innerHTML =
-      `<footer><div class="inner"><p class="legal">Copyright <strong>&copy; STM SoftDev Team . All rights reserved.</strong></p></div></footer>`;
+      `<footer><div class="inner"><p class="legal"><span class="legal-mark" aria-hidden="true"></span><span class="legal-copy">Copyright &copy; <strong>STM SoftDev Team</strong></span><span class="legal-sep" aria-hidden="true">&middot;</span><span class="legal-rights">All rights reserved.</span></p></div></footer>`;
     root.append(template.content.cloneNode(true));
   }
 }

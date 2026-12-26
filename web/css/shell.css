@@ -6,10 +6,13 @@ skpass-header {
 }
 skpass-footer {
   display: block;
-  min-height: calc(50px + env(safe-area-inset-bottom, 0px));
+  min-height: calc(52px + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 640px) {
   skpass-header {
     min-height: 76px;
+  }
+  skpass-footer {
+    min-height: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 }
