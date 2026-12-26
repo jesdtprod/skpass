@@ -90,7 +90,7 @@ a {
 .brand strong {
   display: block;
   line-height: 1.25;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.025em;
   font-weight: 600;
 }
