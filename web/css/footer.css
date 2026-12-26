@@ -183,29 +183,61 @@ a:focus-visible {
 }
 @media (max-width: 639px) {
   footer {
-    padding: 12px 16px;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .inner {
+    max-width: 360px;
+    align-items: stretch;
+    gap: 12px;
   }
   /* A wrapped row of "a | b | c" leaves dangling dividers: use a tidy 2x2 grid instead. */
   nav {
     display: grid;
-    grid-template-columns: repeat(2, auto);
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+  nav > a {
     justify-content: center;
-    justify-items: center;
-    gap: 4px 28px;
+    padding: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: center;
   }
   .divider {
     display: none;
   }
   .brand {
-    gap: 8px;
+    justify-content: center;
+    gap: 10px;
+  }
+  .footer-logo {
+    width: 36px;
+    height: 36px;
   }
   .brand strong,
   .brand small {
     font-size: 12px;
   }
+  .brand strong {
+    color: #e9eef0;
+    font-size: 13px;
+  }
+  .brand small {
+    max-width: 30ch;
+    line-height: 1.5;
+  }
+  .footer-links {
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #ffffff12;
+  }
   .legal {
-    margin-top: 4px;
-    padding-top: 0;
+    max-width: 38ch;
+    margin: 0 auto;
+    line-height: 1.6;
+    text-wrap: balance;
   }
 }
 
