@@ -65,6 +65,7 @@ const g2d = canvas.getContext("2d", { willReadFrequently: true });
 // allowOffline: a guard must be able to open the scanner with no signal.
 const { user, profile } = await requireStaff(["guard", "admin"], { allowOffline: true });
 $("who").textContent = profile.full_name;
+$("session-card")?.classList.remove("is-loading");
 
 const store = await openStore();
 const queue = createQueue(store);
@@ -76,6 +77,32 @@ function setBanner(msg) {
   banner.textContent = msg;
   banner.hidden = !msg;
 }
+
+function updateNetworkBadge({ pending = 0, isSyncing = false } = {}) {
+  const online = navigator.onLine;
+  document.body.classList.toggle("is-offline", !online);
+  const pill = $("net-status");
+  if (!pill) return;
+  const state = !online ? "offline" : isSyncing ? "syncing" : pending > 0 ? "queued" : "online";
+  pill.dataset.state = state;
+  $("net-label").textContent = !online
+    ? "Offline Mode"
+    : isSyncing
+    ? "Syncing Queue"
+    : pending > 0
+    ? `${pending} Queued`
+    : "Online";
+  $("net-detail").textContent = !online
+    ? pending > 0
+      ? `${pending} scan${pending === 1 ? "" : "s"} saved locally`
+      : "Local queue active"
+    : isSyncing
+    ? "Uploading saved scans…"
+    : pending > 0
+    ? "Ready to upload"
+    : "Live gate verification";
+}
+updateNetworkBadge();
 
 // ---- gate list: cached so the scanner can start offline
 const GATES_KEY = "skpass.gates.v1";
@@ -104,7 +131,10 @@ async function loadGates() {
   } else {
     list = cachedGates();
     usedCache = !!list;
-    if (!list) return setBanner("Could not load gates. Check your connection.");
+    if (!list) {
+      $("gate-card")?.classList.remove("is-loading");
+      return setBanner("Could not load gates. Check your connection.");
+    }
   }
   for (const g of list) {
     const lane = g.direction_mode === "in"
@@ -129,6 +159,7 @@ async function loadGates() {
   if (list.length === 0) {
     setBanner("No gate is assigned to your account. Ask an administrator to assign one.");
   } else if (usedCache) setBanner("Offline: using the gate list saved on this device.");
+  $("gate-card")?.classList.remove("is-loading");
   updateStart();
 }
 function updateStart() {
@@ -664,9 +695,11 @@ async function refreshBar(override = {}) {
   });
   bar.hidden = !s.visible;
   bar.dataset.tone = s.tone;
+  bar.classList.toggle("is-syncing", syncing);
   $("sync-text").textContent = s.text;
   $("sync-now").hidden = !s.canSync;
   $("sync-retry").hidden = !s.canRetry;
+  updateNetworkBadge({ pending: override.pending ?? c.pending, isSyncing: syncing });
 }
 
 const fmtTime = (iso) =>
@@ -684,6 +717,8 @@ async function refreshHistory() {
   const list = $("synclist");
   list.replaceChildren();
   $("synchist").hidden = h.length === 0;
+  const countEl = $("synchist-count");
+  if (countEl) countEl.textContent = String(h.length);
   for (const e of h.slice(0, HISTORY_SHOWN)) {
     const li = document.createElement("li");
     li.dataset.result = e.result;
@@ -797,22 +832,27 @@ function showResult(r, fromServer = false) {
   }
   list.hidden = !(r.list?.length);
   const photo = $("ov-photo");
+  const media = $("ov-media");
+  const loadingPhoto = !!(fromServer && v?.photo_path);
   photo.hidden = true;
   photo.removeAttribute("src");
   photo.alt = v?.plate ? `Registered vehicle ${v.plate}` : "Registered vehicle";
+  media.classList.toggle("is-photo-loading", loadingPhoto);
   $("ov-photo-empty").hidden = false;
-  $("ov-photo-status").textContent = fromServer && v?.photo_path
+  $("ov-photo-status").textContent = loadingPhoto
     ? "Loading vehicle photo…"
     : r.offline
     ? "Photos need a connection"
     : "No vehicle photo provided";
   photo.onload = () => {
     if (version !== resultVersion || overlay.hidden) return;
+    media.classList.remove("is-photo-loading");
     photo.hidden = false;
     $("ov-photo-empty").hidden = true;
   };
   photo.onerror = () => {
     if (version !== resultVersion) return;
+    media.classList.remove("is-photo-loading");
     photo.hidden = true;
     $("ov-photo-empty").hidden = false;
     $("ov-photo-status").textContent = "Vehicle photo unavailable";
@@ -830,10 +870,14 @@ function showResult(r, fromServer = false) {
       if (data?.signedUrl) {
         photo.src = data.signedUrl;
       } else {
+        media.classList.remove("is-photo-loading");
         $("ov-photo-status").textContent = "Vehicle photo unavailable";
       }
     }).catch(() => {
-      if (version === resultVersion) $("ov-photo-status").textContent = "Vehicle photo unavailable";
+      if (version === resultVersion) {
+        media.classList.remove("is-photo-loading");
+        $("ov-photo-status").textContent = "Vehicle photo unavailable";
+      }
     });
   }
   clearTimeout(overlayTimer);

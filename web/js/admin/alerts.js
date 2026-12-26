@@ -20,6 +20,27 @@ import { fmtTime, h, toast } from "./util.js";
 const DEDUPE_MS = 60_000;
 const POLL_MS = 30_000;
 
+function svgIcon(paths, strokeWidth = "1.9") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [key, value] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": strokeWidth,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(key, value);
+  for (const d of Array.isArray(paths) ? paths : [paths]) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 export function start(ctx) {
   const seen = new Map(); // key -> time, so Realtime + push for the same event sound once
   const state = { live: "connecting", unread: 0 };
@@ -181,21 +202,7 @@ export function start(ctx) {
     },
     els.dot = h("span", { class: "al-dot", hidden: true }),
   );
-  const bellIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (
-    const [key, value] of Object.entries({
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "1.7",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-      "aria-hidden": "true",
-    })
-  ) bellIcon.setAttribute(key, value);
-  const bellPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  bellPath.setAttribute("d", "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4");
-  bellIcon.append(bellPath);
+  const bellIcon = svgIcon("M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4", "1.8");
   bell.prepend(bellIcon);
   const live = (els.live = h("p", { class: "al-live" }));
   const soundBox = h("input", { type: "checkbox", id: "al-sound" });
@@ -224,16 +231,21 @@ export function start(ctx) {
       ),
       soundBox,
     ),
-    h("button", {
-      class: "al-btn ghost",
-      type: "button",
-      onclick: async () => {
-        await unlockAudio();
-        if (await playAlert("new_registration", { force: true }) < 0) {
-          toast("Your browser blocked audio. Interact with this page and try again.", "error");
-        }
+    h(
+      "button",
+      {
+        class: "al-btn ghost",
+        type: "button",
+        onclick: async () => {
+          await unlockAudio();
+          if (await playAlert("new_registration", { force: true }) < 0) {
+            toast("Your browser blocked audio. Interact with this page and try again.", "error");
+          }
+        },
       },
-    }, "Test alert sound"),
+      svgIcon(["M11 5 6 9H2v6h4l5 4V5Z", "M15.54 8.46a5 5 0 0 1 0 7.07"], "1.9"),
+      h("span", {}, "Test alert sound"),
+    ),
     h(
       "div",
       { class: "al-device" },
@@ -249,15 +261,22 @@ export function start(ctx) {
     ),
   );
   soundBox.setAttribute("role", "switch");
+  const tabBadge = (els.tabBadge = h("span", { class: "al-tab-badge", hidden: true }));
   const inboxTab = h(
     "button",
     { class: "al-tab", type: "button", "aria-pressed": "true" },
-    "Notifications",
+    svgIcon("M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4", "1.9"),
+    h("span", {}, "Notifications"),
+    tabBadge,
   );
   const settingsTab = h(
     "button",
     { class: "al-tab", type: "button", "aria-pressed": "false" },
-    "Settings",
+    svgIcon([
+      "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+      "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
+    ], "1.8"),
+    h("span", {}, "Settings"),
   );
   function selectTab(showSettings) {
     feed.hidden = showSettings;
@@ -271,20 +290,7 @@ export function start(ctx) {
     panel.hidden = true;
     bell.setAttribute("aria-expanded", "false");
   }
-  const closeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (
-    const [key, value] of Object.entries({
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "2.2",
-      "stroke-linecap": "round",
-      "aria-hidden": "true",
-    })
-  ) closeIcon.setAttribute(key, value);
-  const closePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  closePath.setAttribute("d", "M6 6l12 12M18 6L6 18");
-  closeIcon.append(closePath);
+  const closeIcon = svgIcon("M6 6l12 12M18 6L6 18", "2.1");
   const close = h("button", {
     class: "al-close",
     type: "button",
@@ -302,6 +308,7 @@ export function start(ctx) {
       class: "al-panel",
       id: "admin-notifications",
       role: "dialog",
+      tabindex: "-1",
       "aria-labelledby": "al-heading",
       hidden: true,
     },
@@ -310,9 +317,18 @@ export function start(ctx) {
       { class: "al-panel-heading" },
       h(
         "div",
-        {},
-        h("h3", { id: "al-heading" }, "Notifications"),
-        h("p", { class: "al-note" }, "Registration updates and device preferences"),
+        { class: "al-head-info" },
+        h(
+          "span",
+          { class: "al-head-icon", "aria-hidden": "true" },
+          svgIcon("M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4", "1.9"),
+        ),
+        h(
+          "div",
+          { class: "al-head-copy" },
+          h("h3", { id: "al-heading" }, "Notifications"),
+          h("p", { class: "al-note" }, "Registration updates and device preferences"),
+        ),
       ),
       close,
     ),
@@ -398,21 +414,37 @@ export function start(ctx) {
           ? h(
             "a",
             { class: "al-view-all", href: "#/pending", onclick: closePanel },
-            "View all approvals →",
+            h("span", {}, "View all approvals"),
+            svgIcon("m9 18 6-6-6-6", "2"),
           )
           : h(
-            "p",
+            "div",
             { class: "al-empty" },
-            "You're all caught up. No registrations are waiting for approval.",
+            h(
+              "span",
+              { class: "al-empty-icon", "aria-hidden": "true" },
+              svgIcon(["M22 11.08V12a10 10 0 1 1-5.93-9.14", "m9 11 3 3L22 4"], "1.9"),
+            ),
+            h("strong", { class: "al-empty-title" }, "You're all caught up"),
+            h("p", { class: "al-empty-desc" }, "No registrations are waiting for approval."),
           ),
       );
     } catch {
       if (request === feedRequest) {
         feed.replaceChildren(
           h(
-            "p",
-            { class: "al-empty" },
-            "Unable to load registrations. Reopen this panel to try again.",
+            "div",
+            { class: "al-empty is-error" },
+            h(
+              "span",
+              { class: "al-empty-icon", "aria-hidden": "true" },
+              svgIcon(
+                ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z", "M12 8v4", "M12 16h.01"],
+                "1.9",
+              ),
+            ),
+            h("strong", { class: "al-empty-title" }, "Unable to load registrations"),
+            h("p", { class: "al-empty-desc" }, "Reopen this panel to try again."),
           ),
         );
       }
@@ -433,7 +465,7 @@ export function start(ctx) {
     if (!panel.hidden) {
       loadNotifications();
       syncPush();
-      inboxTab.focus();
+      panel.focus({ preventScroll: true });
     }
   });
   document.addEventListener("click", (e) => {
@@ -460,6 +492,8 @@ export function start(ctx) {
     els.live.dataset.state = state.live;
     els.dot.hidden = state.unread === 0;
     els.dot.textContent = state.unread > 9 ? "9+" : String(state.unread || "");
+    els.tabBadge.hidden = state.unread === 0;
+    els.tabBadge.textContent = state.unread > 9 ? "9+" : String(state.unread || "");
     bell.title = state.unread
       ? `${state.unread} unread notification${state.unread === 1 ? "" : "s"}`
       : "Notifications and settings";

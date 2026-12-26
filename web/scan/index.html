@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Scanner · SKPass</title>
-    <meta name="theme-color" content="#2b2f33" />
+    <meta name="theme-color" content="#0d1218" />
     <link rel="manifest" href="../manifest.webmanifest" />
     <link rel="icon" type="image/png" href="../icons/favicon-32.png?v=fullcolor-2" sizes="32x32" />
     <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png?v=fullcolor-2" />
@@ -14,95 +14,187 @@
     <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/scanner-workspace.css" />
     <link rel="stylesheet" href="../css/modal-system.css" />
-    <link rel="stylesheet" href="../css/mobile-intro.css" />
   </head>
   <body class="site-theme scan-page">
-    <div id="banner" class="banner" role="status" hidden></div>
-    <div id="syncbar" class="syncbar" role="status" aria-live="polite" hidden>
-      <span id="sync-text"></span>
-      <button id="sync-now" class="syncbtn" type="button" hidden>Sync now</button>
-      <button id="sync-retry" class="syncbtn" type="button" hidden>Retry</button>
+    <div class="scanner-alerts">
+      <div id="banner" class="banner" role="status" hidden></div>
+      <div id="syncbar" class="syncbar" role="status" aria-live="polite" hidden>
+        <span class="syncbar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        </span>
+        <span id="sync-text" class="syncbar-text"></span>
+        <div class="syncbar-actions">
+          <button id="sync-now" class="syncbtn" type="button" hidden>Sync now</button>
+          <button id="sync-retry" class="syncbtn" type="button" hidden>Retry</button>
+        </div>
+      </div>
     </div>
 
     <main class="stage">
-      <div class="scanner-intro mobile-intro">
-        <img class="scanner-brand-logo mobile-intro-logo" src="../icons/logo.webp" width="48"
-          height="48"
-          alt="SKPass" />
-        <div class="scanner-intro-copy">
-          <span class="scanner-eyebrow mobile-intro-eyebrow">Gate control</span>
-          <h1
-            class="mobile-intro-title">Vehicle Pass <span class="mobile-intro-accent">Scanner</span></h1>
-          <p
-            class="mobile-intro-description">Choose your assigned gate and scan a vehicle's QR pass.</p>
+      <header class="scanner-topbar">
+        <div class="scanner-intro">
+          <div class="scanner-intro-copy">
+            <span class="scanner-eyebrow">Gate control terminal</span>
+            <h1>Vehicle Pass <span>Scanner</span></h1>
+          </div>
         </div>
-      </div>
+        <div id="net-status" class="net-pill" data-state="online" role="status" aria-live="polite">
+          <span class="net-dot" aria-hidden="true"></span>
+          <span class="net-copy">
+            <strong id="net-label">Online</strong>
+            <small id="net-detail">Live gate verification</small>
+          </span>
+        </div>
+      </header>
+
       <section class="scanner-workspace" aria-label="Gate scanner">
-        <div class="scanner-session">
-          <span class="session-icon"
-            aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4Z"/><path d="m8 12 3 3 5-6"/></svg></span>
-          <div><span class="scanner-label">Signed in as:</span><span id="who" class="who"></span></div>
-          <button id="signout" class="scanner-signout"
-            type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v9m6.36-6.36a9 9 0 1 1-12.72 0" stroke-linecap="round" stroke-linejoin="round"/></svg>Sign out</button>
+        <div class="scanner-gate is-loading" id="gate-card">
+          <label class="scanner-label" for="gate">Assigned Gate</label>
+          <div class="gate-control">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              aria-hidden="true">
+              <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21V10h6v11" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+            <select id="gate"><option value="">Loading assigned gates…</option></select>
+          </div>
         </div>
-        <div class="scanner-gate">
-          <label class="scanner-label" for="gate">Assigned Gate:</label>
-          <div
-            class="gate-control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21V10h6v11" stroke-linecap="round" stroke-linejoin="round"/></svg><select id="gate"><option value="">Loading assigned gates…</option></select></div>
-          <p id="readiness" class="scan-readiness" hidden></p>
-        </div>
-        <div
-          class="scanner-camera-heading"><h2>QR Scanner</h2><span id="camera-status" class="camera-status" role="status">Camera off</span></div>
+
         <div class="viewport">
+          <span id="camera-status" class="camera-status" role="status">Camera off</span>
           <video id="video" playsinline muted aria-label="Live scanner camera"></video>
           <div class="camera-idle">
-            <span class="camera-idle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10"/></svg></span>
-            <strong>Ready when you are</strong><span>Start the camera to scan a vehicle pass.</span>
+            <span class="camera-idle-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" />
+              </svg>
+            </span>
+            <strong>Ready when you are</strong>
+            <span>Select an assigned gate and start the camera to scan a vehicle pass.</span>
           </div>
-          <div class="reticle" aria-hidden="true"></div>
-          <span class="camera-live-hint">Position the QR inside the frame</span>
+          <div class="reticle" aria-hidden="true">
+            <span class="reticle-corner tl"></span>
+            <span class="reticle-corner tr"></span>
+            <span class="reticle-corner bl"></span>
+            <span class="reticle-corner br"></span>
+            <span class="reticle-beam"></span>
+          </div>
+          <span class="camera-live-hint">Position the QR pass inside the frame</span>
         </div>
-        <div id="startbox" class="startbox">
-          <button id="start" class="btn" type="button"
-            disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" stroke-linecap="round" stroke-linejoin="round"/></svg>Start scanning</button>
-          <p id="camerr" class="alert error" role="alert" hidden></p>
-        </div>
-        <div class="scanner-live-controls">
-          <button id="torch" class="btn ghost torch" type="button" hidden>Torch: Off</button>
-          <button id="stop" class="btn ghost" type="button" hidden>Stop Camera</button>
-        </div>
-        <p class="scanner-help">Hold the QR steady and keep it fully visible in the frame.</p>
-      </section>
+        <div class="scanner-actions">
+          <div id="startbox" class="startbox">
+            <button id="start" class="btn" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+              <span>Start scanning</span>
+            </button>
+            <p id="camerr" class="alert error" role="alert" hidden></p>
+          </div>
 
-      <details id="synchist" class="synchist" hidden>
-        <summary>Recent offline sync results</summary>
-        <ul id="synclist"></ul>
-      </details>
+          <div class="scanner-live-controls">
+            <button id="torch" class="btn ghost torch" type="button" hidden>Torch: Off</button>
+            <button id="stop" class="btn ghost" type="button" hidden>Stop Camera</button>
+          </div>
+
+          <p id="readiness" class="scan-readiness" hidden></p>
+        </div>
+        <div class="scanner-details">
+          <div class="scanner-session is-loading" id="session-card">
+            <span class="session-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4Z" />
+                <path d="m8 12 3 3 5-6" />
+              </svg>
+            </span>
+            <div class="session-copy">
+              <span class="scanner-label">Signed in officer</span>
+              <span id="who" class="who"></span>
+            </div>
+            <button id="signout" class="scanner-signout" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path d="M12 3v9m6.36-6.36a9 9 0 1 1-12.72 0" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+              <span>Sign out</span>
+            </button>
+          </div>
+
+          <details id="synchist" class="synchist" hidden>
+            <summary>
+              <span class="synchist-title">Recent offline sync results</span>
+              <span id="synchist-count" class="synchist-count">0</span>
+            </summary>
+            <ul id="synclist"></ul>
+          </details>
+        </div>
+      </section>
     </main>
 
     <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-dir"
       aria-describedby="ov-msg" hidden>
       <section class="scan-result-card">
-        <div
-          class="result-heading"><span class="result-eyebrow">Gate scan result</span><span id="ov-dir" class="ov-dir"></span></div>
+        <div class="result-heading">
+          <span class="result-eyebrow">Gate scan result</span>
+          <span id="ov-dir" class="ov-dir"></span>
+        </div>
         <div id="ov-msg" class="ov-msg" role="status"></div>
         <div id="ov-media" class="result-media">
           <img id="ov-photo" class="ov-photo" alt="Vehicle photo" hidden />
-          <div id="ov-photo-empty"
-            class="result-photo-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 10 2-5h10l2 5M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5H3M5 17v3m14-3v3M8 13h.01m8 0h.01"/></svg><span id="ov-photo-status">Vehicle photo unavailable</span></div>
+          <div id="ov-photo-empty" class="result-photo-empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path
+                d="m5 10 2-5h10l2 5M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5H3M5 17v3m14-3v3M8 13h.01m8 0h.01" />
+            </svg>
+            <span id="ov-photo-status">Vehicle photo unavailable</span>
+          </div>
         </div>
         <div id="ov-identity" class="result-identity">
-          <div class="result-plate-row"><div><span class="result-label">Plate number</span><div id="ov-plate" class="ov-plate"></div></div><span id="ov-cat" class="badge"></span></div>
-          <span class="result-label">Registered owner</span><div id="ov-owner" class="ov-owner"></div>
-          <dl class="result-specs"><div><dt>Vehicle type</dt><dd id="ov-type"></dd></div><div><dt>Color</dt><dd id="ov-color"></dd></div></dl>
+          <div class="result-plate-row">
+            <div>
+              <span class="result-label">Plate number</span>
+              <div id="ov-plate" class="ov-plate"></div>
+            </div>
+            <span id="ov-cat" class="badge"></span>
+          </div>
+          <div class="result-owner-block">
+            <span class="result-label">Registered owner</span>
+            <div id="ov-owner" class="ov-owner"></div>
+          </div>
+          <dl class="result-specs">
+            <div>
+              <dt>Vehicle type</dt>
+              <dd id="ov-type"></dd>
+            </div>
+            <div>
+              <dt>Color</dt>
+              <dd id="ov-color"></dd>
+            </div>
+          </dl>
         </div>
         <div id="ov-meta" class="ov-meta"></div>
         <ul id="ov-list" class="ov-list" hidden></ul>
-        <div id="ov-gate-row"
-          class="result-gate"><span class="result-label">Gate</span><div id="ov-gate" class="ov-gate"></div></div>
+        <div id="ov-gate-row" class="result-gate">
+          <span class="result-label">Checkpoint Gate</span>
+          <div id="ov-gate" class="ov-gate"></div>
+        </div>
         <div id="ov-choices" class="result-choices" hidden></div>
-        <button id="ov-continue" class="result-continue"
-          type="button">Continue scanning <span aria-hidden="true">→</span></button>
+        <button id="ov-continue" class="result-continue" type="button">
+          <span>Continue scanning</span>
+          <span aria-hidden="true">→</span>
+        </button>
       </section>
     </div>
 

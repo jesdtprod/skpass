@@ -124,11 +124,11 @@ export async function confirmBox({ title, message, okText = "Confirm", danger = 
 }
 
 /** Show arbitrary content in a closeable panel. Returns { close, el }. */
-export function panel(title, content) {
+export function panel(title, content, { className = "", hideHeader = false } = {}) {
   const dlg = h(
     "dialog",
-    { class: "dlg wide" },
-    h(
+    { class: `dlg wide ${className}`.trim() },
+    hideHeader ? null : h(
       "div",
       { class: "dlg-head" },
       h("h2", {}, title),
@@ -141,6 +141,9 @@ export function panel(title, content) {
     ),
     content,
   );
+  dlg.addEventListener("click", (event) => {
+    if (event.target === dlg) dlg.close();
+  });
   open(dlg);
   return { close: () => dlg.close(), el: dlg };
 }
