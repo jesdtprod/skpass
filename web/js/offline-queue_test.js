@@ -1,7 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   createQueue,
-  HISTORY_LIMIT,
   isNearExpiry,
   memoryStore,
   needsAttention,
@@ -218,12 +217,38 @@ Deno.test("a poison item is parked after MAX attempts so it cannot block the que
   assertEquals((await q.pending("u1")).length, 1);
 });
 
-Deno.test("history is capped", async () => {
-  const q = createQueue(memoryStore());
-  for (let i = 0; i < HISTORY_LIMIT + 10; i++) {
-    await q.done("x" + i, { key: "x" + i, result: "ok" });
-  }
-  assertEquals((await q.history()).length, HISTORY_LIMIT);
+Deno.test("a sent scan stays on the phone for 3 days, however many there are", async () => {
+  const DAY = 24 * 3600_000;
+  let clock = Date.parse(T(0));
+  const store = memoryStore();
+  const q = createQueue(store, { now: () => new Date(clock) });
+  for (let i = 0; i < 200; i++) await q.done("x" + i, { key: "x" + i, result: "ok" });
+  clock += 3 * DAY - 1000;
+  assertEquals((await q.history()).length, 200);
+  await q.done("new", { key: "new", result: "ok" });
+  clock += 2000;
+  assertEquals((await q.history()).map((h) => h.key), ["new"]);
+  assertEquals((await store.read()).history.length, 1); // erased, not only hidden
+});
+
+Deno.test("an unsent scan is never erased, whatever its age, and still reaches the server", async () => {
+  let clock = Date.parse(T(0));
+  const q = createQueue(memoryStore(), { now: () => new Date(clock), maxAttempts: 1 });
+  await q.add(item("waiting", 1));
+  await q.add(item("refused", 2));
+  await q.attempted("refused", "server error");
+  clock += 60 * 24 * 3600_000;
+  await q.done("other", { key: "other", result: "ok" });
+  await q.history();
+  assertEquals((await q.pending("u1")).map((i) => i.key), ["waiting"]);
+  assertEquals((await q.failedItems("u1")).map((i) => i.key), ["refused"]);
+  await q.retryFailed("u1");
+  const sent = [];
+  await syncQueue(q, "u1", (it) => {
+    sent.push([it.key, it.scanned_at]);
+    return Promise.resolve(ok());
+  });
+  assertEquals(sent, [["waiting", T(1)], ["refused", T(2)]]); // with the time of the scan
 });
 
 Deno.test("counts and oldest timestamp", async () => {

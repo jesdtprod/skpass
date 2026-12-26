@@ -619,16 +619,23 @@ async function refreshBar(override = {}) {
 
 const fmtTime = (iso) =>
   new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+/** The time, with the date when it was not today. */
+function fmtWhen(iso) {
+  const at = new Date(iso);
+  if (at.toDateString() === new Date().toDateString()) return fmtTime(iso);
+  return `${at.toLocaleDateString([], { month: "short", day: "numeric" })}, ${fmtTime(iso)}`;
+}
 
+const HISTORY_SHOWN = 100; // more are kept, but a longer list is slow to draw
 async function refreshHistory() {
-  const h = (await queue.history()).slice(0, 15);
+  const h = await queue.history();
   const list = $("synclist");
   list.replaceChildren();
   $("synchist").hidden = h.length === 0;
-  for (const e of h) {
+  for (const e of h.slice(0, HISTORY_SHOWN)) {
     const li = document.createElement("li");
     li.dataset.result = e.result;
-    li.textContent = `${fmtTime(e.scanned_at)} · ${e.plate ?? "unknown QR"}${
+    li.textContent = `${fmtWhen(e.scanned_at)} · ${e.plate ?? "unknown QR"}${
       e.gate ? ` · ${e.gate}` : ""
     } · ${
       e.result === "ok"
@@ -663,8 +670,18 @@ addEventListener("offline", () => {
 if (!navigator.onLine) {
   setBanner("You are offline. Scans are saved on this device and sent when you reconnect.");
 }
-setInterval(() => {
-  if (!document.hidden) syncNow("timer");
+/** Scans the server refused are tried again by themselves, not only when the guard taps Retry. */
+const RETRY_EVERY_MS = 3600_000;
+let retriedAt = 0;
+async function retryRefused() {
+  if (!navigator.onLine || Date.now() - retriedAt < RETRY_EVERY_MS) return;
+  retriedAt = Date.now();
+  await queue.retryFailed(user.id).catch(() => {});
+}
+setInterval(async () => {
+  if (document.hidden) return;
+  await retryRefused();
+  syncNow("timer");
 }, 20000);
 
 // ---- sign out: do not silently strand saved scans
@@ -811,7 +828,7 @@ function maybeShowReport() {
     parked: a.parked + s.parked,
   }), { sent: 0, denied: [], warnings: [], parked: 0 });
   const line = (e, label) =>
-    `${fmtTime(e.scanned_at)} · ${e.plate ?? "unknown QR"}${
+    `${fmtWhen(e.scanned_at)} · ${e.plate ?? "unknown QR"}${
       e.gate ? ` · ${e.gate}` : ""
     } · ${label}: ${e.message ?? e.code ?? ""}`;
   const list = [
@@ -888,7 +905,7 @@ document.addEventListener("keydown", unlockFeedbackAudio, { once: true });
 // First paint of the offline status, then flush anything left from an earlier session.
 await refreshBar();
 await refreshHistory();
-syncNow("start");
+retryRefused().then(() => syncNow("start"));
 const cameraReady = gateSel.value && !document.hidden ? startCamera() : null;
 // The list must not slow the camera down, but a camera question left open must not stop the list.
 Promise.race([cameraReady, new Promise((r) => setTimeout(r, 4000))]).finally(startPassSync);

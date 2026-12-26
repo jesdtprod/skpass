@@ -14,7 +14,8 @@ import { hashToken } from "./pass-list.js";
 const hashedToken = async (token) => `sha256:${await hashToken(token)}`;
 
 const EMPTY = () => ({ items: [], history: [] });
-export const HISTORY_LIMIT = 50;
+/** How long the phone keeps the result of a sent scan. Unsent scans have no limit. */
+export const KEEP_SENT_MS = 3 * 24 * 3600_000;
 export const MAX_ATTEMPTS = 5;
 
 /** In-memory store (tests, and the fallback when IndexedDB is unavailable). */
@@ -84,6 +85,7 @@ export async function openStore() {
 }
 
 export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_ATTEMPTS } = {}) {
+  const kept = (h) => !(now().getTime() - Date.parse(h.at) > KEEP_SENT_MS);
   const byTime = (a, b) => (a.scanned_at < b.scanned_at ? -1 : a.scanned_at > b.scanned_at ? 1 : 0);
   return {
     store,
@@ -137,13 +139,13 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
       };
     },
 
-    /** Remove a delivered item and keep a short outcome history for the guard to review. */
+    /** Remove a delivered item and keep its outcome for the guard to review. */
     async done(key, outcome) {
       await store.update((s) => {
         s.items = s.items.filter((i) => i.key !== key);
         if (outcome) {
           s.history.unshift({ ...outcome, at: now().toISOString() });
-          s.history.length = Math.min(s.history.length, HISTORY_LIMIT);
+          s.history = s.history.filter(kept);
         }
         return s;
       });
@@ -185,8 +187,14 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
       });
     },
 
+    /** Results of sent scans, newest first. Those past their time are erased. */
     async history() {
-      return (await store.read()).history;
+      const s = await store.update((s) => {
+        if (s.history.every(kept)) return null; // nothing to write
+        s.history = s.history.filter(kept);
+        return s;
+      });
+      return s.history;
     },
   };
 }

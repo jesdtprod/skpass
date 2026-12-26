@@ -69,6 +69,10 @@ For the people running the system day to day. Backups and disaster recovery are 
 - If any sent scan turns out to be **not allowed** (blocked, expired, unknown…) the guard gets a red
   **CHECK OFFLINE SCANS** screen listing the plate and the reason, and must tap it. Follow up with
   the security supervisor: that vehicle already went through.
+- An unsent scan is **never erased by the scanner**, also after midnight and after 72 hours. One
+  that the server refuses is tried again each time the scanner opens and every hour.
+- After a scan is sent, its result stays on the phone for **3 days** (_Recent offline sync results_)
+  and is then erased there. The server keeps the scan.
 - Scans keep their real time if they sync within **72 hours** (Settings → _Offline scan age limit_).
   Older ones are recorded with the sync time instead.
 - A guard who signs out with unsent scans is warned. The scans stay on the phone and are sent after
