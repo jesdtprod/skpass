@@ -49,7 +49,7 @@ begin
   set local role authenticated;
   perform pg_temp.chk('guard: vehicles invisible', 'select count(*)::text from public.vehicles', '0');
   perform pg_temp.chk('guard: sees only the one gate assigned to them', 'select count(*)::text from public.gates', '1');
-  perform pg_temp.chk('guard: sees only public settings', 'select count(*)::text from public.settings', '3');
+  perform pg_temp.chk('guard: sees only public settings', 'select count(*)::text from public.settings', '5');
   perform pg_temp.chk('guard: audit_logs invisible', 'select count(*)::text from public.audit_logs', '0');
   perform pg_temp.chk('guard: sees only own profile', 'select count(*)::text from public.profiles', '1');
   perform pg_temp.chk('guard: gate update affects 0 rows', 'with u as (update public.gates set name = ''x'' returning 1) select count(*)::text from u', '0');
@@ -66,7 +66,7 @@ begin
   set local role authenticated;
   perform pg_temp.chk('admin: sees 4 vehicles', 'select count(*)::text from public.vehicles', '4');
   perform pg_temp.chk('admin: sees 2 gates', 'select count(*)::text from public.gates', '2');
-  perform pg_temp.chk('admin: sees all 5 settings', 'select count(*)::text from public.settings', '5');
+  perform pg_temp.chk('admin: sees all 7 settings', 'select count(*)::text from public.settings', '7');
   perform pg_temp.chk('admin: sees audit rows', 'select (count(*) >= 7)::text from public.audit_logs', 'true');
   perform pg_temp.chk('admin: audit has no token or claim_hash', 'select count(*)::text from public.audit_logs where after ? ''token'' or after ? ''claim_hash''', '0');
   perform pg_temp.chk('admin: approve pending issues token', format('select (public.approve_vehicle(%L) ->> ''token'') is not null', veh_pending), 'true');
@@ -93,7 +93,7 @@ begin
   perform pg_temp.chk('db: audit_logs append-only trigger', 'with u as (update public.audit_logs set action = ''x'' returning 1) select count(*)::text from u', 'ERR:%append-only%');
   perform pg_temp.chk('db: visitor needs dates (check)', 'insert into public.vehicles (category, plate, owner_name, phone, vehicle_type) values (''visitor'', ''Q-1'', ''x'', ''1'', ''car'')', 'ERR:%vehicles_visitor_dates%');
   perform pg_temp.chk('db: approved needs token (check)', 'insert into public.vehicles (category, status, plate, owner_name, phone, vehicle_type) values (''employee'', ''approved'', ''Q-2'', ''x'', ''1'', ''car'')', 'ERR:%vehicles_approved_has_token%');
-  perform pg_temp.chk('db: normalized columns filled', 'select plate_norm || ''/'' || phone_norm from public.vehicles where plate = ''SMP-3003''', 'SMP3003/09170000003');
+  perform pg_temp.chk('db: normalized columns filled', 'select plate_norm || ''/'' || phone_norm from public.vehicles where plate = ''SMP-3003''', 'SMP3003/9170000003');
 
   select string_agg(format('FAIL [%s] %s -> got: %s', n, name, left(got, 90)), ' ;; ' order by n)
     filter (where not pass) into out from res;

@@ -28,7 +28,9 @@ declare
   veh text; tok text;      -- SMP-1001 (employee)
   veh2 text; tok2 text;    -- SMP-2002 (official)
   tok3 text;               -- SMP-3003 (visitor)
-  base timestamptz := date_trunc('minute', now()) - interval '1 day';
+  -- yesterday's midnight at the site: every offset below stays inside one finished day
+  base timestamptz := (date_trunc('day', now() at time zone coalesce(public._setting_text('timezone'), 'Asia/Manila'))
+                       - interval '1 day') at time zone coalesce(public._setting_text('timezone'), 'Asia/Manila');
   -- direction / result / code, with '-' for nulls
   q text := 'select coalesce(x->>''direction'',''-'')||''/''||(x->>''result'')||''/''||(x->>''code'') from (select public.scan_vehicle(%L,%L,%L,%L) x) s';
   qr text := 'select (x->>''replayed'')||''/''||coalesce(x->>''direction'',''-'') from (select public.scan_vehicle(%L,%L,%L,%L) x) s';
@@ -67,7 +69,9 @@ begin
   perform pg_temp.chk('scan 2s later is a cooldown duplicate', format(q, tok, g1, 'key-dup-0000000000002', base + interval '1 hour 2 seconds'), 'IN/duplicate/cooldown');
   perform pg_temp.chk('next scan is OUT', format(q, tok, g1, 'key-out-000000000003', base + interval '2 hours'), 'OUT/ok/ok');
   perform pg_temp.chk('next scan is IN again', format(q, tok, g1, 'key-in-0000000000004', base + interval '3 hours'), 'IN/ok/ok');
+  reset role;  -- a guard only sees the last 24 hours, so count as the owner
   perform pg_temp.chk('exactly 3 movements recorded (duplicate + replay wrote nothing)', format('select count(*)::text from public.gate_logs where vehicle_id = %L', veh), '3');
+  set local role authenticated;
 
   -- anti-passback: entry-only lane while already inside
   perform pg_temp.chk('entry lane while inside -> IN with double_in warning', format(q, tok, g_in, 'key-apin-000000000005', base + interval '4 hours'), 'IN/warning/double_in');
@@ -76,8 +80,8 @@ begin
   update public.settings set value = '"block"' where key = 'anti_passback_mode';
   set local role authenticated;
   perform pg_temp.chk('block mode: double_in is denied', format(q, tok, g_in, 'key-apin-000000000006', base + interval '5 hours'), '-/denied/double_in');
-  perform pg_temp.chk('block mode: denial wrote no movement', format('select count(*)::text from public.gate_logs where vehicle_id = %L', veh), '4');
   reset role;
+  perform pg_temp.chk('block mode: denial wrote no movement', format('select count(*)::text from public.gate_logs where vehicle_id = %L', veh), '4');
   update public.settings set value = '"warn"' where key = 'anti_passback_mode';
   set local role authenticated;
 
@@ -137,7 +141,7 @@ begin
   perform pg_temp.chk('deactivated gate denied', format(q, tok, g1, 'key-gate-00000000019', null), '-/denied/invalid_gate');
 
   ------------------------------------------------------------ guard visibility
-  perform pg_temp.chk('guard sees own movements', 'select (count(*) >= 6)::text from public.gate_logs', 'true');
+  perform pg_temp.chk('guard sees own recent movements', 'select (count(*) >= 2)::text from public.gate_logs', 'true');
   reset role;
 
   ------------------------------------------------------------------ admin

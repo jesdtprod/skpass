@@ -10,6 +10,7 @@
     "include": [
       "web/",
       "supabase/functions/",
+      "supabase/tests/",
       "docs/"
     ],
     "exclude": [
@@ -23,7 +24,8 @@
   "lint": {
     "include": [
       "web/",
-      "supabase/functions/"
+      "supabase/functions/",
+      "supabase/tests/"
     ],
     "rules": {
       "tags": [

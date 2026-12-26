@@ -9,4 +9,7 @@ Source of truth for behaviour is the code and the SQL tests:
 - `supabase/migrations/` – schema, RLS, RPCs (`scan_vehicle`, admin actions, `admin_stats`…)
 - `supabase/tests_rls.sql`, `supabase/tests_scan.sql` – run in a rolled-back transaction:
   `npx supabase db query --remote --yes -f supabase/tests_scan.sql` (expect `no failures`)
-- `deno task check` – format, lint and all unit tests
+- `supabase/tests/` – database tests on a throwaway in-memory Postgres with every migration applied.
+  They also run the two files above. No hosted project is touched:
+  `deno test --allow-env --allow-net --allow-read supabase/tests/`
+- `deno task check` – format, lint and all tests
