@@ -10,7 +10,7 @@ skpass-navigation {
 }
 skpass-footer {
   display: block;
-  min-height: 139px;
+  min-height: calc(62px + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 640px) {
   skpass-header {
