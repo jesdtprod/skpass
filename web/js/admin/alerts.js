@@ -404,6 +404,7 @@ export function start(ctx) {
     wrap.slot = "header-actions";
     wrap.classList.add("al-header");
     header.append(wrap);
+    header.setAttribute("notifications", "");
   } else document.body.append(wrap);
 
   bell.addEventListener("click", () => {

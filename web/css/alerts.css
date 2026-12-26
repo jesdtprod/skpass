@@ -11,14 +11,17 @@
   left: auto;
   bottom: auto;
   font-family: "Plus Jakarta Sans", sans-serif;
+  order: -1;
 }
 .al-header .al-bell {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control, 12px);
+  flex-shrink: 0;
+  touch-action: manipulation;
   font-size: 18px;
   background: #151e23;
   border-color: #ffffff14;

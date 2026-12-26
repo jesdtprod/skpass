@@ -8,6 +8,9 @@
   z-index: 40;
   flex-shrink: 0;
 }
+:host([notifications]) .site-menu {
+  display: none;
+}
 * {
   box-sizing: border-box;
 }
