@@ -98,7 +98,9 @@ turn notifications on again (old subscriptions are bound to the old key).
 2. Push to `main`. GitHub Pages publishes `web/`. In the repository, set **Settings > Pages >
    Source** to **GitHub Actions**. On "Deploy from a branch" GitHub publishes the whole repository
    as well, and whichever deploy ends last stays live.
-3. Database changes are migrations in `supabase/migrations/`: `npx supabase db push --remote`.
+3. Database changes are migrations in `supabase/migrations/`. **Pushing one to `main` changes the
+   live database by itself** (Supabase GitHub integration, shown as the "Supabase Preview" check).
+   Push a migration only when the live change is approved.
 4. Function changes: `npx supabase functions deploy <name> --use-api`.
 5. Phones keep the whole app saved. Every deploy renames that saved copy (no need to edit `CACHE` in
    `web/sw.js`), so a phone shows the update the second time it opens a page. Add every new page,

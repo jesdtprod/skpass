@@ -20,7 +20,9 @@ IndexedDB, Deno tests, PGlite 0.6.4 for local database tests.
 ## Global Constraints
 
 - **Database first.** A website that sends the new parameters to the old database fails every scan.
-  Work on a branch in a separate worktree. Merge a stage to `main` only after its migration is live.
+  All work is on `main` in the one project folder. **A migration pushed to `main` goes live by
+  itself:** the Supabase GitHub integration applies it. Do not commit a migration before the owner
+  approves it, and push website code only after its migration is live.
 - **Never touch the live database without the owner's approval for that stage.** Local tests use
   PGlite.
 - Phones that have not updated keep working: every new `scan_vehicle` parameter has a default, and
@@ -579,16 +581,15 @@ Follow **Release steps** with migration 19.
 
 ## Release steps
 
-- [ ] `deno task check` passes on the branch after merging the latest `origin/main` into it.
-- [ ] Run `npx supabase db push --remote --dry-run`. Show the owner exactly which migrations it
-      lists. If any older one is listed, explain it too.
+- [ ] `deno task check` passes with the migration still uncommitted.
+- [ ] Run `npx supabase migration list --remote=<ref>`. Show the owner exactly which migrations are
+      not live yet.
 - [ ] **Ask the owner for approval to change the live database.** Stop until it is given.
-- [ ] `npx supabase db push --remote`, then
-      `npx supabase db query --remote --yes -f supabase/tests_scan.sql`. Expected: `no failures`.
-      That file rolls back everything it writes.
+- [ ] Commit and push the migration with its tests. Wait for the "Supabase Preview" check on that
+      commit, then list the migrations again. Expected: the new one is applied.
 - [ ] Before the website changes, scan one pass with the current live scanner. Expected: it works as
       before.
-- [ ] Merge to `main`, push, and confirm the deploy succeeded and `sw.js` carries the new commit.
+- [ ] Push the website commits and confirm the deploy succeeded and `sw.js` carries the new commit.
 - [ ] **With the owner, on a real iPhone and a real Android phone:** open the scanner twice so it
       updates, then:
   - Stage 1: a scan at each gate type; the IN/OUT question for a vehicle left inside the day before.
