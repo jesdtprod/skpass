@@ -995,10 +995,12 @@ body.site-theme.scan-page {
   --choice: #fb7185;
 }
 
-/* Keep the entire live camera feed square at every screen size. */
-.scan-page .viewport {
-  aspect-ratio: 1;
-  height: auto;
-  min-height: 0;
-  flex: none;
+/* Keep the live camera feed square on phones only. */
+@media (max-width: 639px) {
+  .scan-page .viewport {
+    aspect-ratio: 1;
+    height: auto;
+    min-height: 0;
+    flex: none;
+  }
 }
