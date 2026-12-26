@@ -312,48 +312,33 @@ body.site-theme.scan-page.is-offline {
   pointer-events: none;
 }
 
-.scanner-workspace {
-  display: grid;
-  grid-template-areas: "gate" "camera" "actions" "details";
-  align-content: start;
-  flex: none;
-  gap: 12px;
+.scanner-controls-col,
+.scanner-stage-col {
+  display: contents;
 }
-.scanner-workspace > .scanner-gate {
-  grid-area: gate;
-  margin: 0;
+.scanner-session {
+  order: 1;
 }
-.scanner-workspace > .viewport {
-  grid-area: camera;
+.scanner-gate {
+  order: 2;
 }
-.scanner-actions {
-  grid-area: actions;
-  min-width: 0;
+.scanner-camera-heading {
+  order: 3;
 }
-.scanner-details {
-  grid-area: details;
-  min-width: 0;
+.scan-page .viewport {
+  order: 4;
 }
-.scanner-details .scanner-session {
-  margin-bottom: 0;
+.scan-page .startbox {
+  order: 5;
 }
-.scanner-workspace .startbox {
-  padding-top: 0;
+.scanner-live-controls {
+  order: 6;
 }
-.scanner-workspace .camera-status {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
-  background: #10181f;
+.scanner-help {
+  order: 7;
 }
-.scanner-topbar .scanner-intro h1 {
-  margin: 3px 0 0;
-  font-size: clamp(19px, 3vw, 26px);
-  line-height: 1.25;
-}
-.scanner-topbar .scanner-intro h1 span {
-  color: var(--scan-accent);
+.scan-page .synchist {
+  order: 8;
 }
 
 /* ---- Session Card ---- */
@@ -1509,15 +1494,21 @@ body.site-theme.scan-page.is-offline {
   }
 
   .scanner-workspace {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    grid-template-areas: "camera gate" "camera details" "actions details";
-    grid-template-rows: auto 1fr auto;
-    gap: 18px 22px;
+    display: grid;
+    grid-template-columns: 332px minmax(0, 1fr);
+    gap: 22px;
     padding: 22px;
-    align-items: start;
+    align-items: stretch;
   }
-  .scanner-workspace > .viewport {
-    align-self: stretch;
+  .scanner-controls-col,
+  .scanner-stage-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .scanner-controls-col > *,
+  .scanner-stage-col > * {
+    order: initial;
   }
   .scan-page .viewport {
     min-height: 410px;
@@ -1535,8 +1526,8 @@ body.site-theme.scan-page.is-offline {
   }
 
   .scanner-topbar {
-    flex-direction: row;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: 10px;
     margin-bottom: 12px;
   }
@@ -1546,18 +1537,8 @@ body.site-theme.scan-page.is-offline {
   }
 
   .net-pill {
-    justify-content: center;
-    padding: 8px 10px;
-    min-width: 0;
-  }
-  .net-copy small {
-    display: none;
-  }
-  .scanner-topbar .scanner-eyebrow {
-    font-size: 9px;
-  }
-  .scanner-topbar .scanner-intro h1 {
-    font-size: 19px;
+    justify-content: flex-start;
+    padding: 8px 12px;
   }
 
   .scanner-workspace {

@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/scanner-workspace.css" />
     <link rel="stylesheet" href="../css/modal-system.css" />
+    <link rel="stylesheet" href="../css/mobile-intro.css" />
   </head>
   <body class="site-theme scan-page">
     <div class="scanner-alerts">
@@ -38,10 +39,15 @@
 
     <main class="stage">
       <header class="scanner-topbar">
-        <div class="scanner-intro">
+        <div class="scanner-intro mobile-intro">
+          <img class="scanner-brand-logo mobile-intro-logo" src="../icons/logo.webp" width="48"
+            height="48" alt="SKPass" />
           <div class="scanner-intro-copy">
-            <span class="scanner-eyebrow">Gate control terminal</span>
-            <h1>Vehicle Pass <span>Scanner</span></h1>
+            <span class="scanner-eyebrow mobile-intro-eyebrow">Gate control terminal</span>
+            <h1
+              class="mobile-intro-title">Vehicle Pass <span class="mobile-intro-accent">Scanner</span></h1>
+            <p
+              class="mobile-intro-description">Choose your assigned gate and scan a vehicle's QR pass.</p>
           </div>
         </div>
         <div id="net-status" class="net-pill" data-state="online" role="status" aria-live="polite">
@@ -54,61 +60,7 @@
       </header>
 
       <section class="scanner-workspace" aria-label="Gate scanner">
-        <div class="scanner-gate is-loading" id="gate-card">
-          <label class="scanner-label" for="gate">Assigned Gate</label>
-          <div class="gate-control">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              aria-hidden="true">
-              <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21V10h6v11" stroke-linecap="round"
-                stroke-linejoin="round" />
-            </svg>
-            <select id="gate"><option value="">Loading assigned gates…</option></select>
-          </div>
-        </div>
-
-        <div class="viewport">
-          <span id="camera-status" class="camera-status" role="status">Camera off</span>
-          <video id="video" playsinline muted aria-label="Live scanner camera"></video>
-          <div class="camera-idle">
-            <span class="camera-idle-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" />
-              </svg>
-            </span>
-            <strong>Ready when you are</strong>
-            <span>Select an assigned gate and start the camera to scan a vehicle pass.</span>
-          </div>
-          <div class="reticle" aria-hidden="true">
-            <span class="reticle-corner tl"></span>
-            <span class="reticle-corner tr"></span>
-            <span class="reticle-corner bl"></span>
-            <span class="reticle-corner br"></span>
-            <span class="reticle-beam"></span>
-          </div>
-          <span class="camera-live-hint">Position the QR pass inside the frame</span>
-        </div>
-        <div class="scanner-actions">
-          <div id="startbox" class="startbox">
-            <button id="start" class="btn" type="button" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                aria-hidden="true">
-                <path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" stroke-linecap="round"
-                  stroke-linejoin="round" />
-              </svg>
-              <span>Start scanning</span>
-            </button>
-            <p id="camerr" class="alert error" role="alert" hidden></p>
-          </div>
-
-          <div class="scanner-live-controls">
-            <button id="torch" class="btn ghost torch" type="button" hidden>Torch: Off</button>
-            <button id="stop" class="btn ghost" type="button" hidden>Stop Camera</button>
-          </div>
-
-          <p id="readiness" class="scan-readiness" hidden></p>
-        </div>
-        <div class="scanner-details">
+        <div class="scanner-controls-col">
           <div class="scanner-session is-loading" id="session-card">
             <span class="session-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -131,6 +83,38 @@
             </button>
           </div>
 
+          <div class="scanner-gate is-loading" id="gate-card">
+            <label class="scanner-label" for="gate">Assigned Gate</label>
+            <div class="gate-control">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                aria-hidden="true">
+                <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21V10h6v11" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+              <select id="gate"><option value="">Loading assigned gates…</option></select>
+            </div>
+            <p id="readiness" class="scan-readiness" hidden></p>
+          </div>
+
+          <div id="startbox" class="startbox">
+            <button id="start" class="btn" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+              <span>Start scanning</span>
+            </button>
+            <p id="camerr" class="alert error" role="alert" hidden></p>
+          </div>
+
+          <div class="scanner-live-controls">
+            <button id="torch" class="btn ghost torch" type="button" hidden>Torch: Off</button>
+            <button id="stop" class="btn ghost" type="button" hidden>Stop Camera</button>
+          </div>
+
+          <p
+            class="scanner-help">Hold the QR pass steady inside the viewfinder. Offline scans queue automatically on this device.</p>
           <details id="synchist" class="synchist" hidden>
             <summary>
               <span class="synchist-title">Recent offline sync results</span>
@@ -138,6 +122,42 @@
             </summary>
             <ul id="synclist"></ul>
           </details>
+        </div>
+        <div class="scanner-stage-col">
+          <div class="scanner-camera-heading">
+            <h2>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="5" height="5" x="3" y="3" rx="1" />
+                <rect width="5" height="5" x="16" y="3" rx="1" />
+                <rect width="5" height="5" x="3" y="16" rx="1" />
+                <path d="M21 16h-3a2 2 0 0 0-2 2v3m5-3v3m-3 0h3m-9-9h.01M12 7v3m-5 2h2" />
+              </svg>
+              <span>QR Scanner</span>
+            </h2>
+            <span id="camera-status" class="camera-status" role="status">Camera off</span>
+          </div>
+          <div class="viewport">
+            <video id="video" playsinline muted aria-label="Live scanner camera"></video>
+            <div class="camera-idle">
+              <span class="camera-idle-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M7 12h10" />
+                </svg>
+              </span>
+              <strong>Ready when you are</strong>
+              <span>Select an assigned gate and start the camera to scan a vehicle pass.</span>
+            </div>
+            <div class="reticle" aria-hidden="true">
+              <span class="reticle-corner tl"></span>
+              <span class="reticle-corner tr"></span>
+              <span class="reticle-corner bl"></span>
+              <span class="reticle-corner br"></span>
+              <span class="reticle-beam"></span>
+            </div>
+            <span class="camera-live-hint">Position the QR pass inside the frame</span>
+          </div>
         </div>
       </section>
     </main>
