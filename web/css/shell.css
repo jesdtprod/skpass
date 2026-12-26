@@ -1,12 +1,8 @@
-/* Holds the room for the shared header, footer and navigation while their scripts and styles
+/* Holds the room for the shared header and footer while their scripts and styles
    load, so the page does not jump. Sizes follow css/header.css and css/footer.css. */
 skpass-header {
   display: block;
   min-height: 68px;
-}
-skpass-navigation {
-  display: block;
-  min-height: 32px;
 }
 skpass-footer {
   display: block;

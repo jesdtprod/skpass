@@ -51,8 +51,7 @@ export async function myProfile(userId) {
 function offlineWall() {
   document.body.innerHTML =
     '<main style="font-family:system-ui,sans-serif;max-width:420px;margin:15vh auto;padding:0 20px;text-align:center">' +
-    "<h1>You are offline</h1><p>This page needs a connection. Reconnect and reload.</p>" +
-    '<p><a href="../">Back to home</a></p></main>';
+    "<h1>You are offline</h1><p>This page needs a connection. Reconnect and reload.</p></main>";
   return new Promise(() => {});
 }
 

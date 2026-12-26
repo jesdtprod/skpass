@@ -7,12 +7,6 @@ const read = (path) => Deno.readTextFileSync(new URL(path, import.meta.url));
 const COMPONENTS = [
   { tag: "skpass-header", script: "js/header.js", style: "css/header.css", box: "header" },
   { tag: "skpass-footer", script: "js/footer.js", style: "css/footer.css", box: "footer" },
-  {
-    tag: "skpass-navigation",
-    script: "js/page-navigation.js",
-    style: "css/page-navigation.css",
-    box: "nav",
-  },
 ];
 const PAGES = ["", "register/", "my-qr/", "find/", "login/", "reset/", "admin/"]
   .map((dir) => `${dir}index.html`);
@@ -54,7 +48,7 @@ Deno.test("font stylesheet URLs are shared with the theme and header", () => {
   }
 });
 
-Deno.test("header, footer and navigation stay hidden until their style arrives", () => {
+Deno.test("header and footer stay hidden until their style arrives", () => {
   for (const { script, style, box } of COMPONENTS) {
     const source = read(script);
     const guard = source.indexOf(`"${box}{display:none}"`);
@@ -71,7 +65,7 @@ Deno.test("header, footer and navigation stay hidden until their style arrives",
   }
 });
 
-Deno.test("pages keep room for the header, footer and navigation before they exist", () => {
+Deno.test("pages keep room for the header and footer before they exist", () => {
   const shell = read("css/shell.css");
   for (const { tag } of COMPONENTS) {
     assert(
@@ -114,8 +108,8 @@ Deno.test("text in the registration fields does not move when the icons are draw
   assert(!script.includes(".remove()"), "the script still removes an icon the page first shows");
 });
 
-Deno.test("on a phone the header and navigation give a finger-sized target and answer a press", () => {
-  for (const file of ["css/header.css", "css/page-navigation.css"]) {
+Deno.test("on a phone the header links give a finger-sized target and answer a press", () => {
+  for (const file of ["css/header.css"]) {
     const css = read(file);
     assert(/@media \(pointer: coarse\)[\s\S]*::after/.test(css), `${file}: target not enlarged`);
     assert(/a:active \{/.test(css), `${file}: nothing shows that the tap was taken`);
