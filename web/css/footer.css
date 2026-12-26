@@ -461,6 +461,9 @@ dialog.policy-modal[open] .modal-card {
 }
 @media (max-width: 639px) {
   footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     min-height: calc(52px + env(safe-area-inset-bottom, 0px));
   }
   .desktop-footer {
