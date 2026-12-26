@@ -179,8 +179,8 @@ gate has no contact. Several phones may serve one gate: one connected phone is e
   server's by more than 2 minutes at the last contact.
 - The phone must have opened the scanner with a connection, signed in as that guard, at least once.
 - A lost phone takes its unsent scans with it.
-- A blocked or expired pass is refused on the way out too, online and offline, as today. The guard may
-  let the vehicle leave, but no OUT is recorded.
+- A blocked or expired pass is refused on the way out too, online and offline, as today. The guard
+  may let the vehicle leave, but no OUT is recorded.
 
 ## Order of work
 
