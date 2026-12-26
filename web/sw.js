@@ -124,28 +124,61 @@ const SHELL = [
   "./reset/",
 ];
 
+// How long a download may stay silent before it counts as lost. A slow one that keeps arriving
+// is never cut off.
+const SILENCE_MS = 10000;
+
+/** Save one file. False only when the connection failed, not when the server has no such file. */
+async function saveFile(cache, url) {
+  const controller = new AbortController();
+  let timeout;
+  const heard = () => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller.abort(), SILENCE_MS);
+  };
+  heard();
+  try {
+    // "reload" skips the browser's own HTTP cache, so a new version never saves old files.
+    const res = await fetch(new Request(url, { cache: "reload", signal: controller.signal }));
+    if (!res.ok) return true;
+    const parts = [];
+    const reader = res.body.getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      heard();
+      parts.push(part.value);
+    }
+    const type = res.headers.get("content-type") ?? "";
+    await cache.put(
+      new Request(url),
+      new Response(new Blob(parts, { type }), { headers: { "content-type": type } }),
+    );
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function precache(cache) {
-  const pending = [...new Set(SHELL)];
+  const pending = [...new Set(SHELL)].map((path) => new URL(path, self.registration.scope).href);
+  const failed = [];
   // Leave bandwidth available for navigation instead of starting the whole app at once.
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (pending.length) {
-      const path = pending.shift();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
-      try {
-        await cache.add(
-          new Request(new URL(path, self.registration.scope), {
-            cache: "reload",
-            signal: controller.signal,
-          }),
-        );
-      } catch {
-        // A missing file or stalled connection must not block all other offline assets.
-      } finally {
-        clearTimeout(timeout);
-      }
+      const url = pending.shift();
+      // Already here when an earlier try was cut short.
+      if (await cache.match(url)) continue;
+      if (await saveFile(cache, url) || await saveFile(cache, url)) continue;
+      failed.push(url);
+      if (self.registration.active) pending.length = 0; // this update cannot finish now
     }
   }));
+  // An incomplete version must not replace a complete one: the phone keeps using the version it
+  // has, and the browser tries again at the next page. A first visit has nothing to lose.
+  if (failed.length && self.registration.active) {
+    throw new Error(`Update not finished, ${failed.length} files missing`);
+  }
 }
 
 self.addEventListener("install", (event) => {

@@ -13,6 +13,7 @@ function loadWorker(
     host = "app.test",
     deployed = true,
     setTimer = setTimeout,
+    active = null,
   },
 ) {
   const handlers = {};
@@ -31,11 +32,7 @@ function loadWorker(
     },
     open: () =>
       Promise.resolve({
-        add: async (req) => {
-          const res = await network(req);
-          if (!res.ok) throw new TypeError("Download failed");
-          stored.set(req.url, await res.text());
-        },
+        match: (req, opts) => caches.match(req, opts),
         put: async (req, res) => {
           await saving;
           stored.set(req.url, await res.text());
@@ -44,7 +41,7 @@ function loadWorker(
   };
   const self = {
     location: { origin: "https://app.test", hostname: host },
-    registration: { scope: "https://app.test/" },
+    registration: { scope: "https://app.test/", active },
     skipWaiting: () => ready = true,
     addEventListener: (name, fn) => handlers[name] = fn,
   };
@@ -113,6 +110,78 @@ Deno.test("stalled offline downloads time out without holding installation open"
   assert(aborted);
   assert(worker.isReady());
   assertEquals(worker.stored.get("https://app.test/reset/"), "saved");
+});
+
+Deno.test("an update that cannot finish leaves the working version alone, then resumes", async () => {
+  let online = false;
+  const asked = [];
+  const worker = loadWorker({
+    active: {}, // an older version is already running
+    network: (req) => {
+      asked.push(req.url);
+      return req.url.endsWith("supabase.js") && !online
+        ? Promise.reject(new TypeError("connection lost"))
+        : Promise.resolve(new Response("saved"));
+    },
+  });
+  const install = () => {
+    let installing;
+    worker.handlers.install({ waitUntil: (p) => installing = p });
+    return installing.then(() => true, () => false);
+  };
+  assertEquals(await install(), false, "an incomplete version must not replace a complete one");
+  assert(!worker.isReady());
+
+  const kept = [...worker.stored.keys()];
+  assert(kept.length > 20);
+  online = true;
+  asked.length = 0;
+  assertEquals(await install(), true);
+  assert(worker.isReady());
+  assert(worker.stored.has("https://app.test/js/vendor/supabase.js"));
+  assertEquals(
+    asked.filter((url) => kept.includes(url)),
+    [],
+    "saved files are not downloaded twice",
+  );
+});
+
+Deno.test("a slow file that keeps arriving is saved, however long it takes", async () => {
+  const worker = loadWorker({
+    setTimer: (fn) => setTimeout(fn, 60), // the longest silence allowed
+    network: (req) => {
+      if (!req.url.endsWith("supabase.js")) return Promise.resolve(new Response("saved"));
+      let parts = 0;
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            async pull(c) {
+              await new Promise((r) => setTimeout(r, 15));
+              if (req.signal.aborted) return c.error(req.signal.reason);
+              c.enqueue(new TextEncoder().encode("x"));
+              if (++parts === 12) c.close();
+            },
+          }),
+        ),
+      );
+    },
+  });
+  let installing;
+  worker.handlers.install({ waitUntil: (p) => installing = p });
+  await installing;
+  assertEquals(worker.stored.get("https://app.test/js/vendor/supabase.js"), "x".repeat(12));
+});
+
+Deno.test("an update on a dead connection gives up soon, so the next page can try again", async () => {
+  let asked = 0;
+  const worker = loadWorker({
+    active: {},
+    network: () => (asked++, Promise.reject(new TypeError("no connection"))),
+  });
+  let installing;
+  worker.handlers.install({ waitUntil: (p) => installing = p });
+  await installing.catch(() => {});
+  assert(asked <= 8, `${asked} downloads tried`);
 });
 
 /** Send one GET through the worker: the response body, plus the background work it kept alive. */

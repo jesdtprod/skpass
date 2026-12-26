@@ -170,7 +170,7 @@
             </span>
           </div>
 
-          <form id="login-form" class="space-y-4" novalidate>
+          <form id="login-form" onsubmit="return false" class="space-y-4" novalidate>
             <!-- Email Field -->
             <div>
               <label
@@ -299,7 +299,7 @@
     <script type="module" src="../js/footer.js"></script>
     <!-- END: MainFooter -->
 
-    <script src="../js/vendor/supabase.js"></script>
+    <script defer src="../js/vendor/supabase.js"></script>
     <script type="module" src="../js/login.js"></script>
     <script type="module" src="../js/pwa.js"></script>
   </body>

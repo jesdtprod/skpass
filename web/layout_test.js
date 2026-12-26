@@ -139,3 +139,84 @@ Deno.test("small text links are easy to tap", () => {
     assert(tag?.split(">")[0].includes("tap-target"), `${page}: "${text}" is a tiny target`);
   }
 });
+
+Deno.test("large libraries never hold back the header and links of a page", () => {
+  for (const page of ["login/", "reset/", "admin/", "scan/"]) {
+    const html = Deno.readTextFileSync(new URL(`${page}index.html`, import.meta.url));
+    const libraries = [...html.matchAll(/<script[^>]*src="[^"]*vendor[^"]*"[^>]*>/g)];
+    if (!libraries.length) throw new Error(`${page} loads no library`);
+    for (const [tag] of libraries) if (!tag.includes(" defer ")) throw new Error(`${page}: ${tag}`);
+  }
+});
+
+Deno.test("a tapped link answers at once with a bar until the next page appears", () => {
+  const listeners = {};
+  const added = [];
+  const source = Deno.readTextFileSync(new URL("js/header.js", import.meta.url))
+    .replaceAll("import.meta.url", '"https://app.test/js/header.js"');
+  const doc = {
+    addEventListener() {},
+    createElement: () => ({
+      style: {},
+      animate() {},
+      setAttribute() {},
+      remove() {
+        added.splice(added.indexOf(this), 1);
+      },
+    }),
+    body: { append: (el) => added.push(el) },
+  };
+  new Function(
+    "HTMLElement",
+    "document",
+    "customElements",
+    "location",
+    "addEventListener",
+    "matchMedia",
+    source,
+  )(
+    class {},
+    doc,
+    { define() {} },
+    new URL("https://app.test/register/"),
+    (type, fn) => listeners[type] = fn,
+    () => ({ matches: false }),
+  );
+  const tap = (href, extra = {}, link = {}) =>
+    listeners.click({
+      button: 0,
+      composedPath: () => [
+        { localName: "span" },
+        { localName: "a", href, target: "", hasAttribute: () => false, ...link },
+      ],
+      ...extra,
+    });
+  const count = (n, why) => {
+    if (added.length !== n) throw new Error(`${why}: ${added.length} bars`);
+  };
+  tap("https://app.test/register/#form");
+  tap("https://other.test/");
+  tap("tel:0281234567");
+  tap("https://app.test/login/", { defaultPrevented: true });
+  tap("https://app.test/login/", { ctrlKey: true });
+  tap("https://app.test/login/", {}, { target: "_blank" });
+  count(0, "these taps do not leave the page");
+  tap("https://app.test/login/");
+  tap("https://app.test/login/");
+  count(1, "leaving the page");
+  listeners.pagehide();
+  count(0, "coming back with the back button");
+});
+
+Deno.test("a form sent before its script is ready never puts its fields in the address", () => {
+  for (
+    const [page, id] of [["login/", "login-form"], ["find/", "find-form"], [
+      "register/",
+      "reg-form",
+    ]]
+  ) {
+    const html = Deno.readTextFileSync(new URL(`${page}index.html`, import.meta.url));
+    const tag = html.match(new RegExp(`<form[^>]*id="${id}"[^>]*>`))?.[0] ?? "";
+    if (!tag.includes('onsubmit="return false"')) throw new Error(`${page}: ${tag}`);
+  }
+});

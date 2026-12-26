@@ -166,3 +166,32 @@ class SKPassHeader extends HTMLElement {
 // iPhone Safari shows the pressed state (:active) only when the page listens for touches.
 document.addEventListener("touchstart", () => {}, { passive: true });
 customElements.define("skpass-header", SKPassHeader);
+
+// A tapped link answers at once: a bar runs along the top until the next page takes over.
+let leavingBar;
+addEventListener("click", (event) => {
+  if (leavingBar || event.defaultPrevented || event.button) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.composedPath().find((el) => el.localName === "a" && el.href);
+  if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+  const to = new URL(link.href);
+  if (to.origin !== location.origin) return;
+  if (to.hash && to.pathname + to.search === location.pathname + location.search) return;
+  leavingBar = document.createElement("div");
+  leavingBar.setAttribute("aria-hidden", "true");
+  leavingBar.style.cssText =
+    "position:fixed;inset:0 0 auto;height:3px;background:#a3e635;transform-origin:0 0;z-index:2147483647;pointer-events:none";
+  document.body.append(leavingBar);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    leavingBar.animate([{ transform: "scaleX(.15)" }, { transform: "scaleX(.95)" }], {
+      duration: 10000,
+      easing: "cubic-bezier(.1,.7,.2,1)",
+      fill: "forwards",
+    });
+  }
+});
+// The browser may keep this page for the back button; it must not come back with the bar on.
+addEventListener("pagehide", () => {
+  leavingBar?.remove();
+  leavingBar = undefined;
+});
