@@ -40,7 +40,7 @@ class SKPassHeader extends HTMLElement {
             </svg><span>Support Desk</span></a>
         <a class="staff" href="${
       new URL("login/", base).href
-    }" aria-label="Official Staff Portal" title="Official Staff Portal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></svg><span>Official Staff Portal &rarr;</span></a>
+    }" aria-label="Official Staff Portal" title="Official Staff Portal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>Official Staff Portal &rarr;</span></a>
         <slot name="header-actions"></slot>
       </nav>
     </div></header>
