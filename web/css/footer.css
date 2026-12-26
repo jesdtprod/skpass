@@ -89,6 +89,8 @@ a {
 }
 .brand strong {
   display: block;
+  font-size: 14px;
+  color: #e9eef0;
   line-height: 1.25;
   text-transform: none;
   letter-spacing: 0.025em;
@@ -97,7 +99,7 @@ a {
 .brand small {
   display: block;
   line-height: 1.25;
-  font-size: 14px;
+  font-size: 12px;
   color: #94a3b8;
   margin-top: 3px;
 }
