@@ -18,7 +18,7 @@ class SKPassFooter extends HTMLElement {
   <div class="inner">
     <div class="brand">
       <img class="footer-logo" src="${logo}" width="40" height="40" alt="SKPass" />
-      <span><strong>SKPass System</strong><small>Official Portal of the Provincial Government</small></span>
+      <span><strong>SKPass System</strong><small>Official Portal of the Province of Sultan Kudarat</small></span>
     </div>
     <div class="footer-links">
     <nav aria-label="Footer">
