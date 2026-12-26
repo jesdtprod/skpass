@@ -545,3 +545,30 @@ dialog.support-modal[open] .modal-card {
     word-break: break-all;
   }
 }
+
+/* Fingers need about 44px: the reach is bigger than what is drawn, and a press shows at once. */
+.brand,
+.support,
+.staff {
+  position: relative;
+  touch-action: manipulation;
+}
+a:active {
+  opacity: .55;
+}
+@media (pointer: coarse) {
+  .brand::after,
+  .support::after,
+  .staff::after {
+    content: "";
+    position: absolute;
+    inset: -12px 0 -12px -12px;
+  }
+  /* The two buttons sit 6px apart, so each takes its half of the gap and the free side. */
+  .support::after {
+    inset: -7px -3px -7px -12px;
+  }
+  .staff::after {
+    inset: -7px -12px -7px -3px;
+  }
+}

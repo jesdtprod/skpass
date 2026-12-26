@@ -153,4 +153,6 @@ class SKPassHeader extends HTMLElement {
     });
   }
 }
+// iPhone Safari shows the pressed state (:active) only when the page listens for touches.
+document.addEventListener("touchstart", () => {}, { passive: true });
 customElements.define("skpass-header", SKPassHeader);

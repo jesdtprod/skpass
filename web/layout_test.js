@@ -76,3 +76,29 @@ Deno.test("text in the registration fields does not move when the icons are draw
   // An icon written in the page and then moved by the script is seen jumping across the field.
   assert(!script.includes(".remove()"), "the script still removes an icon the page first shows");
 });
+
+Deno.test("on a phone the header and navigation give a finger-sized target and answer a press", () => {
+  for (const file of ["css/header.css", "css/page-navigation.css"]) {
+    const css = read(file);
+    assert(/@media \(pointer: coarse\)[\s\S]*::after/.test(css), `${file}: target not enlarged`);
+    assert(/a:active \{/.test(css), `${file}: nothing shows that the tap was taken`);
+  }
+  // iPhone Safari only shows the pressed state when the page listens for touches.
+  assert(read("js/header.js").includes('addEventListener("touchstart"'));
+});
+
+Deno.test("small text links are easy to tap", () => {
+  const css = read("css/portal.css");
+  assert(/@media \(pointer: coarse\)[\s\S]*\.tap-target::after/.test(css));
+  const links = [
+    ["register/index.html", "Back to Gate Terminal"],
+    ["register/index.html", "Already registered on this device"],
+    ["my-qr/index.html", "Find my QR"],
+    ["login/index.html", "Forgot password?"],
+  ];
+  for (const [page, text] of links) {
+    const tags = read(page).split("<a").slice(1).map((part) => part.split("</a>")[0]);
+    const tag = tags.find((part) => part.includes(text));
+    assert(tag?.split(">")[0].includes("tap-target"), `${page}: "${text}" is a tiny target`);
+  }
+});

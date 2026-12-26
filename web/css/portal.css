@@ -459,3 +459,23 @@ body.admin-home,
 body.tech-grid-bg {
   background: #10141a !important;
 }
+
+/* Phones: every link and button dims while pressed, and small text links reach further than
+   they look. */
+:where(a[href], button):active:not(:disabled) {
+  opacity: .7;
+}
+:where(a[href], button) {
+  touch-action: manipulation;
+}
+.tap-target {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    /* A link with a close neighbour sets --reach-up / --reach-down to reach the other way. */
+    inset: calc(-1 * var(--reach-up, 14px)) -8px calc(-1 * var(--reach-down, 14px));
+  }
+}

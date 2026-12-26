@@ -58,3 +58,17 @@ a:focus-visible {
     transition: none;
   }
 }
+a {
+  position: relative;
+  touch-action: manipulation;
+}
+a:active {
+  opacity: .55;
+}
+@media (pointer: coarse) {
+  a::after {
+    content: "";
+    position: absolute;
+    inset: -7px -8px;
+  }
+}
