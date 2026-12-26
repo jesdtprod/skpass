@@ -31,7 +31,7 @@ class SKPassHeader extends HTMLElement {
     template.innerHTML = `<header><div class="inner">
       <a class="brand" href="${base.href}" aria-label="SKPass home">
         <img src="${new URL("icons/logo.webp", base).href}" width="40" height="40" alt="SKPass" />
-        <span><strong>Province of Sultan Kudarat</strong><small>Digital Access &amp; Security Division</small></span>
+        <span><strong>SK PASS SYSTEM</strong><small>Province of Sultan Kudarat</small></span>
       </a>
       <nav aria-label="Header actions">
         <details class="site-menu">
