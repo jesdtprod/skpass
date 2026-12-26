@@ -1,6 +1,6 @@
 import { requireStaff, sb, signOut } from "../auth.js";
 import { renderRouteSkeleton } from "./skeleton.js";
-import { $, errMsg, h } from "./util.js";
+import { $, decoratePageIntro, errMsg, h } from "./util.js";
 
 const { profile } = await requireStaff(["admin"]);
 
@@ -151,6 +151,7 @@ async function route() {
     const mod = await r.load();
     const view = h("section", { class: "view" });
     const result = await mod.render(view, ctx);
+    decoratePageIntro(view);
     const stop = typeof result === "function" ? result : null;
     if (mine !== seq) return stop?.(); // user navigated away while loading
     cleanup = stop;

@@ -10,7 +10,7 @@
     } catch {}
     </script>
     <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
-    <title>Staff Login | SKPass - Vehicle Gate Pass</title>
+    <title>Staff <span class="mobile-intro-accent">Login</span> | SKPass - Vehicle Gate Pass</title>
     <meta name="description"
       content="Official SKPass sign in portal for authorized guards and administrators." />
     <meta name="theme-color" content="#070b11" />
@@ -55,6 +55,7 @@
     <link rel="stylesheet" href="../css/background.css" />
     <link rel="stylesheet" href="../css/tw/login.css?v=static-1" />
     <link rel="stylesheet" href="../css/modal-system.css" />
+    <link rel="stylesheet" href="../css/mobile-intro.css" />
   </head>
   <body
     class="registration-login min-h-screen text-slate-200 antialiased flex flex-col justify-between selection:bg-brand-500 selection:text-black"
@@ -70,9 +71,9 @@
     <main class="flex-grow flex items-center justify-center px-3 sm:px-4 py-6 sm:py-12">
       <div class="w-full max-w-[420px] flex flex-col gap-4">
         <!-- Brand Header Section -->
-        <div class="text-center mb-2">
+        <div class="text-center mb-2 mobile-intro">
           <div
-            class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 rounded-2xl bg-surface-850 border border-slate-700/80 p-2.5 flex items-center justify-center shadow-xl relative"
+            class="mobile-intro-logo w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 rounded-2xl bg-surface-850 border border-slate-700/80 p-2.5 flex items-center justify-center shadow-xl relative"
           >
             <div
               class="absolute inset-0 bg-brand-500/10 rounded-2xl blur-lg pointer-events-none"
@@ -83,10 +84,11 @@
               class="w-full h-full object-contain relative select-none"
             />
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          <h1
+            class="mobile-intro-title text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
             Staff Login
           </h1>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
+          <p class="mobile-intro-description text-xs sm:text-sm text-slate-400 mt-1 font-medium">
             Gate Marshals &amp; Security Administrators
           </p>
         </div>

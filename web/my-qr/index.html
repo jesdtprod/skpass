@@ -80,6 +80,7 @@
     <link rel="stylesheet" href="../css/tw/my-qr.css?v=static-1" />
     <link rel="stylesheet" href="../css/modal-system.css" />
     <link rel="stylesheet" href="../css/owner-alerts.css" />
+    <link rel="stylesheet" href="../css/mobile-intro.css" />
   </head>
   <body
     class="site-theme pass-page min-h-screen text-slate-200 antialiased flex flex-col justify-between selection:bg-brand-500 selection:text-black"
@@ -99,12 +100,13 @@
     <!-- BEGIN: MainContentContainer -->
     <main class="flex-grow flex items-center justify-center px-3 sm:px-4 py-6 sm:py-12">
       <div class="w-full max-w-[480px] flex flex-col gap-4">
-        <div class="my-qr-introduction">
-          <div class="my-qr-brand-frame">
+        <div class="my-qr-introduction mobile-intro">
+          <div class="my-qr-brand-frame mobile-intro-logo">
             <img src="../icons/logo.webp" width="60" height="60" alt="SKPass logo" />
           </div>
-          <h1>My QR</h1>
-          <p>View your vehicle gate pass and show your approved QR at the checkpoint.</p>
+          <h1 class="mobile-intro-title">My <span class="mobile-intro-accent">QR</span></h1>
+          <p
+            class="mobile-intro-description">View your vehicle gate pass and show your approved QR at the checkpoint.</p>
         </div>
         <!-- Registration Success Notification Banner -->
         <div

@@ -94,15 +94,19 @@
     </style>
     <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/modal-system.css" />
+    <link rel="stylesheet" href="../css/mobile-intro.css" />
   </head>
   <body class="site-theme utility-page reset-page">
     <skpass-header></skpass-header>
     <script type="module" src="../js/header.js"></script>
     <main class="wrap">
       <div class="panel">
-        <img class="logo" src="../icons/logo.webp" alt="SKPass" />
-        <h1>Set a new password</h1>
-        <p class="sub">For your SKPass staff account</p>
+        <div class="mobile-intro">
+          <img class="logo mobile-intro-logo" src="../icons/logo.webp" alt="SKPass" />
+          <h1
+            class="mobile-intro-title">Set a new <span class="mobile-intro-accent">password</span></h1>
+          <p class="sub mobile-intro-description">For your SKPass staff account</p>
+        </div>
 
         <div id="alert" class="alert error" role="alert" hidden></div>
 

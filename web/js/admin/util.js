@@ -16,6 +16,25 @@ export function h(tag, props = {}, ...kids) {
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
+/** Decorate the page heading before its view is attached; desktop layout stays intact. */
+export function decoratePageIntro(root) {
+  const title = root.querySelector("h1");
+  if (!title) return;
+  let group;
+  if (title.parentElement === root) {
+    const description = title.nextElementSibling;
+    group = h("div", { class: "mobile-intro admin-intro-group" });
+    title.before(group);
+    group.append(title);
+    if (description?.matches("p.sub")) group.append(description);
+  } else {
+    group = title.closest(".dash-title, .ap-title")?.parentElement ?? title.parentElement;
+    group.classList.add("mobile-intro");
+  }
+  title.classList.add("mobile-intro-title");
+  group.querySelector("p")?.classList.add("mobile-intro-description");
+}
+
 export function fmtTime(iso, tz) {
   if (!iso) return "";
   try {

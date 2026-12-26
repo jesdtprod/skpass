@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/scanner-workspace.css" />
     <link rel="stylesheet" href="../css/modal-system.css" />
+    <link rel="stylesheet" href="../css/mobile-intro.css" />
   </head>
   <body class="site-theme scan-page">
     <div id="banner" class="banner" role="status" hidden></div>
@@ -24,13 +25,16 @@
     </div>
 
     <main class="stage">
-      <div class="scanner-intro">
-        <img class="scanner-brand-logo" src="../icons/logo.webp" width="48" height="48"
+      <div class="scanner-intro mobile-intro">
+        <img class="scanner-brand-logo mobile-intro-logo" src="../icons/logo.webp" width="48"
+          height="48"
           alt="SKPass" />
         <div class="scanner-intro-copy">
-          <span class="scanner-eyebrow">Gate control</span>
-          <h1>Vehicle Pass Scanner</h1>
-          <p>Choose your assigned gate and scan a vehicle's QR pass.</p>
+          <span class="scanner-eyebrow mobile-intro-eyebrow">Gate control</span>
+          <h1
+            class="mobile-intro-title">Vehicle Pass <span class="mobile-intro-accent">Scanner</span></h1>
+          <p
+            class="mobile-intro-description">Choose your assigned gate and scan a vehicle's QR pass.</p>
         </div>
       </div>
       <section class="scanner-workspace" aria-label="Gate scanner">

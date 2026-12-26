@@ -1,0 +1,112 @@
+/* One mobile introduction design for every public and staff page. */
+.admin-intro-group {
+  display: contents;
+}
+@media (max-width: 639px) {
+  body .mobile-intro,
+  .portal-page [data-purpose="portal-branding"],
+  .pass-page .my-qr-introduction,
+  .scan-page .scanner-intro,
+  .admin-home .view > .mobile-intro {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 24px 20px 20px;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid #a3e63524;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 100% 0%, #a3e6351a, transparent 65%),
+      linear-gradient(135deg, #1b2429, #121a1f);
+    box-shadow: 0 12px 32px #0002, inset 0 1px #ffffff08;
+    text-align: left;
+  }
+  body .mobile-intro::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20px;
+    width: 40px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: #a3e635;
+    pointer-events: none;
+  }
+  body .mobile-intro::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 10px;
+    right: -22px;
+    width: 80px;
+    height: 80px;
+    border: 1px solid #a3e63526;
+    border-radius: 18px;
+    box-shadow: 0 0 0 14px #a3e63506, 0 0 0 28px #a3e63504;
+    transform: rotate(25deg);
+    pointer-events: none;
+  }
+  body .mobile-intro .mobile-intro-title {
+    max-width: 20ch;
+    margin: 0;
+    font: 700 clamp(28px, 7vw, 34px)/1.15 "Space Grotesk", sans-serif;
+    letter-spacing: -.03em;
+    color: #e9eef0;
+    text-align: left;
+  }
+  body .mobile-intro .mobile-intro-description {
+    max-width: none;
+    margin: 0;
+    color: #a9bbc5;
+    font: 400 14px/1.6 "Plus Jakarta Sans", sans-serif;
+    text-align: left;
+  }
+  body .mobile-intro .mobile-intro-accent {
+    color: #b2eb65;
+  }
+  body .mobile-intro .mobile-intro-logo,
+  body .mobile-intro .mobile-intro-eyebrow {
+    display: none;
+  }
+  .qr-embedded .my-qr-introduction.mobile-intro {
+    display: none;
+  }
+  .mobile-intro .scanner-intro-copy {
+    display: grid;
+    gap: 14px;
+  }
+  .admin-home .view .mobile-intro {
+    flex: 1 0 100%;
+    margin-bottom: 16px;
+  }
+  .admin-home :is(.dash-top, .ap-head) {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .mobile-intro :is(.dash-title, .ap-title) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .scan-page .scanner-intro {
+    margin-bottom: 18px;
+  }
+  .reset-page .panel {
+    display: grid;
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .reset-page .panel > :is(form, #invalid, #done) {
+    padding: 24px 20px;
+    border: 1px solid #ffffff16;
+    border-radius: 20px;
+    background: #1a2025;
+  }
+}

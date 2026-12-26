@@ -83,6 +83,7 @@
     <link rel="stylesheet" href="css/background.css" />
     <link rel="stylesheet" href="css/tw/home.css?v=static-1" />
     <link rel="stylesheet" href="css/modal-system.css" />
+    <link rel="stylesheet" href="css/mobile-intro.css" />
   </head>
   <body
     class="site-theme portal-page min-h-screen text-slate-200 antialiased flex flex-col justify-between relative selection:bg-brand-500 selection:text-slate-950 font-sans"
@@ -103,7 +104,7 @@
         class="max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-center">
         <!-- Left Column: Branding Showcase & Fast Security Overview -->
         <section
-          class="flex flex-col items-center lg:items-start text-center lg:text-left space-y-5 sm:space-y-6"
+          class="mobile-intro flex flex-col items-center lg:items-start text-center lg:text-left space-y-5 sm:space-y-6"
           data-purpose="portal-branding"
         >
           <div class="portal-logo" data-purpose="system-logo">
@@ -121,9 +122,11 @@
               </svg>
               Official Gate Management Gateway
             </div>
-            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white">
+            <h1
+              class="mobile-intro-title text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white">
               <span class="desktop-wordmark">SK<span class="text-brand-500">Pass</span></span>
-              <span class="mobile-welcome">Your next visit <span>starts here.</span></span>
+              <span
+                class="mobile-welcome">Your next visit <span class="mobile-intro-accent">starts here.</span></span>
             </h1>
             <p class="text-lg sm:text-2xl font-medium text-slate-300 mt-1">
               Vehicle Gate Pass
@@ -134,7 +137,8 @@
             </p>
           </div>
 
-          <p class="text-slate-400 text-xs sm:text-sm md:text-base max-w-md leading-relaxed">
+          <p
+            class="mobile-intro-description text-slate-400 text-xs sm:text-sm md:text-base max-w-md leading-relaxed">
             Register a vehicle, open your QR, or recover an existing pass.
           </p>
 
