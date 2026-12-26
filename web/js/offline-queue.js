@@ -8,6 +8,11 @@
 //
 // Storage is injected so the logic can be unit-tested; idbStore() is the real browser storage.
 
+import { hashToken } from "./pass-list.js";
+
+/** How a saved scan names its QR. The phone must not keep QR codes that still work. */
+const hashedToken = async (token) => `sha256:${await hashToken(token)}`;
+
 const EMPTY = () => ({ items: [], history: [] });
 export const HISTORY_LIMIT = 50;
 export const MAX_ATTEMPTS = 5;
@@ -84,15 +89,18 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
     store,
 
     /** Save a scan that could not be sent. Returns the stored item. */
-    async add({ key, token, gate_id, gate_name = null, user_id, scanned_at, direction = null }) {
+    async add(
+      { key, token, gate_id, gate_name = null, user_id, scanned_at, direction = null, decision },
+    ) {
       const item = {
         key,
-        token,
+        token: await hashedToken(token),
         gate_id,
         gate_name,
         user_id,
         scanned_at: scanned_at ?? now().toISOString(),
         direction, // the guard's choice at a two-way gate, or what the gate decides
+        decision: decision ?? null, // let_through | turned_away
         status: "pending",
         attempts: 0,
         last_error: null,
@@ -108,7 +116,14 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
     async pending(userId) {
       const s = await store.read();
       return s.items.filter((i) => i.status === "pending" && i.user_id === userId).sort(byTime)
-        .map((i) => ({ ...i, direction: i.direction ?? null })); // saved by an older version
+        // an older version saved neither of these
+        .map((i) => ({ ...i, direction: i.direction ?? null, decision: i.decision ?? null }));
+    },
+
+    /** Whether this user has an unsent scan of the same QR. The next one must wait behind it. */
+    async holds(userId, token) {
+      const hashed = await hashedToken(token);
+      return (await this.pending(userId)).some((i) => i.token === hashed || i.token === token);
     },
 
     async counts(userId) {
@@ -179,7 +194,7 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
 /**
  * Replay a user's queued scans, oldest first, strictly one at a time.
  * `send(item)` must resolve to one of:
- *   { kind: "result", data }   the server decided (ok / warning / duplicate / denied / replayed)
+ *   { kind: "result", data }   the server decided (ok / warning / duplicate / denied / recorded)
  *   { kind: "network" }        could not reach the server: stop, try again later
  *   { kind: "auth" }           session problem: stop, the guard must sign in
  *   { kind: "forbidden" }      this account may not scan: stop
@@ -219,11 +234,14 @@ export async function syncQueue(queue, userId, send, { onItem } = {}) {
       message: d.message ?? null,
     };
     // The first request had reached the server, which worked out a direction before the guard chose.
-    const contradicted = d.replayed && item.direction && d.direction &&
-      d.direction !== item.direction;
+    const turnedAway = item.decision === "turned_away";
+    const contradicted = d.replayed && d.direction &&
+      (turnedAway || (item.direction && d.direction !== item.direction));
     if (contradicted) {
       outcome.result = "warning";
-      outcome.message = `Recorded as ${d.direction}, but the guard chose ${item.direction}`;
+      outcome.message = `Recorded as ${d.direction}, but ${
+        turnedAway ? "the vehicle was turned away" : `the guard chose ${item.direction}`
+      }`;
     }
     await queue.done(item.key, outcome);
     summary.sent += 1;
@@ -232,6 +250,7 @@ export async function syncQueue(queue, userId, send, { onItem } = {}) {
     else if (d.result === "ok") summary.ok += 1;
     else if (d.result === "warning") summary.warnings.push(outcome);
     else if (d.result === "duplicate") summary.duplicates += 1;
+    else if (d.result === "recorded") { /* turned away, as the guard already knows */ }
     else summary.denied.push(outcome); // denied or anything unexpected: needs a human
     onItem?.(outcome);
   }

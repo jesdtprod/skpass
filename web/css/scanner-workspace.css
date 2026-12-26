@@ -978,3 +978,19 @@ body.site-theme.scan-page {
     backdrop-filter: none;
   }
 }
+
+/* ---- Offline pass list ---- */
+.scan-readiness {
+  margin: 8px 2px 0;
+  color: #9fb3c0;
+  font: 500 12px/17px "Plus Jakarta Sans", sans-serif;
+}
+.scan-readiness[data-tone="warn"] {
+  color: #fbbf24;
+}
+.result-choices button[data-choice="let_through"] {
+  --choice: #fbbf24;
+}
+.result-choices button[data-choice="turned_away"] {
+  --choice: #fb7185;
+}

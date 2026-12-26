@@ -62,6 +62,61 @@ Deno.test("a scan the server had already recorded the other way needs attention"
   assertEquals((await q.history()).find((h) => h.key === "a").result, "warning");
 });
 
+Deno.test("the QR itself is not kept on the phone, only its hash, with the decision", async () => {
+  const store = memoryStore();
+  const q = createQueue(store);
+  await q.add(item("a", 1, { decision: "turned_away" }));
+  await store.update((s) => {
+    s.items.push({ ...item("old", 2), status: "pending", attempts: 0 }); // from an older version
+    return s;
+  });
+  const [a, old] = await q.pending("u1");
+  assertEquals([a.token, a.decision], [
+    "sha256:ec7b8aa2e4b4c2e41052f8ababadc4bda596c52f696457384ef2009cc48a7c30",
+    "turned_away",
+  ]);
+  assertEquals([old.token, old.decision], ["tokold", null]);
+});
+
+Deno.test("holds() finds this guard's unsent scan of the same QR", async () => {
+  const store = memoryStore();
+  const q = createQueue(store);
+  await q.add(item("a", 1));
+  await q.add(item("b", 2, { user_id: "u2" }));
+  await store.update((s) => {
+    s.items.push({ ...item("old", 3), status: "pending", attempts: 0 });
+    return s;
+  });
+  assertEquals(
+    await Promise.all(["toka", "tokb", "tokold", "tokx"].map((t) => q.holds("u1", t))),
+    [true, false, true, false],
+  );
+  await q.done("a");
+  assertEquals(await q.holds("u1", "toka"), false);
+});
+
+Deno.test("a vehicle turned away is sent and needs no attention", async () => {
+  const q = createQueue(memoryStore());
+  await q.add(item("a", 1, { decision: "turned_away" }));
+  const s = await syncQueue(
+    q,
+    "u1",
+    () =>
+      Promise.resolve(
+        ok({ result: "recorded", code: "turned_away", direction: null, message: "Turned away." }),
+      ),
+  );
+  assertEquals([s.sent, s.denied.length, needsAttention(s)], [1, 0, false]);
+  assertEquals((await q.history())[0].result, "recorded");
+});
+
+Deno.test("turned away, but the server had already recorded a movement: needs attention", async () => {
+  const q = createQueue(memoryStore());
+  await q.add(item("a", 1, { decision: "turned_away" }));
+  const s = await syncQueue(q, "u1", () => Promise.resolve(ok({ replayed: true })));
+  assertEquals(s.warnings[0].message, "Recorded as IN, but the vehicle was turned away");
+});
+
 Deno.test("items are only replayed by the user who scanned them", async () => {
   const q = createQueue(memoryStore());
   await q.add(item("a", 1, { user_id: "u1" }));

@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { scanWithChoice, sendWithinBudget } from "./scan-request.js";
+import { decideOffline, scanWithChoice, sendWithinBudget } from "./scan-request.js";
 
 const netError = { data: null, error: { code: "", message: "Failed to fetch" } };
 const ok = { data: { result: "ok" }, error: null };
@@ -74,7 +74,7 @@ Deno.test("server refusals are reported, never queued", async () => {
 });
 
 // ---- the IN / OUT question
-const flow = ({ online = true, direction = null, sent = [], choice = null }) => {
+const flow = ({ online = true, direction = null, sent = [], choice = null, decided = null }) => {
   const log = [];
   return scanWithChoice({
     online,
@@ -87,13 +87,14 @@ const flow = ({ online = true, direction = null, sent = [], choice = null }) => 
       log.push("ask server question");
       return Promise.resolve(choice);
     },
-    askOffline: (maybeRecorded) => {
-      log.push(`ask offline, maybe recorded: ${maybeRecorded}`);
-      return Promise.resolve(choice);
+    decide: (d, maybeRecorded) => {
+      log.push(`decide ${d}, maybe recorded: ${maybeRecorded}`);
+      return Promise.resolve(decided);
     },
   }).then((r) => ({ ...r, log }));
 };
 const answer = (result) => ({ kind: "result", data: { result } });
+const letOut = { direction: "OUT", decision: "let_through" };
 
 Deno.test("a clear answer needs no question", async () => {
   const r = await flow({ sent: [answer("ok")] });
@@ -107,30 +108,89 @@ Deno.test("the server's question: the choice is sent, Cancel sends nothing more"
   assertEquals([none.kind, none.log], ["cancelled", ["send null", "ask server question"]]);
 });
 
-Deno.test("connection lost after the choice: saved with it, not asked twice", async () => {
+Deno.test("connection lost after the choice: the server had checked the pass, so no list", async () => {
   const r = await flow({ sent: [answer("choose"), { kind: "queue" }], choice: "IN" });
-  assertEquals([r.kind, r.direction, r.log.length], ["queue", "IN", 3]);
+  assertEquals([r.kind, r.direction, r.decision, r.question, r.log.length], [
+    "queue",
+    "IN",
+    "let_through",
+    { result: "choose" },
+    3,
+  ]);
 });
 
-Deno.test("answer lost: the guard is told that the scan may already be recorded", async () => {
-  const lost = { sent: [{ kind: "queue" }] };
-  const out = await flow({ ...lost, choice: "OUT" });
-  assertEquals([out.kind, out.direction, out.log[1]], [
+Deno.test("answer lost: the list is used, knowing that the scan may be recorded", async () => {
+  const out = await flow({ sent: [{ kind: "queue" }], decided: letOut });
+  assertEquals([out.kind, out.direction, out.decision, out.log[1]], [
     "queue",
     "OUT",
-    "ask offline, maybe recorded: true",
+    "let_through",
+    "decide null, maybe recorded: true",
   ]);
   assertEquals((await flow({ sent: [{ kind: "queue" }] })).kind, "cancelled");
 });
 
 Deno.test("offline from the start: nothing was sent, so nothing can be recorded", async () => {
-  const r = await flow({ online: false, choice: "OUT" });
-  assertEquals([r.kind, r.log], ["queue", ["ask offline, maybe recorded: false"]]);
-  const lane = await flow({ online: false, direction: "IN" });
-  assertEquals([lane.kind, lane.direction, lane.log], ["queue", "IN", []]);
+  const r = await flow({ online: false, decided: letOut });
+  assertEquals([r.kind, r.log], ["queue", ["decide null, maybe recorded: false"]]);
+  const lane = await flow({ online: false, direction: "IN", decided: letOut });
+  assertEquals(lane.log, ["decide IN, maybe recorded: false"]);
 });
 
 Deno.test("a refusal is passed on", async () => {
   const r = await flow({ sent: [{ kind: "failure", failure: "session" }] });
   assertEquals([r.kind, r.failure], ["failure", "session"]);
+});
+
+// ---- the decision from the saved list
+const decide = async (
+  state,
+  { direction = null, chosen = "OUT", decision = "turned_away" } = {},
+) => {
+  const log = [];
+  const result = await decideOffline({
+    state,
+    direction,
+    askDirection: () => {
+      log.push("in or out");
+      return Promise.resolve(chosen);
+    },
+    askDecision: (d) => {
+      log.push(`let ${d}`);
+      return Promise.resolve(decision);
+    },
+  });
+  return [result, log];
+};
+
+Deno.test("a valid pass is let through; only a two-way gate asks", async () => {
+  assertEquals(await decide("valid", { direction: "IN" }), [
+    { direction: "IN", decision: "let_through" },
+    [],
+  ]);
+  assertEquals(await decide("valid"), [letOut, ["in or out"]]);
+  assertEquals(await decide("valid", { chosen: null }), [null, ["in or out"]]);
+});
+
+Deno.test("a refused pass is turned away with no question and no direction", async () => {
+  for (const state of ["blocked", "expired", "not_yet_valid"]) {
+    assertEquals(await decide(state, { direction: "IN" }), [
+      { direction: null, decision: "turned_away" },
+      [],
+    ]);
+    assertEquals((await decide(state))[1], []);
+  }
+});
+
+Deno.test("an unknown pass, or no list: the direction first, then the guard decides", async () => {
+  for (const state of ["unknown", "no_list"]) {
+    assertEquals(await decide(state), [
+      { direction: "OUT", decision: "turned_away" },
+      ["in or out", "let OUT"],
+    ]);
+    assertEquals(await decide(state, { direction: "IN", decision: "let_through" }), [
+      { direction: "IN", decision: "let_through" },
+      ["let IN"],
+    ]);
+  }
 });

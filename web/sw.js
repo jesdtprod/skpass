@@ -55,6 +55,8 @@ const SHELL = [
   "./js/scan-ui.js",
   "./js/offline-queue.js",
   "./js/alert-sound.js",
+  "./js/pass-list.js",
+  "./js/pass-sync.js",
   "./js/scan-request.js",
   "./js/error-report.js",
   "./js/install.js",

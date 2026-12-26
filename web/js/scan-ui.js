@@ -15,8 +15,19 @@ export function describeResult(r) {
       return { tone: "warn", title: dir === "IN" ? "IN" : "OUT", hold: 4500, sound: "warn" };
     case "duplicate":
       return { tone: "dup", title: "ALREADY SCANNED", hold: 1500, sound: "dup" };
-    case "queued":
-      return { tone: "queued", title: "SAVED OFFLINE", hold: 4000, sound: "warn" };
+    case "saved": // a valid pass, checked against the list on the phone
+      return { tone: "ok", title: dir === "IN" ? "IN" : "OUT", hold: 5000, sound: "ok" };
+    case "check": // not on the list, or no list: waits for the guard
+      return {
+        tone: "warn",
+        title: r.code === "no_list" ? "NOT CHECKED" : "NOT ON THE LIST",
+        hold: 0,
+        sound: "warn",
+      };
+    case "decided":
+      return r.code === "turned_away"
+        ? { tone: "deny", title: "TURNED AWAY", hold: 2500, sound: "dup" }
+        : { tone: "warn", title: `LET ${dir}`, hold: 2500, sound: "dup" };
     case "choose":
       return { tone: "warn", title: "IN OR OUT?", hold: 0, sound: "warn" }; // waits for the guard
     case "report":
@@ -45,21 +56,91 @@ export function directionChoices(maybeRecorded = false) {
   ];
 }
 
-/**
- * The IN / OUT question when the server did not check the pass. `maybeRecorded`: the request was
- * sent but its answer never came, so the server may have recorded the scan already.
- */
-export function offlineQuestion(gateName, maybeRecorded = false) {
+/** Buttons for a pass that the phone could not check. */
+export function decisionChoices(direction) {
+  return [
+    { value: "let_through", label: `LET ${direction}` },
+    { value: "turned_away", label: "TURN AWAY" },
+  ];
+}
+
+const SAVED = "Saved on this phone. It will be sent when you reconnect.";
+const ASK_DIRECTION = "Is the vehicle going in or out?";
+// The server's own words, see _scan_message() in the database.
+const REFUSED = {
+  blocked: "Vehicle is blocked",
+  expired: "Pass has expired",
+  not_yet_valid: "Pass is not valid yet",
+};
+
+/** A result screen filled from the pass list. `offline` tells it apart from a server answer. */
+function offlineScreen(result, code, message, direction, pass, gateName) {
   return {
-    result: "choose",
-    code: "choose_direction",
-    message: maybeRecorded
-      ? "No answer from the server, so the pass is not verified. The scan may already be recorded. Is the vehicle going in or out?"
-      : "No connection, so the pass is not verified. Is the vehicle going in or out?",
-    direction: null,
-    vehicle: null,
+    result,
+    code,
+    message,
+    direction,
+    vehicle: pass && {
+      plate: pass.plate,
+      owner_name: pass.owner,
+      category: pass.category,
+      vehicle_type: pass.type,
+      color: pass.color,
+      valid_to: pass.to,
+    },
     gate: gateName ? { name: gateName } : null,
+    offline: true,
   };
+}
+
+function notCheckedMessage({ state, checkedAt }, timeText, maybeRecorded) {
+  return (maybeRecorded ? "No answer from the server. The scan may already be recorded. " : "") +
+    (state === "no_list"
+      ? "There is no usable pass list. "
+      : `List updated ${timeText(checkedAt)}. `) +
+    "Check the ID and the vehicle.";
+}
+
+/**
+ * The screen for a pass that was looked up on the phone. `checked` comes from the pass list.
+ * `maybeRecorded`: the request was sent but its answer never came, so the server may have
+ * recorded the scan already.
+ */
+export function offlineResult(checked, gateName, direction, timeText, maybeRecorded = false) {
+  const { state, pass } = checked;
+  if (state === "valid") {
+    return offlineScreen("saved", state, SAVED, direction, pass, gateName);
+  }
+  if (REFUSED[state]) return offlineScreen("denied", state, REFUSED[state], null, pass, gateName);
+  const message = notCheckedMessage(checked, timeText, maybeRecorded);
+  return offlineScreen("check", state, message, direction, null, gateName);
+}
+
+/** The IN / OUT question at a two-way gate when the server did not decide. */
+export function offlineQuestion(checked, gateName, timeText, maybeRecorded = false) {
+  const { state, pass } = checked;
+  if (state === "valid") {
+    const message = maybeRecorded
+      ? `No answer from the server. The pass is valid, but the scan may already be recorded. ${ASK_DIRECTION}`
+      : `The pass is valid. ${ASK_DIRECTION}`;
+    return offlineScreen("choose", "choose_direction", message, null, pass, gateName);
+  }
+  const message = `${notCheckedMessage(checked, timeText, maybeRecorded)} ${ASK_DIRECTION}`;
+  return offlineScreen("check", state, message, null, null, gateName);
+}
+
+/** Confirms what the guard chose for a pass that the phone could not check. */
+export function offlineDecided(decision, direction, gateName) {
+  return offlineScreen("decided", decision, SAVED, direction, null, gateName);
+}
+
+/** "1:40 PM", or "Dec 25, 1:40 PM" when that was not today. */
+export function updatedText(ms, now = Date.now()) {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .replace(/\s/g, " "); // newer browsers use a narrow space here
+  if (d.toDateString() === new Date(now).toDateString()) return time;
+  return `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${time}`;
 }
 
 /** Display registration details without substituting invented vehicle data. */
@@ -136,17 +217,19 @@ export function isForbidden(err) {
   return !!err && (err.code === "42501" || /forbidden/i.test(err.message ?? ""));
 }
 
-/** The result shown when a scan could not be sent and was saved on the phone instead. */
-export function queuedResult(gateName) {
-  return {
-    result: "queued",
-    code: "queued",
-    message:
-      "Not verified. Check the vehicle yourself. This scan is saved and will sync when you are back online.",
-    direction: null,
-    vehicle: null,
-    gate: gateName ? { name: gateName } : null,
-  };
+/**
+ * The line under the gate choice: can this phone check passes without a connection?
+ * `status` comes from the pass list; `timeText(ms)` writes a time for the guard.
+ */
+export function readiness({ count, checkedAt, usable, stale, clockOff, degraded }, timeText) {
+  const warn = (text) => ({ tone: "warn", text });
+  if (!usable) return warn("Not ready for offline. Connect once to download the pass list.");
+  if (clockOff) return warn("This phone's clock is wrong. Offline dates may be wrong.");
+  const updated = `updated ${timeText(checkedAt)}`;
+  if (stale) return warn(`Pass list is old \u00b7 ${updated}. Connect to update it.`);
+  if (degraded) return warn("Pass list is kept only until this page closes.");
+  const passes = `${count.toLocaleString("en-US")} pass${count === 1 ? "" : "es"}`;
+  return { tone: "ok", text: `Ready for offline \u00b7 ${passes} \u00b7 ${updated}` };
 }
 
 /** What to tell the guard about the offline queue. Pure, so it is unit-tested. */

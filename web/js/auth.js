@@ -1,5 +1,6 @@
 // Staff authentication (Supabase Auth) + role guard. Requires vendor/supabase.js loaded first.
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config.js";
+import { erasePassList } from "./pass-list.js";
 
 export const sb = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "skpass.auth" },
@@ -35,11 +36,15 @@ function cachedProfile(id) {
   return p?.id === id ? p : null;
 }
 
-/** { profile, networkError }. Caches a good answer so the scanner can start offline later. */
-export async function fetchProfile(userId) {
-  const { data, error } = await sb.from("profiles").select("id, full_name, role, active")
-    .eq("id", userId).maybeSingle();
-  if (error) return { profile: null, networkError: isNetworkFailure(error) };
+/**
+ * { profile, networkError }. Caches a good answer so the scanner can start offline later.
+ * `retry: false` fails at once with no connection, instead of after 7 seconds of new attempts.
+ */
+export async function fetchProfile(userId, { retry = true } = {}) {
+  const { data, error, status } = await sb.from("profiles").select("id, full_name, role, active")
+    .eq("id", userId).maybeSingle().retry(retry);
+  // A server that is busy (5xx) said nothing about this account: treat it like no connection.
+  if (error) return { profile: null, networkError: isNetworkFailure(error) || status >= 500 };
   if (data) cacheProfile(data);
   return { profile: data ?? null, networkError: false };
 }
@@ -87,7 +92,7 @@ export async function requireStaff(roles = ["guard", "admin"], { allowOffline = 
 
   let profile = null;
   if (!offline) {
-    const r = await fetchProfile(user.id);
+    const r = await fetchProfile(user.id, { retry: !(allowOffline && cachedProfile(user.id)) });
     profile = r.profile;
     if (r.networkError) {
       profile = cachedProfile(user.id);
@@ -100,6 +105,7 @@ export async function requireStaff(roles = ["guard", "admin"], { allowOffline = 
   }
 
   if (!profile || !profile.active || !HOME[profile.role]) {
+    await erasePassList();
     await sb.auth.signOut();
     return goLogin("noaccess");
   }
@@ -118,6 +124,7 @@ export function goLogin(reason) {
 }
 
 export async function signOut() {
+  await erasePassList(); // unsent scans stay
   await sb.auth.signOut();
   try {
     localStorage.removeItem(PROFILE_KEY);

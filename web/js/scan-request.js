@@ -7,7 +7,7 @@ export const SCAN_BUDGET_MS = 5000;
 const MAX_ATTEMPTS = 2;
 
 /** Resolves to `fallback` if `promise` has not settled within `ms`. */
-function within(promise, ms, fallback) {
+export function within(promise, ms, fallback) {
   let timer;
   const late = new Promise((resolve) => timer = setTimeout(() => resolve(fallback), ms));
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
@@ -46,21 +46,41 @@ export async function sendWithinBudget(
 /**
  * One scan from start to end, with the IN / OUT question when it is needed.
  * `send(direction)` is sendWithinBudget for this scan, always with the same key. `askServer(data)`
- * and `askOffline(maybeRecorded)` show the question and return "IN", "OUT" or null (cancelled).
- * `maybeRecorded` is true when a request was sent and its answer never came.
+ * shows the server's question and returns "IN", "OUT" or null (cancelled).
+ * `decide(direction, maybeRecorded)` is decideOffline for this scan; `maybeRecorded` is true when a
+ * request was sent and its answer never came.
  * Returns `{ kind: "result", data }`, `{ kind: "failure", failure }`, `{ kind: "cancelled" }` or
- * `{ kind: "queue", direction }`.
+ * `{ kind: "queue", direction, decision }`, with the server's `question` when it had checked the
+ * pass before the connection was lost.
  */
-export async function scanWithChoice({ online, direction, send, askServer, askOffline }) {
+export async function scanWithChoice({ online, direction, send, askServer, decide }) {
   if (online) {
     let sent = await send(null);
     if (sent.kind === "result" && sent.data.result === "choose") {
-      direction = await askServer(sent.data);
+      const question = sent.data;
+      direction = await askServer(question);
       if (!direction) return { kind: "cancelled" };
       sent = await send(direction);
+      // The server only asks about a valid pass, and its answer counts more than the saved list.
+      if (sent.kind === "queue") return { ...sent, direction, decision: "let_through", question };
     }
     if (sent.kind !== "queue") return sent;
   }
-  direction ??= await askOffline(online);
-  return direction ? { kind: "queue", direction } : { kind: "cancelled" };
+  const decided = await decide(direction, online);
+  return decided ? { kind: "queue", ...decided } : { kind: "cancelled" };
+}
+
+/**
+ * What to save for a scan that only the phone could check. `state` comes from the pass list.
+ * `askDirection()` returns "IN", "OUT" or null (cancelled); `askDecision(direction)` returns
+ * "let_through" or "turned_away". Returns `{ direction, decision }`, or null when cancelled.
+ */
+export async function decideOffline({ state, direction, askDirection, askDecision }) {
+  if (state === "blocked" || state === "expired" || state === "not_yet_valid") {
+    return { direction: null, decision: "turned_away" };
+  }
+  direction ??= await askDirection();
+  if (!direction) return null;
+  const decision = state === "valid" ? "let_through" : await askDecision(direction);
+  return { direction, decision };
 }

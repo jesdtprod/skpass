@@ -7,8 +7,11 @@ import {
   openStore,
   syncQueue,
 } from "./offline-queue.js";
-import { scanWithChoice, sendWithinBudget } from "./scan-request.js";
+import { createPassList, openPassStore } from "./pass-list.js";
+import { createPassSync } from "./pass-sync.js";
+import { decideOffline, scanWithChoice, sendWithinBudget, within } from "./scan-request.js";
 import {
+  decisionChoices,
   describeFailure,
   describeResult,
   directionChoices,
@@ -17,11 +20,14 @@ import {
   isForbidden,
   isNetworkError,
   isToken,
+  offlineDecided,
   offlineQuestion,
-  queuedResult,
+  offlineResult,
+  readiness,
   resultVehicleDetails,
   SOUNDS,
   syncBarState,
+  updatedText,
   VIBRATION,
 } from "./scan-ui.js";
 
@@ -42,6 +48,7 @@ let starting = false;
 let wantCamera = true;
 let lastToken = "";
 let lastTokenAt = 0;
+let lastSaved = false; // that scan was saved on the phone
 let audioCtx = null;
 let wakeLock = null;
 let overlayTimer = null;
@@ -59,6 +66,8 @@ $("who").textContent = profile.full_name;
 
 const store = await openStore();
 const queue = createQueue(store);
+const passList = createPassList(await openPassStore(), { userId: user.id });
+const passListReady = passList.load(); // not awaited: the camera does not need it
 const MAX_AGE_HOURS = 72; // mirrors the offline_max_age_hours setting (server is the authority)
 
 function setBanner(msg) {
@@ -86,7 +95,7 @@ async function loadGates() {
   let list = null;
   let usedCache = false;
   const { data, error } = await sb.from("gates").select("id, code, name, location, direction_mode")
-    .eq("active", true).order("name");
+    .eq("active", true).order("name").retry(!cachedGates()); // a saved list is ready at once
   if (!error) {
     list = data;
     saveGates(list);
@@ -269,6 +278,7 @@ document.addEventListener("visibilitychange", async () => {
   } else {
     if (wantCamera && !started) await startCamera();
     syncNow("visible");
+    if (navigator.onLine) passSync.refresh();
   }
 });
 
@@ -304,16 +314,21 @@ async function loop(id) {
 // ------------------------------------------------------------------ scanning
 async function onCode(text) {
   const now = Date.now();
-  if (text === lastToken && now - lastTokenAt < 4000) return; // same QR still in view
+  if (text === lastToken && now - lastTokenAt < 4000) { // same QR still in view
+    // Once saved, it must leave the view first: a pass on a windshield would be saved again and again.
+    if (lastSaved) lastTokenAt = now;
+    return;
+  }
   lastToken = text;
   lastTokenAt = now;
+  lastSaved = false;
   busy = true;
   if (!isToken(text)) return showResult(describeFailure("notQr"));
   showCheckingSoon();
   try {
     const r = await scan(text);
     clearTimeout(slowTimer);
-    if (r) showResult(r, r.result !== "queued");
+    if (r) showResult(r, !r.offline);
     else cancelScan();
   } catch {
     clearTimeout(slowTimer);
@@ -359,17 +374,19 @@ function showChecking() {
 }
 
 /** One call to the server with a timeout, so a dead connection fails fast instead of hanging. */
-async function callScan(params, ms = 8000) {
+async function callRpc(name, params, ms) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms);
   try {
-    return await sb.rpc("scan_vehicle", params).abortSignal(ac.signal);
+    return await sb.rpc(name, params).abortSignal(ac.signal);
   } catch (e) {
     return { data: null, error: { message: String(e?.message ?? e), code: "" } };
   } finally {
     clearTimeout(t);
   }
 }
+
+const callScan = (params, ms) => callRpc("scan_vehicle", params, ms);
 
 async function scan(token) {
   const key = crypto.randomUUID(); // reused on every retry AND on offline replay: never recorded twice
@@ -382,8 +399,12 @@ async function scan(token) {
     p_idempotency_key: key,
     p_can_ask: true,
   };
+  // An unsent scan of the same vehicle must reach the server first, so this one waits behind it.
+  // Phone storage can fail or hang (iPhones, after a time in the background): then do not wait.
+  const behind = await within(queue.holds(user.id, token).catch(() => false), 500, false);
+  let show = null; // the last screen when the server gave no answer
   const r = await scanWithChoice({
-    online: navigator.onLine,
+    online: navigator.onLine && !behind,
     direction: directionFor(gate?.dataset.mode),
     send: (direction) => {
       if (direction) {
@@ -396,8 +417,28 @@ async function scan(token) {
       });
     },
     askServer: (question) => askGuard(question, directionChoices(), true),
-    askOffline: (maybeRecorded) =>
-      askGuard(offlineQuestion(gateName, maybeRecorded), directionChoices(maybeRecorded)),
+    decide: async (direction, maybeRecorded) => {
+      await within(passListReady, 1000);
+      const checked = await passList.check(token);
+      const screen = (dir) => offlineResult(checked, gateName, dir, updatedText, maybeRecorded);
+      const decided = await decideOffline({
+        state: checked.state,
+        direction,
+        askDirection: () =>
+          askGuard(
+            offlineQuestion(checked, gateName, updatedText, maybeRecorded),
+            directionChoices(maybeRecorded),
+          ),
+        askDecision: (dir) => askGuard(screen(dir), decisionChoices(dir)),
+      });
+      if (decided) {
+        show = screen(decided.direction);
+        if (show.result === "check") {
+          show = offlineDecided(decided.decision, decided.direction, gateName);
+        }
+      }
+      return decided;
+    },
   });
   if (r.kind === "cancelled") return null;
   if (r.kind === "failure") return describeFailure(r.failure);
@@ -415,9 +456,16 @@ async function scan(token) {
     user_id: user.id,
     scanned_at: at,
     direction: r.direction,
+    decision: r.decision,
   });
+  lastSaved = true;
   refreshBar();
-  return queuedResult(gateName);
+  if (behind) syncNow("behind");
+  // The server had checked the pass and asked for the direction before the connection was lost.
+  return show ?? {
+    ...offlineResult({ state: "valid", pass: null }, gateName, r.direction, updatedText),
+    vehicle: r.question.vehicle,
+  };
 }
 
 // ------------------------------------------------------------------ offline sync
@@ -437,6 +485,7 @@ async function send(item) {
     p_offline: true,
     p_direction: item.direction,
   };
+  if (item.decision) params.p_decision = item.decision;
   let { data, error } = await callScan(params, 10000);
   if (error && isAuthError(error)) {
     const { error: refreshErr } = await sb.auth.refreshSession();
@@ -457,12 +506,18 @@ async function doSync() {
   stopped = null;
   let done = 0;
   refreshBar({ pending: before.pending });
-  const summary = await syncQueue(queue, user.id, send, {
-    onItem: () => {
-      done += 1;
-      refreshBar({ pending: Math.max(0, before.pending - done) });
-    },
-  });
+  let summary;
+  try {
+    summary = await syncQueue(queue, user.id, send, {
+      onItem: () => {
+        done += 1;
+        refreshBar({ pending: Math.max(0, before.pending - done) });
+      },
+    });
+  } catch { // the phone's storage failed: leave the rest for the next try
+    syncing = false;
+    return refreshBar();
+  }
   syncing = false;
   stopped = summary.stopped;
   if (summary.sent > 0) {
@@ -481,15 +536,63 @@ async function doSync() {
   await refreshHistory();
 }
 
+let syncAgain = false; // a scan was saved while the others were being sent
 /** Run a sync once at a time, even with several tabs open (Web Locks where available). */
-function syncNow(_reason) {
-  if (syncing || !navigator.onLine) return Promise.resolve();
+async function syncNow(_reason) {
+  if (!navigator.onLine) return;
+  if (syncing) {
+    syncAgain = true;
+    return;
+  }
+  syncAgain = false;
   if (navigator.locks?.request) {
-    return navigator.locks.request("skpass-sync", { ifAvailable: true }, async (lock) => {
+    await navigator.locks.request("skpass-sync", { ifAvailable: true }, async (lock) => {
       if (lock) await doSync();
     });
-  }
-  return doSync();
+  } else await doSync();
+  if (syncAgain && !stopped) syncNow("again");
+}
+
+// ------------------------------------------------------------------ pass list for offline use
+function showReadiness() {
+  const line = readiness(passList.status(), updatedText);
+  $("readiness").textContent = line.text;
+  $("readiness").dataset.tone = line.tone;
+  $("readiness").hidden = false;
+}
+
+async function fetchPassList(since) {
+  const { data, error } = await callRpc("pass_list", { p_since: since }, 60_000);
+  if (!error) return { kind: "ok", data };
+  // Only the function's own refusal erases the list. "Permission denied" can also mean that the
+  // session could not be renewed on a weak signal.
+  return { kind: error.message === "forbidden" ? "forbidden" : "failed" };
+}
+
+const passSync = createPassSync({
+  list: passList,
+  fetchList: fetchPassList,
+  subscribe: (onChange) => {
+    const channel = sb.channel("pass-list")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "pass_list_version" },
+        onChange,
+      )
+      // Also after a lost connection: changes were missed meanwhile.
+      .subscribe((status) => status === "SUBSCRIBED" && onChange());
+    return () => sb.removeChannel(channel);
+  },
+  onUpdate: showReadiness,
+  active: () => navigator.onLine && !document.hidden,
+});
+
+async function startPassSync() {
+  await passListReady;
+  showReadiness();
+  setInterval(showReadiness, 60_000); // the list also gets old with no connection
+  navigator.storage?.persist?.().catch(() => {});
+  passSync.start();
 }
 
 // ---- sync bar + review list
@@ -551,6 +654,7 @@ addEventListener("online", () => {
   setBanner("");
   refreshBar();
   syncNow("online");
+  passSync.refresh();
 });
 addEventListener("offline", () => {
   setBanner("You are offline. Scans are saved on this device and sent when you reconnect.");
@@ -575,6 +679,7 @@ $("signout").addEventListener("click", async () => {
         "are sent after you sign in again. Sign out anyway?",
     )
   ) return;
+  passSync.stop(); // or a late answer would save the list again
   signOut();
 });
 
@@ -590,7 +695,8 @@ function showResult(r, fromServer = false) {
   $("ov-continue").hidden = false;
   $("ov-choices").hidden = true;
   overlay.className = `overlay ${d.tone}`;
-  overlay.dataset.direction = r.direction ?? "";
+  // The direction colours the screen only when it is the result, not on an amber warning.
+  overlay.dataset.direction = d.title === r.direction ? r.direction : "";
   $("ov-dir").textContent = d.title;
   $("ov-msg").textContent = r.message ?? "";
   $("ov-gate").textContent = r.gate?.name ?? "";
@@ -627,6 +733,8 @@ function showResult(r, fromServer = false) {
   $("ov-photo-empty").hidden = false;
   $("ov-photo-status").textContent = fromServer && v?.photo_path
     ? "Loading vehicle photo…"
+    : r.offline
+    ? "Photos need a connection"
     : "No vehicle photo provided";
   photo.onload = () => {
     if (version !== resultVersion || overlay.hidden) return;
@@ -640,6 +748,7 @@ function showResult(r, fromServer = false) {
     $("ov-photo-status").textContent = "Vehicle photo unavailable";
   };
   overlay.hidden = false;
+  overlay.querySelector(".scan-result-card").scrollTop = 0; // where the last screen was left
   $("ov-continue").focus({ preventScroll: true });
 
   play(SOUNDS[d.sound]);
@@ -666,6 +775,7 @@ function askGuard(result, choices, fromServer = false) {
   clearTimeout(slowTimer);
   return new Promise((resolve) => {
     showResult(result, fromServer);
+    const shownAt = performance.now();
     const box = $("ov-choices");
     box.replaceChildren(...choices.map(({ value, label }) => {
       const b = document.createElement("button");
@@ -673,7 +783,8 @@ function askGuard(result, choices, fromServer = false) {
       b.textContent = label;
       b.dataset.choice = value ?? "";
       b.addEventListener("click", () => {
-        if (!asking) return; // a second tap on the way to the next screen
+        // A double tap must not answer the next question, which has its buttons in the same place.
+        if (!asking || performance.now() - shownAt < 500) return;
         asking = false;
         for (const other of box.children) other.disabled = true;
         resolve(value);
@@ -728,6 +839,7 @@ function dismiss() {
   overlay.hidden = true;
   resultVersion++;
   busy = false;
+  if (lastSaved) lastTokenAt = Date.now(); // the QR may still be in view, see onCode
   maybeShowReport();
   lastDismissAt = Date.now();
   if (overlay.hidden) {
@@ -777,4 +889,6 @@ document.addEventListener("keydown", unlockFeedbackAudio, { once: true });
 await refreshBar();
 await refreshHistory();
 syncNow("start");
-if (gateSel.value && !document.hidden) startCamera();
+const cameraReady = gateSel.value && !document.hidden ? startCamera() : null;
+// The list must not slow the camera down, but a camera question left open must not stop the list.
+Promise.race([cameraReady, new Promise((r) => setTimeout(r, 4000))]).finally(startPassSync);

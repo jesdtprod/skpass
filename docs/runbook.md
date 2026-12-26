@@ -34,12 +34,36 @@ For the people running the system day to day. Backups and disaster recovery are 
 ## How the guard scanner behaves offline
 
 - The scanner **opens and keeps working with no signal** once it has been opened online on that
-  phone at least once (the app files, the gate list and the guard's profile are saved on the phone).
+  phone at least once (the app files, the gate list, the pass list and the guard's profile are saved
+  on the phone).
+- The line under the gate choice says whether the phone is ready, for example **Ready for offline ·
+  1,240 passes · updated 1:40 PM**. When it is amber, connect the phone before relying on it.
+- While there is a connection, approved, changed and blocked passes reach the phone by themselves,
+  usually within seconds. The list holds the plate, owner, category, vehicle type, color, status and
+  dates. It holds no phone number, ID number, photo or usable QR code.
+- The list is erased at sign-out, when the account may no longer scan, and after **72 hours**
+  without a connection. Unsent scans are kept.
+- **iPhone:** add SKPass to the Home Screen (Safari → Share → _Add to Home Screen_), sign in there
+  and always open the scanner from that icon. Safari can erase what a website saved when the site is
+  not used for some days.
 - The scanner shows **CHECKING…** while it asks the server. With no answer in about 5 seconds it
-  saves the scan on the phone instead (it is still never recorded twice).
-- A scan made offline is shown as an amber **SAVED OFFLINE – not verified** screen. The guard must
-  check the vehicle by eye: **nothing is checked against the database while offline**, so a blocked
-  or expired pass would not be caught until the scan is sent.
+  checks the pass against the saved list and saves the scan on the phone instead (it is still never
+  recorded twice).
+- What the guard sees without an answer from the server. At an entrance + exit gate, the first and
+  last rows ask IN or OUT first:
+
+  | Pass                              | Screen                                                      | What is saved      |
+  | --------------------------------- | ----------------------------------------------------------- | ------------------ |
+  | Valid                             | **IN** or **OUT**, with the plate, owner and vehicle        | Movement           |
+  | Blocked, expired or not valid yet | Red **DENIED** with the reason, no way to let it in         | Turned away        |
+  | Not on the list, or no list       | Amber **NOT ON THE LIST** or **NOT CHECKED**; guard chooses | The guard's choice |
+
+- A pass that was approved, blocked or given a new QR **after the last list update** is not known to
+  the phone. The amber screen shows the time of that update. The guard checks the ID and the
+  vehicle.
+- The dates are checked with the phone's clock. The scanner warns when that clock is wrong.
+- While a phone still has an unsent scan of a vehicle, the next scan of that vehicle on that phone
+  is saved behind it, so entries and exits stay in order.
 - Saved scans are sent automatically, oldest first, when the connection returns. A scan is never
   recorded twice, even if the connection drops mid-send.
 - If any sent scan turns out to be **not allowed** (blocked, expired, unknown…) the guard gets a red
@@ -127,5 +151,5 @@ turn notifications on again (old subscriptions are bound to the old key).
   entry per recovery.
 - **No Content-Security-Policy header** (GitHub Pages cannot set headers). Keep third-party scripts
   to a minimum on the public pages.
-- Offline mode does not validate passes offline (see above) and attributes a replayed scan to the
-  guard who made it.
+- Offline, passes are checked against the list saved on the phone, which can be older than the
+  database (see above). A replayed scan belongs to the guard who made it.
