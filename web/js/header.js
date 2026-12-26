@@ -14,7 +14,7 @@ class SKPassHeader extends HTMLElement {
     }
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = new URL("css/header.css?v=fonts-3", base).href;
+    css.href = new URL("css/header.css?v=staff-icon-1", base).href;
     root.append(css);
     const modalStyles = document.createElement("link");
     modalStyles.rel = "stylesheet";
@@ -34,7 +34,9 @@ class SKPassHeader extends HTMLElement {
               <path d="M21 16v2a4 4 0 0 1-4 4h-3" />
               <path d="M11 22h3" />
             </svg><span>Support Desk</span></a>
-        <a class="staff" href="${new URL("login/", base).href}">Official Staff Portal &rarr;</a>
+        <a class="staff" href="${
+      new URL("login/", base).href
+    }" aria-label="Official Staff Portal" title="Official Staff Portal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></svg><span>Official Staff Portal &rarr;</span></a>
         <slot name="header-actions"></slot>
       </nav>
     </div></header>

@@ -143,6 +143,10 @@ nav {
   white-space: nowrap;
   color: #cbd5e1;
 }
+.staff svg {
+  display: none;
+  flex-shrink: 0;
+}
 a:hover {
   color: #e9eef0;
 }
@@ -185,8 +189,23 @@ a:focus-visible {
     font-size: 10px;
   }
   .staff {
-    padding: 8px;
-    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+    flex-shrink: 0;
+  }
+  .staff svg {
+    display: block;
+  }
+  .staff span {
+    display: none;
+  }
+  nav {
+    gap: 12px;
+    flex-shrink: 0;
   }
 }
 
