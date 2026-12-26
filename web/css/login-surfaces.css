@@ -40,3 +40,38 @@ html.has-auth-session #session-skeleton {
 .registration-login #submit:hover {
   background: #b3ee53;
 }
+
+/* Center the login in the space between the shell, without forcing overflow.
+   Short screens, zoom and validation messages can still grow the document. */
+body.registration-login {
+  min-height: 100dvh;
+}
+body.registration-login > :is(skpass-header, skpass-footer) {
+  flex-shrink: 0;
+}
+body.registration-login > main {
+  flex: 1 0 auto;
+  padding-block: clamp(12px, 2dvh, 24px) !important;
+}
+body.registration-login > main > div {
+  margin-block: auto;
+}
+@media (max-height: 760px) {
+  body.registration-login > main > div {
+    gap: 12px;
+  }
+  body.registration-login main .mobile-intro {
+    margin-bottom: 0;
+  }
+  body.registration-login main .mobile-intro-logo {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 639px) and (max-height: 760px) {
+  body.registration-login main .mobile-intro {
+    gap: 10px;
+    padding: 18px 20px;
+  }
+}
