@@ -994,3 +994,11 @@ body.site-theme.scan-page {
 .result-choices button[data-choice="turned_away"] {
   --choice: #fb7185;
 }
+
+/* Keep the entire live camera feed square at every screen size. */
+.scan-page .viewport {
+  aspect-ratio: 1;
+  height: auto;
+  min-height: 0;
+  flex: none;
+}
