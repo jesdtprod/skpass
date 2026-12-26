@@ -31,7 +31,7 @@
     <!-- Tailwind Configuration -->
 
     <!-- Custom Styles for Ambience & Animations -->
-    <link rel="stylesheet" href="css/portal.css?v=fonts-7" />
+    <link rel="stylesheet" href="css/portal.css?v=responsive-ux-1" />
     <style data-purpose="micro-interactions">
     .btn-shine {
       position: relative;
@@ -88,12 +88,14 @@
     <script type="module" src="js/background.js?v=convex-2"></script>
 
     <!-- BEGIN: SiteNavigation -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <skpass-header></skpass-header>
     <script type="module" src="js/header.js"></script>
     <!-- END: SiteNavigation -->
 
     <!-- BEGIN: MainContent -->
-    <main class="relative z-10 flex-1 flex items-center justify-center p-3 sm:p-6 md:py-12">
+    <main id="main-content" tabindex="-1"
+      class="relative z-10 flex-1 flex items-center justify-center p-3 sm:p-6 md:py-12">
       <div
         class="max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-center">
         <!-- Left Column: Branding Showcase & Fast Security Overview -->
@@ -129,28 +131,28 @@
           </div>
 
           <p class="text-slate-400 text-xs sm:text-sm md:text-base max-w-md leading-relaxed">
-            Your next entry, made simple. Register your vehicle, keep your QR pass ready, and move through provincial checkpoints with ease.
+            Register a vehicle or open your saved QR pass for your next visit.
           </p>
 
           <!-- Feature Points Matrix -->
           <div class="grid grid-cols-3 gap-2 sm:gap-3 w-full max-w-md pt-1 sm:pt-2">
             <div
               class="bg-surface-card/60 border border-surface-border rounded-xl p-2.5 sm:p-3 text-center">
-              <span class="block text-brand-400 font-bold text-base sm:text-lg">24 / 7</span>
+              <span class="block text-brand-400 font-bold text-base sm:text-lg">Online</span>
               <span
-                class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Automated Entry</span>
+                class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Vehicle registration</span>
             </div>
             <div
               class="bg-surface-card/60 border border-surface-border rounded-xl p-2.5 sm:p-3 text-center">
-              <span class="block text-white font-bold text-base sm:text-lg font-mono">100%</span>
+              <span class="block text-white font-bold text-base sm:text-lg font-mono">QR pass</span>
               <span
-                class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Encrypted Passes</span>
+                class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Show at the gate</span>
             </div>
             <div
               class="bg-surface-card/60 border border-surface-border rounded-xl p-2.5 sm:p-3 text-center">
-              <span class="block text-brand-400 font-bold text-base sm:text-lg">&lt; 1s</span>
+              <span class="block text-brand-400 font-bold text-base sm:text-lg">Recovery</span>
               <span
-                class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Scanner Read</span>
+                class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Find an existing pass</span>
             </div>
           </div>
         </section>
@@ -244,7 +246,7 @@
                     <div class="text-left">
                       <div class="text-white font-semibold">My QR</div>
                       <div
-                        class="text-slate-400 text-xs font-normal">Instant digital gate pass display</div>
+                        class="text-slate-400 text-xs font-normal">Open passes saved on this device</div>
                     </div>
                   </div>
                   <div
@@ -281,7 +283,7 @@
                       <span
                         class="text-sm font-semibold text-slate-200 group-hover:text-white block">Find my QR</span>
                       <span
-                        class="text-[11px] text-slate-400 font-normal">Search by plate number, mobile, or pass ID</span>
+                        class="text-[11px] text-slate-400 font-normal">Recover a pass with your plate and registered mobile</span>
                     </div>
                   </div>
                   <div class="text-slate-500 group-hover:text-slate-300 transition">
@@ -351,11 +353,11 @@
               </div>
 
               <!-- Fast Plate Lookup Input Bar Teaser -->
-              <form id="plate-quick-form"
+              <form id="plate-quick-form" novalidate
                 class="mt-6 pt-5 border-t border-surface-border text-center">
                 <label class="text-xs text-slate-400 block mb-2 font-medium"
                   for="plate-quick-search">
-                  Quick Clearance Check by License Plate
+                  Find an existing pass by plate
                 </label>
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <div class="relative flex-1">
@@ -365,7 +367,8 @@
                     </div>
                     <input
                       class="w-full bg-slate-950/70 border border-slate-700 rounded-lg pl-24 pr-3 py-2.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 uppercase tracking-wider font-mono"
-                      id="plate-quick-search"
+                      id="plate-quick-search" required
+                      aria-describedby="plate-search-hint plate-search-error"
                       name="plate"
                       placeholder="ABC-1234"
                       type="text"
@@ -378,9 +381,12 @@
                     class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs rounded-lg border border-slate-600 transition flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
                     type="submit"
                   >
-                    <span>Verify</span>
+                    <span>Find pass</span>
                   </button>
                 </div>
+                <p id="plate-search-hint"
+                  class="lookup-hint">Next, enter the mobile number used to register the vehicle.</p>
+                <p id="plate-search-error" class="lookup-error" role="alert" hidden></p>
               </form>
             </div>
           </div>
@@ -403,6 +409,13 @@
     const quickForm = document.getElementById("plate-quick-form");
     const searchInput = document.getElementById("plate-quick-search");
     const verifyBtn = document.getElementById("verify-plate-btn");
+    const plateError = document.getElementById("plate-search-error");
+
+    searchInput?.addEventListener("input", () => {
+      searchInput.removeAttribute("aria-invalid");
+      plateError.hidden = true;
+      plateError.textContent = "";
+    });
 
     quickForm?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -411,10 +424,13 @@
         if (verifyBtn) {
           verifyBtn.disabled = true;
           verifyBtn.innerHTML =
-            '<span class="inline-block w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> <span>Checking…</span>';
+            '<span class="inline-block w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> <span>Opening search…</span>';
         }
         window.location.href = `find/?plate=${encodeURIComponent(plate.toUpperCase())}`;
       } else {
+        plateError.textContent = "Enter your vehicle's plate number to find your pass.";
+        plateError.hidden = false;
+        searchInput?.setAttribute("aria-invalid", "true");
         searchInput?.focus();
       }
     });

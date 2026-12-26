@@ -97,8 +97,8 @@ a {
 .brand small {
   display: block;
   line-height: 1.25;
-  font-size: 12px;
-  color: #64748b;
+  font-size: 14px;
+  color: #94a3b8;
   margin-top: 3px;
 }
 nav {
@@ -109,6 +109,10 @@ nav {
   gap: 8px 12px;
 }
 nav > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
   white-space: nowrap;
   padding: 0;
 }
@@ -140,8 +144,8 @@ nav > a {
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12px;
+  color: #94a3b8;
   text-align: left;
 }
 .footer-links {
@@ -197,7 +201,7 @@ a:focus-visible {
   }
   .brand strong,
   .brand small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .legal {
     margin-top: 4px;

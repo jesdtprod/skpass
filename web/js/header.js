@@ -14,7 +14,7 @@ class SKPassHeader extends HTMLElement {
     }
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = new URL("css/header.css?v=staff-icon-2", base).href;
+    css.href = new URL("css/header.css?v=responsive-ux-1", base).href;
     // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
     const guard = document.createElement("style");
     guard.textContent = "header{display:none}";
@@ -31,7 +31,7 @@ class SKPassHeader extends HTMLElement {
         <span><strong>Province of Sultan Kudarat</strong><small>Digital Access &amp; Security Division</small></span>
       </a>
       <nav aria-label="Site navigation">
-        <a class="support" href="#support"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <a class="support" href="#support" aria-label="Support Desk" title="Support Desk"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 14v-3a9 9 0 0 1 18 0v3" />
               <rect x="3" y="11" width="4" height="7" rx="2" />
               <rect x="17" y="11" width="4" height="7" rx="2" />
