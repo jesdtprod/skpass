@@ -1,4 +1,5 @@
 import { ask } from "./dialog.js";
+import { tableSkeleton } from "./skeleton.js";
 import { attempt, debounce, fmtTime, h, normPlate, phoneSearch, safeTerm } from "./util.js";
 import { openVehicle, statusBadge, VEHICLE_TYPES } from "./vehicle-detail.js";
 
