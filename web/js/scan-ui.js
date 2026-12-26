@@ -17,6 +17,8 @@ export function describeResult(r) {
       return { tone: "dup", title: "ALREADY SCANNED", hold: 1500, sound: "dup" };
     case "queued":
       return { tone: "queued", title: "SAVED OFFLINE", hold: 4000, sound: "warn" };
+    case "choose":
+      return { tone: "warn", title: "IN OR OUT?", hold: 0, sound: "warn" }; // waits for the guard
     case "report":
       return {
         tone: r.code === "sync_denied" ? "deny" : "warn",
@@ -27,6 +29,37 @@ export function describeResult(r) {
     default:
       return { tone: "deny", title: "DENIED", hold: 5000, sound: "deny" };
   }
+}
+
+/** The direction a gate decides by itself; null at a two-way gate, where someone must choose. */
+export function directionFor(mode) {
+  return mode === "in" ? "IN" : mode === "out" ? "OUT" : null;
+}
+
+/** Buttons for the IN / OUT question. A null value sends and saves nothing more. */
+export function directionChoices(maybeRecorded = false) {
+  return [
+    { value: "IN", label: "IN" },
+    { value: "OUT", label: "OUT" },
+    { value: null, label: maybeRecorded ? "Cancel, do not save" : "Cancel, do not record" },
+  ];
+}
+
+/**
+ * The IN / OUT question when the server did not check the pass. `maybeRecorded`: the request was
+ * sent but its answer never came, so the server may have recorded the scan already.
+ */
+export function offlineQuestion(gateName, maybeRecorded = false) {
+  return {
+    result: "choose",
+    code: "choose_direction",
+    message: maybeRecorded
+      ? "No answer from the server, so the pass is not verified. The scan may already be recorded. Is the vehicle going in or out?"
+      : "No connection, so the pass is not verified. Is the vehicle going in or out?",
+    direction: null,
+    vehicle: null,
+    gate: gateName ? { name: gateName } : null,
+  };
 }
 
 /** Display registration details without substituting invented vehicle data. */

@@ -37,6 +37,31 @@ Deno.test("the same idempotency key is never queued twice", async () => {
   assertEquals((await q.pending("u1")).length, 1);
 });
 
+Deno.test("the guard's direction is kept with the scan; older saved scans have none", async () => {
+  const store = memoryStore();
+  const q = createQueue(store);
+  await q.add(item("a", 1, { direction: "OUT" }));
+  await store.update((s) => {
+    s.items.push({ ...item("old", 2), status: "pending", attempts: 0 });
+    return s;
+  });
+  assertEquals((await q.pending("u1")).map((i) => i.direction), ["OUT", null]);
+});
+
+Deno.test("a scan the server had already recorded the other way needs attention", async () => {
+  const q = createQueue(memoryStore());
+  await q.add(item("a", 1, { direction: "OUT" }));
+  await q.add(item("b", 2, { direction: "IN" }));
+  await q.add(item("c", 3)); // no choice was made
+  const s = await syncQueue(q, "u1", () => Promise.resolve(ok({ replayed: true })));
+  assertEquals(s.warnings.map((w) => [w.key, w.message]), [
+    ["a", "Recorded as IN, but the guard chose OUT"],
+  ]);
+  assert(needsAttention(s));
+  assertEquals([s.ok, s.sent], [2, 3]);
+  assertEquals((await q.history()).find((h) => h.key === "a").result, "warning");
+});
+
 Deno.test("items are only replayed by the user who scanned them", async () => {
   const q = createQueue(memoryStore());
   await q.add(item("a", 1, { user_id: "u1" }));

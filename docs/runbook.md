@@ -18,6 +18,19 @@ For the people running the system day to day. Backups and disaster recovery are 
 | Change rules (cooldown, double-entry, visitor length, offline limit) | Admin → **Settings**                                                           |
 | Check for problems                                                   | Admin → **System health**                                                      |
 
+## IN, OUT and the new day
+
+- **Inside now** starts empty at midnight, site time. A vehicle with no exit scan leaves the list,
+  and its entry is marked **No exit scan** in **Logs** (also a filter and a CSV column).
+- Double-entry and double-exit warnings look at the same day only.
+- An entrance-only gate always records IN and an exit-only gate always records OUT.
+- At an entrance + exit gate the scanner works out IN or OUT from the vehicle's last scan that day.
+  It asks the guard when it cannot know: when the vehicle came in on an earlier day and never
+  scanned out, and always when there is no connection. **Cancel, do not record** saves nothing.
+- On a weak signal the server may record a scan while its answer gets lost. The question then says
+  that the scan **may already be recorded**. If the server had worked out the other direction, its
+  record stays, and the guard sees "Recorded as IN, but the guard chose OUT" after the sync.
+
 ## How the guard scanner behaves offline
 
 - The scanner **opens and keeps working with no signal** once it has been opened online on that

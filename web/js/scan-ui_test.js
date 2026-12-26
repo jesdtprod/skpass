@@ -2,6 +2,8 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   describeFailure,
   describeResult,
+  directionChoices,
+  directionFor,
   isAuthError,
   isForbidden,
   isNetworkError,
@@ -52,6 +54,22 @@ Deno.test("describeResult maps every server result", () => {
   assertEquals(describeResult({ result: "something-new" }).tone, "deny"); // fail closed (red)
 });
 
+Deno.test("a two-way gate has no direction of its own, so the guard is asked", () => {
+  assertEquals(["in", "out", "both"].map(directionFor), ["IN", "OUT", null]);
+  assertEquals(directionFor(undefined), null); // a gate list saved by an older version
+  assertEquals(describeResult({ result: "choose" }), {
+    tone: "warn",
+    title: "IN OR OUT?",
+    hold: 0, // waits for the guard
+    sound: "warn",
+  });
+  assertEquals(directionChoices().map((c) => [c.value, c.label]), [
+    ["IN", "IN"],
+    ["OUT", "OUT"],
+    [null, "Cancel, do not record"],
+  ]);
+});
+
 Deno.test("describeFailure is always a denied-style result", () => {
   for (const k of ["notQr", "offline", "forbidden", "session", "server", "unknown"]) {
     const f = describeFailure(k);
@@ -71,7 +89,7 @@ Deno.test("error classification", () => {
   assert(!isAuthError({ code: "P0001", message: "invalid idempotency key" }));
 });
 
-import { queuedResult, syncBarState } from "./scan-ui.js";
+import { offlineQuestion, queuedResult, syncBarState } from "./scan-ui.js";
 
 Deno.test("queued results look like a warning, never like an approval", () => {
   const q = queuedResult("Main Gate");
@@ -80,6 +98,17 @@ Deno.test("queued results look like a warning, never like an approval", () => {
   assertEquals(d.title, "SAVED OFFLINE");
   assert(q.vehicle === null && q.direction === null); // nothing was verified
   assert(/not verified/i.test(q.message));
+});
+
+Deno.test("the offline IN / OUT question never looks like an approval", () => {
+  const q = offlineQuestion("Back Gate");
+  assertEquals(describeResult(q).title, "IN OR OUT?");
+  assertEquals([q.vehicle, q.direction, q.gate.name], [null, null, "Back Gate"]);
+  assert(/not verified/i.test(q.message) && !/recorded/.test(q.message));
+  assertEquals(directionChoices().at(-1).label, "Cancel, do not record");
+  // The request was sent but not answered: do not promise that nothing is recorded.
+  assert(/may already be recorded/.test(offlineQuestion("Back Gate", true).message));
+  assertEquals(directionChoices(true).at(-1).label, "Cancel, do not save");
 });
 
 Deno.test("abort/timeout counts as a network failure (so the scan is queued, not lost)", () => {

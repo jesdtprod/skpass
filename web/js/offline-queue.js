@@ -84,7 +84,7 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
     store,
 
     /** Save a scan that could not be sent. Returns the stored item. */
-    async add({ key, token, gate_id, gate_name = null, user_id, scanned_at }) {
+    async add({ key, token, gate_id, gate_name = null, user_id, scanned_at, direction = null }) {
       const item = {
         key,
         token,
@@ -92,6 +92,7 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
         gate_name,
         user_id,
         scanned_at: scanned_at ?? now().toISOString(),
+        direction, // the guard's choice at a two-way gate, or what the gate decides
         status: "pending",
         attempts: 0,
         last_error: null,
@@ -106,7 +107,8 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
     /** Pending items for this user, oldest first (order matters for IN/OUT). */
     async pending(userId) {
       const s = await store.read();
-      return s.items.filter((i) => i.status === "pending" && i.user_id === userId).sort(byTime);
+      return s.items.filter((i) => i.status === "pending" && i.user_id === userId).sort(byTime)
+        .map((i) => ({ ...i, direction: i.direction ?? null })); // saved by an older version
     },
 
     async counts(userId) {
@@ -216,10 +218,18 @@ export async function syncQueue(queue, userId, send, { onItem } = {}) {
       gate: d.gate?.name ?? item.gate_name ?? null,
       message: d.message ?? null,
     };
+    // The first request had reached the server, which worked out a direction before the guard chose.
+    const contradicted = d.replayed && item.direction && d.direction &&
+      d.direction !== item.direction;
+    if (contradicted) {
+      outcome.result = "warning";
+      outcome.message = `Recorded as ${d.direction}, but the guard chose ${item.direction}`;
+    }
     await queue.done(item.key, outcome);
     summary.sent += 1;
     if (d.replayed) summary.replayed += 1;
-    if (d.result === "ok") summary.ok += 1;
+    if (contradicted) summary.warnings.push(outcome);
+    else if (d.result === "ok") summary.ok += 1;
     else if (d.result === "warning") summary.warnings.push(outcome);
     else if (d.result === "duplicate") summary.duplicates += 1;
     else summary.denied.push(outcome); // denied or anything unexpected: needs a human

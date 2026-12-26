@@ -42,3 +42,25 @@ export async function sendWithinBudget(
   }
   return { kind: "queue" };
 }
+
+/**
+ * One scan from start to end, with the IN / OUT question when it is needed.
+ * `send(direction)` is sendWithinBudget for this scan, always with the same key. `askServer(data)`
+ * and `askOffline(maybeRecorded)` show the question and return "IN", "OUT" or null (cancelled).
+ * `maybeRecorded` is true when a request was sent and its answer never came.
+ * Returns `{ kind: "result", data }`, `{ kind: "failure", failure }`, `{ kind: "cancelled" }` or
+ * `{ kind: "queue", direction }`.
+ */
+export async function scanWithChoice({ online, direction, send, askServer, askOffline }) {
+  if (online) {
+    let sent = await send(null);
+    if (sent.kind === "result" && sent.data.result === "choose") {
+      direction = await askServer(sent.data);
+      if (!direction) return { kind: "cancelled" };
+      sent = await send(direction);
+    }
+    if (sent.kind !== "queue") return sent;
+  }
+  direction ??= await askOffline(online);
+  return direction ? { kind: "queue", direction } : { kind: "cancelled" };
+}

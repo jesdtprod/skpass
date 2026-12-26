@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { sendWithinBudget } from "./scan-request.js";
+import { scanWithChoice, sendWithinBudget } from "./scan-request.js";
 
 const netError = { data: null, error: { code: "", message: "Failed to fetch" } };
 const ok = { data: { result: "ok" }, error: null };
@@ -71,4 +71,66 @@ Deno.test("server refusals are reported, never queued", async () => {
   const { call } = script({ data: null, error: { status: 401, message: "JWT expired" } });
   const refresh = () => Promise.resolve({ error: { code: "x", message: "invalid grant" } });
   assertEquals(await sendWithinBudget({ call, refresh }), { kind: "failure", failure: "session" });
+});
+
+// ---- the IN / OUT question
+const flow = ({ online = true, direction = null, sent = [], choice = null }) => {
+  const log = [];
+  return scanWithChoice({
+    online,
+    direction,
+    send: (d) => {
+      log.push(`send ${d}`);
+      return Promise.resolve(sent.shift());
+    },
+    askServer: () => {
+      log.push("ask server question");
+      return Promise.resolve(choice);
+    },
+    askOffline: (maybeRecorded) => {
+      log.push(`ask offline, maybe recorded: ${maybeRecorded}`);
+      return Promise.resolve(choice);
+    },
+  }).then((r) => ({ ...r, log }));
+};
+const answer = (result) => ({ kind: "result", data: { result } });
+
+Deno.test("a clear answer needs no question", async () => {
+  const r = await flow({ sent: [answer("ok")] });
+  assertEquals([r.kind, r.data.result, r.log], ["result", "ok", ["send null"]]);
+});
+
+Deno.test("the server's question: the choice is sent, Cancel sends nothing more", async () => {
+  const out = await flow({ sent: [answer("choose"), answer("ok")], choice: "OUT" });
+  assertEquals([out.kind, out.log], ["result", ["send null", "ask server question", "send OUT"]]);
+  const none = await flow({ sent: [answer("choose")] });
+  assertEquals([none.kind, none.log], ["cancelled", ["send null", "ask server question"]]);
+});
+
+Deno.test("connection lost after the choice: saved with it, not asked twice", async () => {
+  const r = await flow({ sent: [answer("choose"), { kind: "queue" }], choice: "IN" });
+  assertEquals([r.kind, r.direction, r.log.length], ["queue", "IN", 3]);
+});
+
+Deno.test("answer lost: the guard is told that the scan may already be recorded", async () => {
+  const lost = { sent: [{ kind: "queue" }] };
+  const out = await flow({ ...lost, choice: "OUT" });
+  assertEquals([out.kind, out.direction, out.log[1]], [
+    "queue",
+    "OUT",
+    "ask offline, maybe recorded: true",
+  ]);
+  assertEquals((await flow({ sent: [{ kind: "queue" }] })).kind, "cancelled");
+});
+
+Deno.test("offline from the start: nothing was sent, so nothing can be recorded", async () => {
+  const r = await flow({ online: false, choice: "OUT" });
+  assertEquals([r.kind, r.log], ["queue", ["ask offline, maybe recorded: false"]]);
+  const lane = await flow({ online: false, direction: "IN" });
+  assertEquals([lane.kind, lane.direction, lane.log], ["queue", "IN", []]);
+});
+
+Deno.test("a refusal is passed on", async () => {
+  const r = await flow({ sent: [{ kind: "failure", failure: "session" }] });
+  assertEquals([r.kind, r.failure], ["failure", "session"]);
 });

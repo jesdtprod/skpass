@@ -7,14 +7,17 @@ import {
   openStore,
   syncQueue,
 } from "./offline-queue.js";
-import { sendWithinBudget } from "./scan-request.js";
+import { scanWithChoice, sendWithinBudget } from "./scan-request.js";
 import {
   describeFailure,
   describeResult,
+  directionChoices,
+  directionFor,
   isAuthError,
   isForbidden,
   isNetworkError,
   isToken,
+  offlineQuestion,
   queuedResult,
   resultVehicleDetails,
   SOUNDS,
@@ -103,6 +106,7 @@ async function loadGates() {
     const option = new Option(label, g.id);
     option.dataset.name = g.name;
     option.dataset.detail = extra;
+    option.dataset.mode = g.direction_mode ?? "";
     gateSel.append(option);
   }
   let saved = "";
@@ -215,7 +219,7 @@ async function startCamera() {
     try {
       wakeLock = await navigator.wakeLock?.request("screen");
     } catch { /* optional */ }
-    loop();
+    loop(++loopId);
   } finally {
     starting = false;
     startBtn.disabled = !gateSel.value;
@@ -283,15 +287,18 @@ async function decodeFrame() {
     ?.data ?? null;
 }
 
-async function loop() {
-  if (!started) return;
+// Every camera start begins a new loop. An older one can still be waiting for the guard's choice
+// (the phone was locked meanwhile); it must stop, or two loops would open screens over each other.
+let loopId = 0;
+async function loop(id) {
+  if (!started || id !== loopId) return;
   if (!busy) {
     try {
       const text = await decodeFrame();
-      if (text) await onCode(text.trim());
+      if (text && !busy && id === loopId) await onCode(text.trim());
     } catch { /* transient decode error: keep scanning */ }
   }
-  setTimeout(loop, 120);
+  setTimeout(() => loop(id), 120);
 }
 
 // ------------------------------------------------------------------ scanning
@@ -302,16 +309,30 @@ async function onCode(text) {
   lastTokenAt = now;
   busy = true;
   if (!isToken(text)) return showResult(describeFailure("notQr"));
-  // Only shown when the answer is not immediate, so a good signal does not flash a second screen.
-  const slow = setTimeout(showChecking, 300);
+  showCheckingSoon();
   try {
     const r = await scan(text);
-    showResult(r, r.result !== "queued");
+    clearTimeout(slowTimer);
+    if (r) showResult(r, r.result !== "queued");
+    else cancelScan();
   } catch {
+    clearTimeout(slowTimer);
     showResult(describeFailure("server")); // never leave the guard on "Checking…"
-  } finally {
-    clearTimeout(slow);
   }
+}
+
+/** The guard chose not to record this scan. The same QR may still be in view: give it a moment. */
+function cancelScan() {
+  lastTokenAt = Date.now();
+  checking = false;
+  dismiss();
+}
+
+let slowTimer = null;
+/** Only shown when the answer is not immediate, so a good signal does not flash a second screen. */
+function showCheckingSoon() {
+  clearTimeout(slowTimer);
+  slowTimer = setTimeout(showChecking, 300);
 }
 
 function showChecking() {
@@ -322,7 +343,15 @@ function showChecking() {
   $("ov-dir").textContent = "CHECKING…";
   $("ov-msg").textContent = "Wait for the result before letting the vehicle through.";
   for (
-    const id of ["ov-media", "ov-identity", "ov-meta", "ov-list", "ov-gate-row", "ov-continue"]
+    const id of [
+      "ov-media",
+      "ov-identity",
+      "ov-meta",
+      "ov-list",
+      "ov-gate-row",
+      "ov-choices",
+      "ov-continue",
+    ]
   ) {
     $(id).hidden = true;
   }
@@ -345,29 +374,47 @@ async function callScan(params, ms = 8000) {
 async function scan(token) {
   const key = crypto.randomUUID(); // reused on every retry AND on offline replay: never recorded twice
   const at = new Date().toISOString();
-  const params = { p_token: token, p_gate_id: gateSel.value, p_idempotency_key: key };
-
-  if (navigator.onLine) {
-    const sent = await sendWithinBudget({
-      call: (ms) => callScan(params, ms),
-      refresh: () => sb.auth.refreshSession(),
-    });
-    if (sent.kind === "result") {
-      if (!document.hidden) setTimeout(() => syncNow("scan"), 400); // also flush any backlog
-      return sent.data;
-    }
-    if (sent.kind === "failure") return describeFailure(sent.failure);
+  const gate = gateSel.selectedOptions[0];
+  const gateName = gate?.textContent ?? null;
+  const params = {
+    p_token: token,
+    p_gate_id: gateSel.value,
+    p_idempotency_key: key,
+    p_can_ask: true,
+  };
+  const r = await scanWithChoice({
+    online: navigator.onLine,
+    direction: directionFor(gate?.dataset.mode),
+    send: (direction) => {
+      if (direction) {
+        params.p_direction = direction;
+        showCheckingSoon();
+      }
+      return sendWithinBudget({
+        call: (ms) => callScan(params, ms),
+        refresh: () => sb.auth.refreshSession(),
+      });
+    },
+    askServer: (question) => askGuard(question, directionChoices(), true),
+    askOffline: (maybeRecorded) =>
+      askGuard(offlineQuestion(gateName, maybeRecorded), directionChoices(maybeRecorded)),
+  });
+  if (r.kind === "cancelled") return null;
+  if (r.kind === "failure") return describeFailure(r.failure);
+  if (r.kind === "result") {
+    if (!document.hidden) setTimeout(() => syncNow("scan"), 400); // also flush any backlog
+    return r.data;
   }
 
   // No connection, or no answer in time: keep the scan on the phone and send it later.
-  const gateName = gateSel.selectedOptions[0]?.textContent ?? null;
   await queue.add({
     key,
     token,
-    gate_id: gateSel.value,
+    gate_id: params.p_gate_id,
     gate_name: gateName,
     user_id: user.id,
     scanned_at: at,
+    direction: r.direction,
   });
   refreshBar();
   return queuedResult(gateName);
@@ -388,6 +435,7 @@ async function send(item) {
     p_idempotency_key: item.key,
     p_scanned_at: item.scanned_at,
     p_offline: true,
+    p_direction: item.direction,
   };
   let { data, error } = await callScan(params, 10000);
   if (error && isAuthError(error)) {
@@ -533,11 +581,14 @@ $("signout").addEventListener("click", async () => {
 // ------------------------------------------------------------------ result screen
 let resultVersion = 0;
 let checking = false; // waiting for the server: the screen cannot be dismissed
+let asking = false; // waiting for the guard's choice: only its buttons close the screen
 function showResult(r, fromServer = false) {
   const version = ++resultVersion;
   const d = describeResult(r);
   checking = false;
+  asking = false; // askGuard sets it again once the question is complete
   $("ov-continue").hidden = false;
+  $("ov-choices").hidden = true;
   overlay.className = `overlay ${d.tone}`;
   overlay.dataset.direction = r.direction ?? "";
   $("ov-dir").textContent = d.title;
@@ -610,6 +661,35 @@ function showResult(r, fromServer = false) {
   if (d.hold > 0) overlayTimer = setTimeout(dismiss, d.hold); // reports stay until tapped
 }
 
+/** Show a question and wait for the guard. Resolves to the value of the button that was tapped. */
+function askGuard(result, choices, fromServer = false) {
+  clearTimeout(slowTimer);
+  return new Promise((resolve) => {
+    showResult(result, fromServer);
+    const box = $("ov-choices");
+    box.replaceChildren(...choices.map(({ value, label }) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.dataset.choice = value ?? "";
+      b.addEventListener("click", () => {
+        if (!asking) return; // a second tap on the way to the next screen
+        asking = false;
+        for (const other of box.children) other.disabled = true;
+        resolve(value);
+      });
+      return b;
+    }));
+    box.hidden = false;
+    $("ov-continue").hidden = true;
+    asking = true;
+    // Focus the question, not a button: a stray Enter must not choose for the guard.
+    const title = $("ov-dir");
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  });
+}
+
 /** After offline scans were replayed: anything denied or flagged must be seen by a person. */
 function maybeShowReport() {
   if (!reports.length || !overlay.hidden || busy) return; // after the current scan or screen
@@ -643,7 +723,7 @@ function maybeShowReport() {
 
 let lastDismissAt = 0;
 function dismiss() {
-  if (checking) return; // the answer is still coming
+  if (checking || asking) return; // an answer is still coming
   clearTimeout(overlayTimer);
   overlay.hidden = true;
   resultVersion++;
@@ -668,7 +748,12 @@ overlay.addEventListener("keydown", (event) => {
   if (event.key === "Escape") dismiss();
   if (event.key === "Tab") {
     event.preventDefault();
-    $("ov-continue").focus();
+    const buttons = [...overlay.querySelectorAll("button")].filter((b) =>
+      !b.disabled && b.offsetParent
+    );
+    const at = buttons.indexOf(document.activeElement);
+    const next = event.shiftKey ? (at <= 0 ? buttons.length : at) - 1 : (at + 1) % buttons.length;
+    buttons[next]?.focus();
   }
 });
 
