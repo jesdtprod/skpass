@@ -124,14 +124,32 @@ const SHELL = [
   "./reset/",
 ];
 
+async function precache(cache) {
+  const pending = [...new Set(SHELL)];
+  // Leave bandwidth available for navigation instead of starting the whole app at once.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (pending.length) {
+      const path = pending.shift();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        await cache.add(
+          new Request(new URL(path, self.registration.scope), {
+            cache: "reload",
+            signal: controller.signal,
+          }),
+        );
+      } catch {
+        // A missing file or stalled connection must not block all other offline assets.
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+  }));
+}
+
 self.addEventListener("install", (event) => {
-  // Tolerant precache: one missing file must not stop the whole worker from installing.
-  event.waitUntil(
-    caches.open(CACHE)
-      // "reload" skips the browser's own HTTP cache, so a new version never saves old files.
-      .then((c) => Promise.allSettled(SHELL.map((u) => c.add(new Request(u, { cache: "reload" })))))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(caches.open(CACHE).then(precache).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

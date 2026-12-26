@@ -6,9 +6,17 @@ const source = read("sw.js");
 
 /** Run sw.js with a fake worker environment and return its event handlers. */
 function loadWorker(
-  { cached = {}, network, saving = Promise.resolve(), host = "app.test", deployed = true },
+  {
+    cached = {},
+    network,
+    saving = Promise.resolve(),
+    host = "app.test",
+    deployed = true,
+    setTimer = setTimeout,
+  },
 ) {
   const handlers = {};
+  let ready = false;
   const stored = new Map(Object.entries(cached));
   const caches = {
     match: (req, opts) => {
@@ -23,6 +31,11 @@ function loadWorker(
     },
     open: () =>
       Promise.resolve({
+        add: async (req) => {
+          const res = await network(req);
+          if (!res.ok) throw new TypeError("Download failed");
+          stored.set(req.url, await res.text());
+        },
         put: async (req, res) => {
           await saving;
           stored.set(req.url, await res.text());
@@ -32,13 +45,75 @@ function loadWorker(
   const self = {
     location: { origin: "https://app.test", hostname: host },
     registration: { scope: "https://app.test/" },
+    skipWaiting: () => ready = true,
     addEventListener: (name, fn) => handlers[name] = fn,
   };
   // The deploy workflow swaps the version number for the commit id.
   const code = deployed ? source.replace(/skpass-shell-v\d+/, "skpass-shell-abcd1234") : source;
-  new Function("self", "caches", "fetch", code)(self, caches, network);
-  return { handlers, stored };
+  new Function("self", "caches", "fetch", "setTimeout", "clearTimeout", code)(
+    self,
+    caches,
+    network,
+    setTimer,
+    clearTimeout,
+  );
+  return { handlers, stored, isReady: () => ready };
 }
+
+Deno.test("offline installation limits concurrent downloads and still saves the scanner", async () => {
+  let active = 0, peak = 0;
+  const worker = loadWorker({
+    network: async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      active--;
+      return new Response("saved");
+    },
+  });
+  let installing;
+  worker.handlers.install({ waitUntil: (p) => installing = p });
+  await installing;
+  assertEquals(peak, 4);
+  assert(worker.isReady());
+  for (const path of ["", "css/header.css", "scan/", "js/vendor/jsQR.js", "js/offline-queue.js"]) {
+    assertEquals(worker.stored.get(`https://app.test/${path}`), "saved", path);
+  }
+});
+
+Deno.test("missing offline assets do not stop the remaining downloads", async () => {
+  const worker = loadWorker({
+    network: (req) =>
+      Promise.resolve(new Response("saved", { status: req.url.endsWith("logo.png") ? 404 : 200 })),
+  });
+  let installing;
+  worker.handlers.install({ waitUntil: (p) => installing = p });
+  await installing;
+  assert(worker.isReady());
+  assert(!worker.stored.has("https://app.test/icons/logo.png"));
+  assertEquals(worker.stored.get("https://app.test/reset/"), "saved");
+});
+
+Deno.test("stalled offline downloads time out without holding installation open", async () => {
+  let aborted = false;
+  const worker = loadWorker({
+    setTimer: (fn) => setTimeout(fn, 5),
+    network: (req) => {
+      if (!req.url.endsWith("logo.png")) return Promise.resolve(new Response("saved"));
+      return new Promise((_, reject) => {
+        req.signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(req.signal.reason);
+        }, { once: true });
+      });
+    },
+  });
+  let installing;
+  worker.handlers.install({ waitUntil: (p) => installing = p });
+  await installing;
+  assert(aborted);
+  assert(worker.isReady());
+  assertEquals(worker.stored.get("https://app.test/reset/"), "saved");
+});
 
 /** Send one GET through the worker: the response body, plus the background work it kept alive. */
 async function get(worker, path, mode = "no-cors") {

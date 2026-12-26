@@ -17,6 +17,27 @@ const COMPONENTS = [
 const PAGES = ["", "register/", "my-qr/", "find/", "login/", "reset/", "admin/"]
   .map((dir) => `${dir}index.html`);
 
+Deno.test("homepage starts shared component resources before their scripts execute", () => {
+  const head = read("index.html").split("</head>")[0];
+  for (const { script, style } of COMPONENTS.slice(0, 2)) {
+    assert(head.includes(`rel="modulepreload" href="${script}"`), script);
+    const reference = read(script).match(new RegExp(`"((?:\\.\\./)?${style}[^" ]*)"`));
+    assert(reference, `Missing stylesheet reference in ${script}`);
+    const href = reference[1].replace(/^\.\.\//, "");
+    assert(head.includes(`rel="preload" href="${href}" as="style"`), href);
+  }
+});
+
+Deno.test("font stylesheet URLs are shared with the theme and header", () => {
+  for (const page of PAGES) {
+    const source = read(page);
+    assert(!source.includes("fonts.css?"), `${page} downloads a separate font stylesheet`);
+    if (source.includes('href="css/fonts.css"') || source.includes('href="../css/fonts.css"')) {
+      assert(source.includes('id="skpass-shared-fonts"'), `${page}: header adds duplicate fonts`);
+    }
+  }
+});
+
 Deno.test("header, footer and navigation stay hidden until their style arrives", () => {
   for (const { script, style, box } of COMPONENTS) {
     const source = read(script);

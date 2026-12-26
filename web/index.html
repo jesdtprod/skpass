@@ -23,8 +23,13 @@
     <!-- Google Fonts -->
     <link rel="preload" href="fonts/plus-jakarta-sans-var.woff2" as="font" type="font/woff2"
       crossorigin />
+    <link rel="preload" href="css/header.css?v=responsive-ux-1" as="style" />
+    <link rel="preload" href="css/footer.css?v=mobile-footer-4" as="style" />
+    <link rel="preload" href="css/radii.css" as="style" />
+    <link rel="modulepreload" href="js/header.js" />
+    <link rel="modulepreload" href="js/footer.js" />
     <link rel="stylesheet" href="css/shell.css" />
-    <link rel="stylesheet" href="css/fonts.css?v=self-1" />
+    <link id="skpass-shared-fonts" rel="stylesheet" href="css/fonts.css" />
 
     <!-- Tailwind CSS CDN -->
 
@@ -85,7 +90,6 @@
   >
     <!-- Background Decorative Grid Overlay -->
     <canvas class="portal-pattern" aria-hidden="true"></canvas>
-    <script type="module" src="js/background.js?v=convex-2"></script>
 
     <!-- BEGIN: SiteNavigation -->
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -400,6 +404,8 @@
     <skpass-footer></skpass-footer>
     <script type="module" src="js/footer.js"></script>
     <!-- END: MainFooter -->
+
+    <script type="module" src="js/background.js?v=convex-2"></script>
 
     <!-- PWA Service Worker Registration -->
     <script type="module" src="js/pwa.js"></script>
