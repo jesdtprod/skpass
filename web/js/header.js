@@ -14,7 +14,7 @@ class SKPassHeader extends HTMLElement {
     }
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = new URL("css/header.css?v=staff-icon-1", base).href;
+    css.href = new URL("css/header.css?v=staff-icon-2", base).href;
     root.append(css);
     const modalStyles = document.createElement("link");
     modalStyles.rel = "stylesheet";

@@ -170,14 +170,19 @@ a:focus-visible {
   .support span {
     display: none;
   }
-  .support {
+  .support,
+  .staff {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 32px;
+    height: 32px;
     padding: 7px;
+    flex-shrink: 0;
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
   }
   .brand {
     gap: 8px;
@@ -188,15 +193,6 @@ a:focus-visible {
   .brand small {
     font-size: 10px;
   }
-  .staff {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 7px;
-    flex-shrink: 0;
-  }
   .staff svg {
     display: block;
   }
@@ -204,7 +200,7 @@ a:focus-visible {
     display: none;
   }
   nav {
-    gap: 12px;
+    gap: 6px;
     flex-shrink: 0;
   }
 }
