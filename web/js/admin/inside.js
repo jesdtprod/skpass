@@ -1,5 +1,5 @@
 import { tableSkeleton } from "./skeleton.js";
-import { fmtTime, h } from "./util.js";
+import { fetchAllRows, fmtTime, h, liveRefresh } from "./util.js";
 import { openVehicle } from "./vehicle-detail.js";
 
 function since(iso) {
@@ -33,11 +33,17 @@ export async function render(root, ctx) {
   const { data: gates } = await ctx.sb.from("gates").select("id,name");
   const gateName = new Map((gates ?? []).map((g) => [g.id, g.name]));
 
-  async function load() {
-    const { data, error } = await ctx.sb.from("v_vehicles_inside")
-      .select("vehicle_id,plate,owner_name,category,vehicle_type,color,gate_id,entered_at")
-      .order("entered_at", { ascending: false });
+  let latest = 0;
+  async function load({ quiet = false } = {}) {
+    const request = ++latest;
+    const { data, error } = await fetchAllRows(() =>
+      ctx.sb.from("v_vehicles_inside")
+        .select("vehicle_id,plate,owner_name,category,vehicle_type,color,gate_id,entered_at")
+        .order("entered_at", { ascending: false }).order("vehicle_id")
+    );
+    if (request !== latest) return;
     if (error) {
+      if (quiet) return;
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load the list."));
     }
     count.textContent = `${data.length} vehicle${data.length === 1 ? "" : "s"} inside.`;
@@ -84,6 +90,10 @@ export async function render(root, ctx) {
     );
   }
   await load();
-  const timer = setInterval(() => !document.hidden && load(), 30000);
-  return () => clearInterval(timer);
+  const timer = setInterval(() => !document.hidden && load({ quiet: true }), 30000);
+  const live = liveRefresh(() => load({ quiet: true }));
+  return () => {
+    clearInterval(timer);
+    live.stop();
+  };
 }

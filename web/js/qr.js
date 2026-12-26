@@ -85,7 +85,7 @@ export function downloadQr(token, plate) {
     saveBlob();
   };
   img.onerror = () => saveBlob();
-  img.src = new URL("../icons/logo.png", import.meta.url).href;
+  img.src = new URL("../icons/logo.webp", import.meta.url).href;
 
   function saveBlob() {
     c.toBlob((blob) => {
@@ -108,7 +108,7 @@ function loadLogo() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = new URL("../icons/logo.png", import.meta.url).href;
+    img.src = new URL("../icons/logo.webp", import.meta.url).href;
   });
 }
 

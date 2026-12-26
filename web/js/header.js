@@ -27,7 +27,6 @@ class SKPassHeader extends HTMLElement {
         <span><strong>Province of Sultan Kudarat</strong><small>Digital Access &amp; Security Division</small></span>
       </a>
       <nav aria-label="Site navigation">
-        <span class="status"><i aria-hidden="true"></i><span>All Gates Active</span><span class="divider">|</span><b>0.4s Scan Avg</b></span>
         <a class="support" href="#support"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 14v-3a9 9 0 0 1 18 0v3" />
               <rect x="3" y="11" width="4" height="7" rx="2" />

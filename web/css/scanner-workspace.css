@@ -370,6 +370,9 @@
   --result-accent: #fbbf24;
   --result-tint: #fbbf2412;
 }
+.scan-page .overlay.checking {
+  background: rgba(15, 23, 42, 0.96);
+}
 .scan-page .overlay.dup {
   --result-accent: #7dd3fc;
   --result-tint: #7dd3fc12;

@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sha256Hex, timingSafeEqual } from "../_shared/crypto.ts";
 import { clientIp, corsHeaders, json } from "../_shared/http.ts";
-import { ownerStatus } from "../_shared/status.ts";
+import { ownerStatus, siteToday } from "../_shared/status.ts";
 
 export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
@@ -40,6 +40,7 @@ export async function handler(req: Request): Promise<Response> {
     if (!ok) return json(429, { error: "rate_limited" }, origin);
   }
 
+  const todayAtSite = siteToday(db); // alongside the lookup, so it costs no extra time
   const { data: v } = await db.from("vehicles").select(
     "status, category, plate, owner_name, token, valid_from, valid_to, reject_reason, claim_hash, vehicle_type, color, office, position, agency, host_name, purpose, created_at",
   ).eq("id", vehicleId).is("deleted_at", null).maybeSingle();
@@ -50,7 +51,7 @@ export async function handler(req: Request): Promise<Response> {
     return json(404, { error: "not_found" }, origin);
   }
 
-  return json(200, ownerStatus(v, new Date().toISOString().slice(0, 10)), origin);
+  return json(200, ownerStatus(v, await todayAtSite), origin);
 }
 
 if (import.meta.main) Deno.serve(handler);

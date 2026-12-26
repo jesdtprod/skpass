@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { claimSecretFor, sha256Hex } from "../_shared/crypto.ts";
 import { clientIp, corsHeaders, json } from "../_shared/http.ts";
-import { ownerStatus } from "../_shared/status.ts";
+import { ownerStatus, siteToday } from "../_shared/status.ts";
 import { verifyTurnstile } from "../_shared/turnstile.ts";
 import { clean, normPhone, normPlate } from "../_shared/validate.ts";
 
@@ -90,7 +90,7 @@ export async function handler(req: Request): Promise<Response> {
     found: true,
     vehicle_id: v.id,
     claim_secret: claimSecret,
-    ...ownerStatus(v, new Date().toISOString().slice(0, 10)),
+    ...ownerStatus(v, await siteToday(db)),
   }, origin);
 }
 

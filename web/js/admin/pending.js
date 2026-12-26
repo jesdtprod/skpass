@@ -2,7 +2,7 @@ import { approvalMetrics, localParts } from "./dashboard-calc.js";
 import { confirmBox } from "./dialog.js";
 import { notifyDecision } from "./notify-owner.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
-import { fmtTime, h, toast } from "./util.js";
+import { fetchAllRows, fmtTime, h, liveRefresh, toast } from "./util.js";
 import { approveVehicle, openVehicle, rejectVehicle } from "./vehicle-detail.js";
 
 const ICON_REFRESH =
@@ -182,6 +182,8 @@ export async function render(root, ctx) {
   }
   search.addEventListener("input", applyFilters);
   let queue = [];
+  let approving = false; // "Approve All" is running
+  let latest = 0;
 
   async function paintKpis(pendingCount) {
     const since = new Date(Date.now() - 48 * 3600_000).toISOString();
@@ -240,19 +242,24 @@ export async function render(root, ctx) {
     );
   }
 
-  async function load() {
-    const { data, error } = await ctx.sb.from("vehicles")
-      .select(
-        "id,plate,owner_name,phone,category,vehicle_type,color,valid_from,valid_to,created_at,photo_path",
-      )
-      .eq("status", "pending").order("created_at", { ascending: true });
+  async function load({ quiet = false } = {}) {
+    const request = ++latest;
+    const { data, error } = await fetchAllRows(() =>
+      ctx.sb.from("vehicles")
+        .select(
+          "id,plate,owner_name,phone,category,vehicle_type,color,valid_from,valid_to,created_at,photo_path",
+        )
+        .eq("status", "pending").order("created_at", { ascending: true }).order("id")
+    );
+    if (request !== latest) return;
     if (error) {
+      if (quiet) return;
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load approvals."));
     }
     queue = data;
     pill.textContent = data.length ? `${data.length} Pending Verification` : "Queue clear";
     pill.classList.toggle("clear", !data.length);
-    approveAll.disabled = !data.length;
+    approveAll.disabled = approving || !data.length;
     approveAll.lastChild.textContent = data.length ? `Approve All (${data.length})` : "Approve All";
     paintKpis(data.length).catch(() => kpis.replaceChildren());
     if (!data.length) {
@@ -390,6 +397,7 @@ export async function render(root, ctx) {
     }
     let done = 0;
     const failed = [];
+    approving = true;
     for (const v of list) {
       try {
         const { error } = await ctx.sb.rpc("approve_vehicle", {
@@ -410,8 +418,12 @@ export async function render(root, ctx) {
         : `${done} approved. QR codes are now available.`,
       failed.length ? "error" : "ok",
     );
+    approving = false;
     await load();
     ctx.refreshBadge?.();
   });
   await load();
+  // While "Approve All" runs, every approval raises a live event: wait for the loop to finish.
+  const live = liveRefresh(() => approving ? null : load({ quiet: true }));
+  return live.stop;
 }

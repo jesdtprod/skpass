@@ -68,3 +68,29 @@ export function ownerStatus(v: VehicleRow, today: string): OwnerStatus {
   }
   return out;
 }
+
+const DEFAULT_TIME_ZONE = "Asia/Manila";
+
+/** The calendar date (YYYY-MM-DD) where the gates are. UTC is a day behind until 8 AM there. */
+export function siteDate(now: Date, timeZone = DEFAULT_TIME_ZONE): string {
+  const format = (zone: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  try {
+    return format(timeZone);
+  } catch {
+    return format(DEFAULT_TIME_ZONE); // a mistyped setting must not break the pages
+  }
+}
+
+/** Today at the site, using the same `timezone` setting as the gate scan. */
+// deno-lint-ignore no-explicit-any
+export async function siteToday(db: any, now = new Date()): Promise<string> {
+  const { data } = await db.from("settings").select("value")
+    .eq("key", "timezone").is("deleted_at", null).maybeSingle();
+  return siteDate(now, typeof data?.value === "string" ? data.value : DEFAULT_TIME_ZONE);
+}

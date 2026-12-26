@@ -1,2 +1,4 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto detect text files; keep LF on every machine so `deno task check` passes on Windows
+* text=auto eol=lf
+# cmd.exe needs CRLF
+*.bat text eol=crlf

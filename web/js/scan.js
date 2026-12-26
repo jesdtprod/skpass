@@ -7,6 +7,7 @@ import {
   openStore,
   syncQueue,
 } from "./offline-queue.js";
+import { sendWithinBudget } from "./scan-request.js";
 import {
   describeFailure,
   describeResult,
@@ -301,8 +302,31 @@ async function onCode(text) {
   lastTokenAt = now;
   busy = true;
   if (!isToken(text)) return showResult(describeFailure("notQr"));
-  const r = await scan(text);
-  showResult(r, r.result !== "queued");
+  // Only shown when the answer is not immediate, so a good signal does not flash a second screen.
+  const slow = setTimeout(showChecking, 300);
+  try {
+    const r = await scan(text);
+    showResult(r, r.result !== "queued");
+  } catch {
+    showResult(describeFailure("server")); // never leave the guard on "Checking…"
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+function showChecking() {
+  checking = true;
+  clearTimeout(overlayTimer);
+  overlay.className = "overlay checking";
+  overlay.dataset.direction = "";
+  $("ov-dir").textContent = "CHECKING…";
+  $("ov-msg").textContent = "Wait for the result before letting the vehicle through.";
+  for (
+    const id of ["ov-media", "ov-identity", "ov-meta", "ov-list", "ov-gate-row", "ov-continue"]
+  ) {
+    $(id).hidden = true;
+  }
+  overlay.hidden = false;
 }
 
 /** One call to the server with a timeout, so a dead connection fails fast instead of hanging. */
@@ -324,27 +348,18 @@ async function scan(token) {
   const params = { p_token: token, p_gate_id: gateSel.value, p_idempotency_key: key };
 
   if (navigator.onLine) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const { data, error } = await callScan(params);
-      if (!error) {
-        if (!document.hidden) setTimeout(() => syncNow("scan"), 400); // also flush any backlog
-        return data;
-      }
-      if (isAuthError(error)) {
-        const { error: refreshErr } = await sb.auth.refreshSession();
-        if (refreshErr) {
-          if (isNetworkError(refreshErr)) break; // no signal after all: save it offline
-          return describeFailure("session");
-        }
-        continue;
-      }
-      if (isForbidden(error)) return describeFailure("forbidden");
-      if (!isNetworkError(error)) return describeFailure("server");
-      await new Promise((r) => setTimeout(r, 500));
+    const sent = await sendWithinBudget({
+      call: (ms) => callScan(params, ms),
+      refresh: () => sb.auth.refreshSession(),
+    });
+    if (sent.kind === "result") {
+      if (!document.hidden) setTimeout(() => syncNow("scan"), 400); // also flush any backlog
+      return sent.data;
     }
+    if (sent.kind === "failure") return describeFailure(sent.failure);
   }
 
-  // No connection (or it failed twice): keep the scan on the phone and send it later.
+  // No connection, or no answer in time: keep the scan on the phone and send it later.
   const gateName = gateSel.selectedOptions[0]?.textContent ?? null;
   await queue.add({
     key,
@@ -517,9 +532,12 @@ $("signout").addEventListener("click", async () => {
 
 // ------------------------------------------------------------------ result screen
 let resultVersion = 0;
+let checking = false; // waiting for the server: the screen cannot be dismissed
 function showResult(r, fromServer = false) {
   const version = ++resultVersion;
   const d = describeResult(r);
+  checking = false;
+  $("ov-continue").hidden = false;
   overlay.className = `overlay ${d.tone}`;
   overlay.dataset.direction = r.direction ?? "";
   $("ov-dir").textContent = d.title;
@@ -594,7 +612,7 @@ function showResult(r, fromServer = false) {
 
 /** After offline scans were replayed: anything denied or flagged must be seen by a person. */
 function maybeShowReport() {
-  if (!reports.length || !overlay.hidden) return; // show after the current screen is dismissed
+  if (!reports.length || !overlay.hidden || busy) return; // after the current scan or screen
   const merged = reports.splice(0).reduce((a, s) => ({
     sent: a.sent + s.sent,
     denied: a.denied.concat(s.denied),
@@ -625,6 +643,7 @@ function maybeShowReport() {
 
 let lastDismissAt = 0;
 function dismiss() {
+  if (checking) return; // the answer is still coming
   clearTimeout(overlayTimer);
   overlay.hidden = true;
   resultVersion++;

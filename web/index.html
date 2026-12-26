@@ -388,74 +388,6 @@
     </main>
     <!-- END: MainContent -->
 
-    <!-- BEGIN: InformationDrawer / Gates Grid -->
-    <section class="relative z-10 max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6"
-      data-purpose="gate-status-dashboard">
-      <div
-        class="p-4 rounded-xl bg-surface-card/40 border border-surface-border/80 backdrop-blur-md">
-        <!-- Initial Skeleton Shimmer (replaced by telemetry once live) -->
-        <div
-          id="telemetry-skeleton"
-          class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs"
-          aria-hidden="true"
-        >
-          <!-- Checkpoint Status Line Skeleton -->
-          <div class="flex items-center flex-wrap gap-x-4 gap-y-2">
-            <div class="h-3.5 w-24 rounded sk-shimmer"></div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-lime-500/40 sk-shimmer"></span>
-              <div class="h-3.5 w-32 rounded sk-shimmer"></div>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-lime-500/40 sk-shimmer"></span>
-              <div class="h-3.5 w-32 rounded sk-shimmer"></div>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-lime-500/40 sk-shimmer"></span>
-              <div class="h-3.5 w-36 rounded sk-shimmer"></div>
-            </div>
-          </div>
-
-          <!-- Protocol Version Skeleton -->
-          <div class="flex items-center gap-2">
-            <div class="h-3.5 w-28 rounded sk-shimmer"></div>
-            <span class="text-slate-600">&bull;</span>
-            <div class="h-3.5 w-24 rounded sk-shimmer"></div>
-          </div>
-        </div>
-
-        <div id="telemetry-content"
-          class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs"
-          hidden>
-          <!-- Checkpoint Status Line -->
-          <div class="flex items-center flex-wrap gap-x-4 gap-y-2 text-slate-400">
-            <span
-              class="font-semibold text-slate-300 uppercase tracking-wider text-[11px]">Gate Telemetry:</span>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-lime-500"></span>
-              <span>North Gate: <strong class="text-slate-200">Optimal (1 min)</strong></span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-lime-500"></span>
-              <span>South Gate: <strong class="text-slate-200">Optimal (2 min)</strong></span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-lime-500"></span>
-              <span>VIP / Staff Gate: <strong class="text-slate-200">Clear (0 min)</strong></span>
-            </div>
-          </div>
-
-          <!-- Protocol Version -->
-          <div class="text-slate-500 font-mono text-[11px] flex items-center gap-2">
-            <span>SEC-GATE v4.2.1-PROV</span>
-            <span aria-hidden="true">&bull;</span>
-            <span class="text-slate-400">RFID &amp; QR Sync Live</span>
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- END: InformationDrawer / Gates Grid -->
-
     <!-- BEGIN: MainFooter -->
     <skpass-footer></skpass-footer>
     <script type="module" src="js/footer.js"></script>
@@ -466,23 +398,6 @@
 
     <!-- Client Interaction Script -->
     <script data-purpose="interaction-handlers">
-    // Telemetry skeleton loader transition
-    setTimeout(() => {
-      document.getElementById("telemetry-skeleton")?.remove();
-      const content = document.getElementById("telemetry-content");
-      if (content) content.hidden = false;
-    }, 250);
-
-    // Add to Home Screen interaction with fallback
-    document.getElementById("install-pwa-button")?.addEventListener("click", () => {
-      // If pwa.js handled prompt, this fallback only fires if beforeinstallprompt is unsupported
-      setTimeout(() => {
-        alert(
-          "To install SKPass on your device: Tap the Share / Menu icon in your browser, then select 'Add to Home Screen'.",
-        );
-      }, 300);
-    });
-
     // Quick plate search handler -> forwards to find page with prefilled plate & loading state
     const quickForm = document.getElementById("plate-quick-form");
     const searchInput = document.getElementById("plate-quick-search");

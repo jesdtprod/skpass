@@ -1,4 +1,4 @@
-import { fmtTime, h } from "./util.js";
+import { fmtTime, h, liveRefresh } from "./util.js";
 
 const DAY = 864e5;
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
@@ -23,6 +23,16 @@ export async function render(root, ctx) {
     h("p", { class: "sub" }, "What went wrong recently, and how the offline scanners are doing."),
   );
 
+  const stats = h("div", { class: "stats" });
+  root.append(stats);
+  await loadStats(sb, stats);
+  const live = liveRefresh(() => loadStats(sb, stats));
+  await renderErrors(root, ctx);
+  return live.stop;
+}
+
+/** The counters. Refreshed on live events; the error list below is left as it is. */
+async function loadStats(sb, stats) {
   const [errors24, errors7, offline7, denied24, warnings24] = await Promise.all([
     count(
       sb.from("client_errors").select("id", { count: "exact", head: true }).gte(
@@ -54,31 +64,31 @@ export async function render(root, ctx) {
     ),
   ]);
 
-  root.append(
-    h(
-      "div",
-      { class: "stats" },
-      card(
-        errors24,
-        "App errors (24 h)",
-        "Unexpected browser errors reported by the apps",
-        errors24 > 0,
-      ),
-      card(errors7, "App errors (7 days)", "", false),
-      card(
-        offline7,
-        "Offline scans synced (7 days)",
-        "Scans recorded by guards while offline, sent later",
-      ),
-      card(
-        denied24,
-        "Denied scans (24 h)",
-        "Blocked, expired, unregistered or unapproved QR codes",
-        false,
-      ),
-      card(warnings24, "Gate warnings (24 h)", "Double entries / exits and similar", false),
+  stats.replaceChildren(
+    card(
+      errors24,
+      "App errors (24 h)",
+      "Unexpected browser errors reported by the apps",
+      errors24 > 0,
     ),
+    card(errors7, "App errors (7 days)", "", false),
+    card(
+      offline7,
+      "Offline scans synced (7 days)",
+      "Scans recorded by guards while offline, sent later",
+    ),
+    card(
+      denied24,
+      "Denied scans (24 h)",
+      "Blocked, expired, unregistered or unapproved QR codes",
+      false,
+    ),
+    card(warnings24, "Gate warnings (24 h)", "Double entries / exits and similar", false),
   );
+}
+
+async function renderErrors(root, ctx) {
+  const sb = ctx.sb;
 
   const { data, error } = await sb.from("client_errors")
     .select("id,app,message,stack,url,user_agent,count,created_at")

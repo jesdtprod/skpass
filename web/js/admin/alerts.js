@@ -118,7 +118,6 @@ export function start(ctx) {
       }
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "gate_logs" }, () => {
-      ctx.refreshBadge?.();
       refreshIfIdle(); // a guard just scanned a vehicle: dashboard, Inside now and logs catch up
     })
     .subscribe((status) => {

@@ -165,3 +165,61 @@ export const addDays = (iso, n) => {
   }`;
 };
 export const todayLocal = () => addDays(new Date().toLocaleDateString("en-CA"), 0);
+
+/**
+ * Reloads a view when live data changes, without rebuilding it (filters, page and scroll stay).
+ * A burst of events becomes one reload, a steady stream cannot postpone it, and events that
+ * arrive while a reload is running cause exactly one more.
+ */
+export function liveRefresh(
+  load,
+  { target = globalThis, events = ["skpass:refresh"], delayMs = 1000 } = {},
+) {
+  let timer = null;
+  let running = false;
+  let again = false;
+  let stopped = false;
+  const trigger = () => {
+    if (stopped) return;
+    if (running) again = true;
+    else timer ??= setTimeout(run, delayMs); // not reset by later events
+  };
+  async function run() {
+    timer = null;
+    running = true;
+    try {
+      await load();
+    } catch (e) {
+      console.warn("live refresh failed", e); // keep showing what we have
+    } finally {
+      running = false;
+      if (again) {
+        again = false;
+        trigger();
+      }
+    }
+  }
+  for (const name of events) target.addEventListener(name, trigger);
+  const stop = () => {
+    stopped = true;
+    clearTimeout(timer);
+    for (const name of events) target.removeEventListener(name, trigger);
+  };
+  return { trigger, stop };
+}
+
+/**
+ * All rows of a query. The server returns at most 1000 per request, so read it in pages.
+ * `makeQuery()` must build a fresh query with a stable order. Returns `{ data, error }`.
+ */
+export async function fetchAllRows(makeQuery, { pageSize = 1000, max = Infinity } = {}) {
+  const rows = [];
+  while (rows.length < max) {
+    const size = Math.min(pageSize, max - rows.length);
+    const { data, error } = await makeQuery().range(rows.length, rows.length + size - 1);
+    if (error) return { data: null, error };
+    rows.push(...data);
+    if (data.length < size) break;
+  }
+  return { data: rows, error: null };
+}

@@ -151,8 +151,9 @@ async function route() {
     const mod = await r.load();
     const view = h("section", { class: "view" });
     const result = await mod.render(view, ctx);
-    if (mine !== seq) return; // user navigated away while loading
-    cleanup = typeof result === "function" ? result : null;
+    const stop = typeof result === "function" ? result : null;
+    if (mine !== seq) return stop?.(); // user navigated away while loading
+    cleanup = stop;
     root.replaceChildren(view);
     root.focus({ preventScroll: true });
   } catch (e) {
@@ -164,12 +165,7 @@ async function route() {
   ctx.refreshBadge();
 }
 addEventListener("hashchange", route);
-// Live changes (new registrations, other admins' decisions) re-render the lists and numbers.
-addEventListener("skpass:refresh", () => {
-  // (the dashboard listens for this event itself and updates in place, without a flicker)
-  if (/^#\/(pending|vehicles|inside|health)$/.test(location.hash)) {
-    route();
-  }
-});
+// Live changes are not handled here: each view listens for "skpass:refresh" and updates in place,
+// so a guard's scan never resets an admin's filters, page or search.
 route();
 import("./alerts.js").then((m) => m.start(ctx)).catch((e) => console.warn("alerts unavailable", e));

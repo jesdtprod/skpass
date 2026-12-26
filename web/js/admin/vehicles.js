@@ -1,6 +1,15 @@
 import { ask } from "./dialog.js";
 import { tableSkeleton } from "./skeleton.js";
-import { attempt, debounce, fmtTime, h, normPlate, phoneSearch, safeTerm } from "./util.js";
+import {
+  attempt,
+  debounce,
+  fmtTime,
+  h,
+  liveRefresh,
+  normPlate,
+  phoneSearch,
+  safeTerm,
+} from "./util.js";
 import { openVehicle, statusBadge, VEHICLE_TYPES } from "./vehicle-detail.js";
 
 const PAGE = 25;
@@ -120,7 +129,9 @@ export async function render(root, ctx) {
     list,
   );
 
-  async function load() {
+  let latest = 0;
+  async function load({ quiet = false } = {}) {
+    const request = ++latest;
     let q = ctx.sb.from("vehicles")
       .select(
         "id,plate,owner_name,phone,category,status,vehicle_type,valid_from,valid_to,created_at",
@@ -138,7 +149,13 @@ export async function render(root, ctx) {
       q = q.or(parts.join(","));
     }
     const { data, count, error } = await q;
+    if (request !== latest) return; // a newer search or page change is on its way
+    if (state.page > 0 && (error || !data.length)) {
+      state.page--; // the last row of this page was removed
+      return load({ quiet });
+    }
     if (error) {
+      if (quiet) return;
       return list.replaceChildren(h("div", { class: "alert error" }, "Could not load vehicles."));
     }
     if (!data.length) {
@@ -242,9 +259,11 @@ export async function render(root, ctx) {
     reset();
   });
   await load();
+  const live = liveRefresh(() => load({ quiet: true }));
   // Deep link from the dashboard's "Add a pass" action: #/vehicles?add=1
   if (location.hash.includes("?add=1")) {
     history.replaceState(null, "", "#/vehicles");
     addPass(ctx, load);
   }
+  return live.stop;
 }

@@ -14,6 +14,7 @@ import {
   validatePhoto,
   validateRegistration,
 } from "../_shared/validate.ts";
+import { siteToday } from "../_shared/status.ts";
 
 const PHOTO_BUCKET = "vehicle-photos";
 
@@ -66,7 +67,7 @@ export async function handler(req: Request): Promise<Response> {
   const raw = Object.fromEntries(
     [...form.entries()].filter(([, v]) => typeof v === "string"),
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await siteToday(db);
   const result = validateRegistration(raw, today, maxDays);
   if (!result.ok) return json(422, { error: "validation_failed", fields: result.errors }, origin);
   const v = result.value;

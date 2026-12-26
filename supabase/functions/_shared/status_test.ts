@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { ownerStatus, type VehicleRow } from "./status.ts";
+import { ownerStatus, siteDate, siteToday, type VehicleRow } from "./status.ts";
 
 const base: VehicleRow = {
   status: "approved",
@@ -60,4 +60,26 @@ Deno.test("visitor validity flags", () => {
   assertEquals(ownerStatus({ ...base, valid_from: "2026-11-12" }, TODAY).not_yet_valid, true);
   const ok = ownerStatus({ ...base, valid_from: "2026-11-11", valid_to: "2026-11-18" }, TODAY);
   assert(!ok.expired && !ok.not_yet_valid);
+});
+
+Deno.test("the site's date is already the next day from midnight to 8 AM in Manila", () => {
+  const justAfterMidnight = new Date("2026-11-11T16:30:00Z"); // 00:30 on the 12th in Manila
+  assertEquals(siteDate(justAfterMidnight), "2026-11-12");
+  assertEquals(siteDate(justAfterMidnight, "UTC"), "2026-11-11");
+  assertEquals(siteDate(justAfterMidnight, "Not/AZone"), "2026-11-12");
+});
+
+Deno.test("siteToday follows the timezone setting and survives a missing one", async () => {
+  const now = new Date("2026-11-11T16:30:00Z");
+  const db = (value: unknown) => {
+    const query = {
+      select: () => query,
+      eq: () => query,
+      is: () => query,
+      maybeSingle: () => Promise.resolve({ data: value === null ? null : { value } }),
+    };
+    return { from: () => query };
+  };
+  assertEquals(await siteToday(db("UTC"), now), "2026-11-11");
+  assertEquals(await siteToday(db(null), now), "2026-11-12");
 });

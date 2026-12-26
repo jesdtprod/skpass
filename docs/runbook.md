@@ -22,6 +22,8 @@ For the people running the system day to day. Backups and disaster recovery are 
 
 - The scanner **opens and keeps working with no signal** once it has been opened online on that
   phone at least once (the app files, the gate list and the guard's profile are saved on the phone).
+- The scanner shows **CHECKING…** while it asks the server. With no answer in about 5 seconds it
+  saves the scan on the phone instead (it is still never recorded twice).
 - A scan made offline is shown as an amber **SAVED OFFLINE – not verified** screen. The guard must
   check the vehicle by eye: **nothing is checked against the database while offline**, so a blocked
   or expired pass would not be caught until the scan is sent.

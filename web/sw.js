@@ -1,6 +1,9 @@
 // Service worker: caches the static app shell only.
 // Supabase / Turnstile (cross-origin) requests are never cached.
-const CACHE = "skpass-shell-v26";
+const CACHE = "skpass-shell-v27";
+const NETWORK_WAIT_MS = 2500; // after this, a weak connection gets the saved copy
+// Rarely change under the same name: answered from the phone, refreshed quietly.
+const STABLE = /\/(fonts|icons|js\/vendor)\//;
 const SHELL = [
   "./",
   "./index.html",
@@ -29,6 +32,7 @@ const SHELL = [
   "./js/background.js",
   "./manifest.webmanifest",
   "./icons/logo.png",
+  "./icons/apple-touch-icon.png",
   "./icons/logo.webp",
   "./fonts/plus-jakarta-sans-var.woff2",
   "./fonts/space-grotesk-var.woff2",
@@ -45,6 +49,11 @@ const SHELL = [
   "./js/scan-ui.js",
   "./js/offline-queue.js",
   "./js/alert-sound.js",
+  "./js/scan-request.js",
+  "./js/error-report.js",
+  "./js/install.js",
+  "./css/modal-system.css",
+  "./css/viewport-fit.css",
   "./js/auth.js",
   "./js/vendor/supabase.js",
   "./js/vendor/jsQR.js",
@@ -54,7 +63,8 @@ self.addEventListener("install", (event) => {
   // Tolerant precache: one missing file must not stop the whole worker from installing.
   event.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.allSettled(SHELL.map((u) => c.add(u))))
+      // "reload" skips the browser's own HTTP cache, so a new version never saves old files.
+      .then((c) => Promise.allSettled(SHELL.map((u) => c.add(new Request(u, { cache: "reload" })))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -71,22 +81,35 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  // Network first, fall back to cache (keeps the app fresh, works offline).
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(req, { ignoreSearch: true }).then((hit) =>
-          hit || (req.mode === "navigate" ? caches.match("./index.html") : Response.error())
-        )
-      ),
+  const network = fetch(req);
+  // Keep a copy for next time, without making the page wait for the write. This also lets a
+  // late answer on a weak connection still update the saved copy.
+  event.waitUntil(
+    network.then((res) => {
+      if (!res.ok) return;
+      const copy = res.clone();
+      return caches.open(CACHE).then((c) => c.put(req, copy));
+    }).catch(() => {}),
   );
+
+  const saved = () => caches.match(req, { ignoreSearch: true });
+  const offline = async () =>
+    (await saved()) ??
+      (req.mode === "navigate" ? await caches.match("./index.html") : null) ?? Response.error();
+
+  if (STABLE.test(url.pathname)) {
+    // Exact match only, so a new ?v= address is fetched.
+    event.respondWith(caches.match(req).then((hit) => hit ?? network.catch(offline)));
+    return;
+  }
+  // Network first (keeps the app fresh), but do not make a weak connection wait for it.
+  event.respondWith((async () => {
+    const hit = await saved();
+    if (!hit) return network.catch(offline);
+    let timer;
+    const late = new Promise((resolve) => timer = setTimeout(() => resolve(hit), NETWORK_WAIT_MS));
+    return Promise.race([network.catch(() => hit), late]).finally(() => clearTimeout(timer));
+  })());
 });
 
 // ---------------------------------------------------------------- Web Push
