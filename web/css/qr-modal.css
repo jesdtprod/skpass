@@ -108,3 +108,9 @@ body.qr-embedded {
     height: calc(100dvh - 88px);
   }
 }
+@media (hover: none) and (pointer: coarse) {
+  .qr-modal::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -598,3 +598,41 @@ body.tech-grid-bg {
     inset: calc(-1 * var(--reach-up, 14px)) -8px calc(-1 * var(--reach-down, 14px));
   }
 }
+
+/* Touch phones: the same mesh and glow as one small repeated picture. iPhone Safari redraws
+   blurs, masks and full-screen canvases slowly, and taps wait until it is done. */
+@media (hover: none) and (pointer: coarse) {
+  .portal-pattern,
+  [class~="blur-lg"],
+  [class~="blur-2xl"] {
+    display: none !important;
+  }
+  html body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login, .register-page) {
+    position: relative;
+    background-attachment: scroll !important;
+  }
+  html body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login, .register-page)::before {
+    --mesh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' fill='none' stroke='%2386ba9e'%3E%3Cpath d='M27.5 0v36M0 27.5h36' stroke-opacity='.07'/%3E%3Cpath d='M7 9.5h5M9.5 7v5' stroke-opacity='.14'/%3E%3Ccircle cx='27.5' cy='27.5' r='1.7' stroke='none' fill='%2386ba9e' fill-opacity='.18'/%3E%3C/svg%3E");
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    transform: none;
+    border-radius: 0;
+    background: var(--mesh);
+    filter: none !important;
+    pointer-events: none;
+  }
+  html body:is(.portal-page, .pass-page, .tech-grid-bg, .registration-login)::before {
+    background: radial-gradient(ellipse 460px 400px at 50% 175px, #91df1618, transparent),
+      var(--mesh);
+  }
+  /* These cards are almost solid, so nothing behind them was visible through the blur. */
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+}

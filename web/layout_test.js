@@ -212,3 +212,23 @@ Deno.test("a form sent before its script is ready never puts its fields in the a
     if (!tag.includes('onsubmit="return false"')) throw new Error(`${page}: ${tag}`);
   }
 });
+
+// iPhone Safari redraws blurs, masks and full-screen canvases slowly enough to delay taps.
+Deno.test("touch phones get a light background instead of blurs and a full-screen canvas", () => {
+  const touch = "@media (hover: none) and (pointer: coarse)";
+  const page = read("css/portal.css").split(touch)[1];
+  assert(page, "css/portal.css has no rules for touch phones");
+  assert(/\.portal-pattern[^{]*\{\s*display: none/.test(page), "the canvas is still drawn");
+  assert(/background-attachment: scroll !important/.test(page));
+  assert(/filter: none !important/.test(page), "the glow is still blurred");
+  assert(/\[class\*="backdrop-blur"\][^{]*\{[^}]*backdrop-filter: none !important/.test(page));
+  assert(read("js/background.js").includes("(hover: none) and (pointer: coarse)"));
+  for (
+    const file of ["modal-system", "header", "footer", "qr-modal", "admin", "scanner-workspace"]
+  ) {
+    const css = read(`css/${file}.css`);
+    if (!css.includes("backdrop-filter: blur")) continue;
+    const light = css.split(touch).slice(1).join("");
+    assert(/backdrop-filter: none/.test(light), `css/${file}.css still blurs the page behind`);
+  }
+});

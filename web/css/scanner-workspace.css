@@ -925,3 +925,9 @@ body.site-theme.scan-page {
   box-sizing: border-box;
   font: 600 11px/18px "Plus Jakarta Sans", sans-serif;
 }
+@media (hover: none) and (pointer: coarse) {
+  .scan-page .overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

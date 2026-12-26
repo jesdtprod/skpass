@@ -596,3 +596,9 @@ a:active {
     inset: 0;
   }
 }
+@media (hover: none) and (pointer: coarse) {
+  dialog.support-modal::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

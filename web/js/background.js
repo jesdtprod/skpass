@@ -2,7 +2,8 @@
 const canvas = document.querySelector("canvas.portal-pattern");
 const context = canvas?.getContext("2d");
 
-if (context) {
+// Touch phones have no mouse to follow; css/portal.css shows them the mesh as a light picture.
+if (context && !matchMedia("(hover: none) and (pointer: coarse)").matches) {
   initPortalPattern(canvas, context);
 }
 

@@ -711,3 +711,9 @@ table.data strong {
   color: #c2f17b;
   font-size: 12px;
 }
+@media (hover: none) and (pointer: coarse) {
+  .dlg::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

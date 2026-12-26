@@ -448,3 +448,9 @@ dialog.policy-modal[open] .modal-card {
     font-size: 13.5px;
   }
 }
+@media (hover: none) and (pointer: coarse) {
+  dialog.policy-modal::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

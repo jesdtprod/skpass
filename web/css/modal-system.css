@@ -179,3 +179,10 @@ dialog .qr-modal-heading button {
     flex: 1;
   }
 }
+/* Touch phones: the dark backdrop alone; blurring the whole page behind it delays taps. */
+@media (hover: none) and (pointer: coarse) {
+  dialog:is(.dlg, .qr-modal, .support-modal, .policy-modal)::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
