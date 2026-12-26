@@ -1,6 +1,6 @@
 import { myStatus } from "./api.js";
 import { downloadPassPng, drawQr } from "./qr.js";
-import { listVehicles, removeVehicle, updateVehicle } from "./store.js";
+import { listVehicles, readCachedVehicles, removeVehicle, updateVehicle } from "./store.js";
 import { announceDecision, mountNotifyCard, refreshNotifyCard } from "./owner-alerts.js";
 
 const list = document.getElementById("list");
@@ -737,8 +737,7 @@ async function refresh(id, force = false) {
   }
 }
 
-async function render() {
-  const recs = await listVehicles();
+function showSaved(recs) {
   if (!list || !empty) {
     if (skeleton) skeleton.hidden = true;
     return;
@@ -751,7 +750,15 @@ async function render() {
     list.append(card(rec, rec.view ?? { status: rec.status ?? "pending" }));
   }
   if (skeleton) skeleton.hidden = true;
-  await Promise.all(recs.map((r) => refresh(r.vehicle_id)));
+}
+
+async function render() {
+  const cached = readCachedVehicles();
+  if (cached.length) showSaved(cached);
+  const recs = await listVehicles();
+  if (!cached.length || JSON.stringify(cached) !== JSON.stringify(recs)) showSaved(recs);
+  // Status and push checks must not hold the page's module evaluation or navigation open.
+  void Promise.all(recs.map((r) => refresh(r.vehicle_id)));
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -789,5 +796,8 @@ navigator.serviceWorker?.addEventListener("message", (e) => {
 });
 
 mountNotifyCard(list, listVehicles);
-await render();
-refreshNotifyCard();
+render().then(refreshNotifyCard).catch((error) => {
+  if (skeleton) skeleton.hidden = true;
+  list?.append(h("p", { role: "alert" }, "Could not open saved passes. Reload or find your QR."));
+  console.error("Saved pass display failed", error);
+});

@@ -7,30 +7,69 @@ const LS_KEY = "skpass.vehicles";
 function openDb() {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) return reject(new Error("no indexedDB"));
-    const req = indexedDB.open(DB_NAME, 1);
+    let finished = false;
+    const fail = (error) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      reject(error);
+    };
+    const timeout = setTimeout(() => fail(new Error("Storage open timed out")), 1500);
+    let req;
+    try {
+      req = indexedDB.open(DB_NAME, 1);
+    } catch (error) {
+      fail(error);
+      return;
+    }
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "vehicle_id" });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      if (finished) return req.result.close();
+      finished = true;
+      clearTimeout(timeout);
+      req.result.onversionchange = () => req.result.close();
+      resolve(req.result);
+    };
+    req.onerror = () => fail(req.error);
+    req.onblocked = () => fail(new Error("Storage open blocked"));
   });
 }
 
 function tx(mode, fn) {
   return openDb().then((db) =>
     new Promise((resolve, reject) => {
-      const t = db.transaction(STORE, mode);
-      const result = fn(t.objectStore(STORE));
-      t.oncomplete = () => {
+      let t, timeout, finished = false;
+      const finish = (error, value) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeout);
         db.close();
-        resolve(result.result);
+        if (error) reject(error);
+        else resolve(value);
       };
-      t.onerror = () => reject(t.error);
+      try {
+        t = db.transaction(STORE, mode);
+        const result = fn(t.objectStore(STORE));
+        timeout = setTimeout(() => {
+          finish(new Error("Storage transaction timed out"));
+          try {
+            t.abort();
+          } catch { /* already completed */ }
+        }, 1500);
+        t.oncomplete = () => finish(null, result.result);
+        t.onerror = () => finish(t.error ?? new Error("Storage transaction failed"));
+        t.onabort = () => finish(t.error ?? new Error("Storage transaction aborted"));
+      } catch (error) {
+        finish(error);
+      }
     })
   );
 }
 
 function lsRead() {
   try {
-    return JSON.parse(localStorage.getItem(LS_KEY) ?? "[]");
+    const records = JSON.parse(localStorage.getItem(LS_KEY) ?? "[]");
+    return Array.isArray(records) ? records : [];
   } catch {
     return [];
   }
@@ -62,6 +101,11 @@ export async function listVehicles() {
   const byId = new Map(lsRead().map((v) => [v.vehicle_id, v]));
   for (const v of fromDb) byId.set(v.vehicle_id, v);
   return [...byId.values()].sort((a, b) => (a.saved_at < b.saved_at ? 1 : -1));
+}
+
+/** Synchronous mirror for first paint: never wait for IndexedDB or a server. */
+export function readCachedVehicles() {
+  return lsRead().sort((a, b) => (a.saved_at < b.saved_at ? 1 : -1));
 }
 
 export async function updateVehicle(id, patch) {

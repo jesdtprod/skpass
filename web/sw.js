@@ -115,6 +115,7 @@ const SHELL = [
   "./js/qr-modal-fit.js",
   "./js/qr.js",
   "./js/register.js",
+  "./js/registration-validation.js",
   "./js/reset.js",
   "./js/store.js",
   "./js/vendor/qrcode.js",
@@ -193,17 +194,42 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+let activeCache;
+const currentCache = () => activeCache ??= caches.open(CACHE);
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
 
   // The exact address first, then the same file without its ?v= or ?plate= part.
-  const saved = async () =>
-    (await caches.match(req)) ?? await caches.match(req, { ignoreSearch: true });
-  const offline = async () =>
-    (await saved()) ??
-      (req.mode === "navigate" ? await caches.match("./index.html") : null) ?? Response.error();
+  const readSaved = async () => {
+    try {
+      const cache = await currentCache();
+      return (await cache.match(req)) ?? await cache.match(req, { ignoreSearch: true });
+    } catch {
+      activeCache = undefined;
+      return undefined;
+    }
+  };
+  const saved = () =>
+    new Promise((resolve) => {
+      // Slow phone storage must not hold an online navigation behind a cache lookup.
+      const timeout = setTimeout(() => resolve(undefined), 150);
+      readSaved().then((hit) => {
+        clearTimeout(timeout);
+        resolve(hit);
+      });
+    });
+  const offline = async () => {
+    try {
+      return (await readSaved()) ??
+        (req.mode === "navigate" ? await (await currentCache()).match("./index.html") : null) ??
+        Response.error();
+    } catch {
+      return Response.error();
+    }
+  };
   const download = () => {
     const network = fetch(req);
     // Keep a copy for next time, without making the page wait for the write.
@@ -211,7 +237,7 @@ self.addEventListener("fetch", (event) => {
       network.then((res) => {
         if (!res.ok) return;
         const copy = res.clone();
-        return caches.open(CACHE).then((c) => c.put(req, copy));
+        return currentCache().then((c) => c.put(req, copy));
       }).catch(() => {}),
     );
     return network.catch(offline);

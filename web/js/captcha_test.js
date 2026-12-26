@@ -1,0 +1,77 @@
+import { assertEquals } from "jsr:@std/assert@1";
+
+const source = Deno.readTextFileSync(new URL("./captcha.js", import.meta.url))
+  .replace(/^import .*;\r?$/gm, "").replace(/^export /gm, "");
+function widget(loaded = true) {
+  const scripts = [], states = [];
+  const events = {};
+  let callbacks, resets = 0;
+  const sdk = {
+    render: (_, options) => {
+      callbacks = options;
+      return 0;
+    },
+    reset: () => resets++,
+  };
+  const env = { turnstile: sdk, addEventListener: (name, fn) => events[name] = fn };
+  const mount = new Function(
+    "globalThis",
+    "document",
+    "turnstile",
+    "matchMedia",
+    "setTimeout",
+    "clearTimeout",
+    "TURNSTILE_SITE_KEY",
+    source + ";return mountCaptcha;",
+  )(
+    env,
+    {
+      readyState: loaded ? "complete" : "loading",
+      createElement: () => ({ remove() {} }),
+      head: { append: (script) => scripts.push(script) },
+    },
+    sdk,
+    () => ({ matches: true }),
+    () => 1,
+    () => {},
+    "test-site-key",
+  );
+  const api = mount("#captcha", (state) => states.push(state));
+  return { api, env, scripts, states, events, callbacks: () => callbacks, resets: () => resets };
+}
+
+Deno.test("verification starts after page load so it cannot hold page navigation open", () => {
+  const test = widget(false);
+  assertEquals(test.scripts.length, 0);
+  test.events.load();
+  assertEquals(test.scripts.length, 1);
+  test.env.onTurnstileLoad();
+  assertEquals(test.api.getState(), "ready");
+});
+
+Deno.test("verification announces loading, success, expiry and retry separately", () => {
+  const test = widget();
+  assertEquals(test.api.getState(), "loading");
+  test.env.onTurnstileLoad();
+  assertEquals(test.callbacks().size, "compact");
+  assertEquals(test.api.getState(), "ready");
+  test.callbacks().callback("verified-token");
+  assertEquals(test.api.getState(), "verified");
+  assertEquals(test.api.getToken(), "verified-token");
+  test.callbacks()["expired-callback"]();
+  assertEquals(test.api.getToken(), "");
+  assertEquals(test.api.getState(), "expired");
+  test.api.retry();
+  assertEquals(test.resets(), 1);
+  assertEquals(test.api.getState(), "ready");
+});
+
+Deno.test("verification exposes a script-load error and can retry", () => {
+  const test = widget();
+  test.scripts[0].onerror();
+  assertEquals(test.api.getState(), "error");
+  test.env.turnstile = undefined;
+  test.api.retry();
+  assertEquals(test.scripts.length, 2);
+  assertEquals(test.api.getState(), "loading");
+});

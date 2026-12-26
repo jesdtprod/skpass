@@ -290,7 +290,7 @@ body.register-page {
 }
 .register-page .dropdown-options [role="option"] {
   padding: 10px 32px 10px 12px;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 7px;
   font: 400 14px/22px "Plus Jakarta Sans", sans-serif;
   color: #d4dfe5;
@@ -621,5 +621,158 @@ body.register-page {
     width: 72px;
     height: 72px;
     margin-bottom: 16px;
+  }
+}
+
+/* Accessible four-section flow; the same controls and states on desktop and mobile. */
+.register-page #reg-form fieldset {
+  min-width: 0;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+.register-page #reg-form legend {
+  padding: 0;
+  margin-bottom: 16px;
+}
+.register-page #reg-form label:not(.role-btn) {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.register-page .field-hint,
+.register-page #reg-form .field-error,
+.register-page #file-chosen-text {
+  font: 400 14px/1.6 "Plus Jakarta Sans", sans-serif;
+  color: #a9bbc5;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.register-page #reg-form .field-error {
+  color: #fecaca;
+}
+.register-page #reg-form [aria-invalid="true"] {
+  border-color: #f87171;
+}
+.register-page #reg-form :is(input,button,select),
+.register-page #alert {
+  scroll-margin-block: 100px;
+}
+.register-page #alert {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.register-page #alert ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.register-page #alert a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.registration-review {
+  border-top: 1px solid #ffffff12;
+  padding-top: 24px;
+}
+.registration-review > * + * {
+  margin-top: 16px;
+}
+.registration-review #captcha {
+  max-width: 100%;
+  min-height: 65px;
+}
+.registration-secondary,
+.registration-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #37434b;
+  border-radius: var(--radius-control, 12px);
+  background: #11181d;
+  color: #dce6ec;
+  font: 600 14px/1.5 "Plus Jakarta Sans", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.registration-primary {
+  background: #a3e635;
+  border-color: #a3e635;
+  color: #19280e;
+}
+.registration-secondary:hover {
+  border-color: #a3e635;
+}
+.registration-primary:hover {
+  background: #b3ee53;
+}
+.registration-secondary[hidden],
+.registration-success[hidden] {
+  display: none;
+}
+.registration-privacy {
+  color: #a9bbc5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.registration-privacy summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+  color: #dce6ec;
+}
+.registration-privacy p {
+  margin-top: 8px;
+}
+.registration-success {
+  display: grid;
+  gap: 16px;
+  padding: 8px;
+  color: #e9eef0;
+}
+.registration-success h2 {
+  font: 700 28px/1.2 "Space Grotesk", sans-serif;
+  margin: 0;
+}
+.registration-success p {
+  line-height: 1.6;
+  margin: 0;
+}
+.confirmation-badge {
+  color: #b2eb65;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .registration-main {
+    padding-top: 16px;
+  }
+  .registration-title {
+    font-size: 28px;
+    text-align: left;
+  }
+  .registration-description,
+  .registration-aside > div:last-child {
+    text-align: left;
+    font-size: 14px;
+  }
+  .register-page .registration-layout [data-purpose="registration-card"] > .p-6 {
+    padding: 24px 16px;
+  }
+}
+@media (max-width: 420px) {
+  .register-page #reg-form .role-btn {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .register-page #reg-form .role-btn svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .registration-review #captcha {
+    min-height: 140px;
   }
 }

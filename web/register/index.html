@@ -28,7 +28,7 @@
     <!-- Tailwind Configuration to Match SKPass Brand -->
 
     <link rel="stylesheet" href="../css/portal.css" />
-    <link rel="stylesheet" href="../css/register.css?v=modern-4" />
+    <link rel="stylesheet" href="../css/register.css?v=flow-5" />
     <style data-purpose="form-enhancements">
     /* Segmented pill active glow */
     .tab-active {
@@ -69,6 +69,7 @@
     <canvas class="portal-pattern" aria-hidden="true"></canvas>
     <script type="module" src="../js/background.js?v=convex-2"></script>
     <!-- BEGIN: CivicTopBar -->
+    <a class="skip-link" href="#reg-form">Skip to registration form</a>
     <skpass-header></skpass-header>
     <script type="module" src="../js/header.js"></script>
     <!-- END: CivicTopBar -->
@@ -82,10 +83,10 @@
             <div class="registration-intro">
               <!-- Title & Subtitle -->
               <h1 class="registration-title">
-                Register a vehicle
+                Register a Vehicle
               </h1>
               <p class="registration-description">
-                Your pass is issued after an administrator approves your request.
+                Choose a pass type, add your details, then submit for approval.
               </p>
             </div>
             <!-- END: FormHeader -->
@@ -112,7 +113,7 @@
             >
               <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
             </svg>
-            Back to Gate Terminal
+            Back to home
           </a>
             <div class="flex items-center space-x-2">
               <span class="inline-block w-2 h-2 rounded-full bg-lime-500"></span>
@@ -130,20 +131,21 @@
             <div class="p-6 sm:p-9">
               <!-- Alert Box for Errors and Status -->
               <div
-                id="alert"
+                id="alert" tabindex="-1"
                 class="mb-6 p-4 rounded-xl border border-rose-500/40 bg-rose-950/40 text-rose-200 text-xs font-medium"
                 role="alert"
                 hidden
               ></div>
 
               <!-- BEGIN: RegistrationForm -->
-              <form id="reg-form" onsubmit="return false" class="space-y-6" novalidate>
+              <form id="reg-form" onsubmit="return false" class="space-y-6" tabindex="-1"
+                novalidate>
+                <p
+                  class="field-hint">Fields marked * are required. Your QR is issued after approval.</p>
                 <!-- Category Selector: 'I am a' (Segmented Control) -->
-                <div data-purpose="user-role-selection" class="field">
-                  <label
-                    class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2.5">
-                  I am a
-                </label>
+                <fieldset data-purpose="user-role-selection" class="field">
+                  <legend
+                    class="form-section-heading"><span>01</span> Choose your pass type</legend>
                   <div
                     class="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 bg-dark-850 rounded-xl border border-dark-700/80">
                     <!-- Employee (Active Default) -->
@@ -203,11 +205,12 @@
                       <span class="truncate">Visitor</span>
                     </label>
                   </div>
-                </div>
+                  <p id="category-hint" class="field-hint" role="status"></p>
+                </fieldset>
 
                 <!-- Personal & Contact Information Fields -->
                 <div class="personal-fields">
-                  <h2 class="form-section-heading"><span>01</span> Personal details</h2>
+                  <h2 class="form-section-heading"><span>02</span> Personal details</h2>
                   <!-- Full name -->
                   <div class="field">
                     <label
@@ -245,7 +248,7 @@
                     </span>
                       <input
                         class="w-full bg-dark-850 border border-dark-700 rounded-r-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all font-mono"
-                        id="phone"
+                        id="phone" aria-describedby="phone-hint" inputmode="tel"
                         name="phone"
                         placeholder="912 345 6789"
                         autocomplete="tel"
@@ -254,6 +257,8 @@
                         type="tel"
                       />
                     </div>
+                    <p id="phone-hint"
+                      class="field-hint">Use a mobile number you can access. You will need it to recover your pass.</p>
                   </div>
 
                   <!-- Dynamic Role-Specific Sections -->
@@ -413,7 +418,7 @@
                 </div>
 
                 <h2
-                  class="form-section-heading vehicle-heading"><span>02</span> Vehicle specifications</h2>
+                  class="form-section-heading vehicle-heading"><span>03</span> Vehicle specifications</h2>
                 <!-- Plate number with Plate-Style Input -->
                 <div class="field">
                   <div class="flex items-center justify-between mb-1.5">
@@ -464,7 +469,8 @@
                         name="vehicle_type"
                         required
                       >
-                        <option selected value="car">Car (Sedan / Hatchback)</option>
+                        <option value="" selected>Choose vehicle type</option>
+                        <option value="car">Car (Sedan / Hatchback)</option>
                         <option value="suv">SUV / Crossover</option>
                         <option value="van">Van / MPV</option>
                         <option value="truck">Pickup Truck / Flatbed</option>
@@ -529,7 +535,7 @@
                     <input
                       accept="image/jpeg,image/png,image/webp"
                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                      id="photo"
+                      id="photo" aria-describedby="photo-hint"
                       name="photo"
                       type="file"
                     />
@@ -555,79 +561,109 @@
                     </p>
                     </div>
                   </div>
+                  <p id="photo-hint"
+                    class="field-hint">JPG, PNG or WebP, up to 10 MB. Photos are resized before upload.</p>
+                  <button id="remove-photo" class="registration-secondary" type="button"
+                    hidden>Remove photo</button>
                 </div>
 
-                <!-- Cloudflare Turnstile Captcha Container -->
-                <div class="field">
-                  <div id="captcha" class="captcha flex justify-center py-2"></div>
-                </div>
-
-                <!-- Terms Confirmation & Security Notice -->
-                <div
-                  class="rounded-xl bg-dark-850/90 border border-dark-750 p-3.5 flex items-start space-x-3 text-xs text-slate-400"
-                >
-                  <svg
-                    class="w-5 h-5 text-brand-400 flex-shrink-0 mt-0.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                    ></path>
-                  </svg>
-                  <div class="leading-relaxed">
-                  By submitting, you certify that the vehicle information is accurate. Once authorized by security marshals,
-                  your digital QR and RFID clearance will be generated instantly.
-                </div>
-                </div>
-
-                <!-- Submitting Progress Skeleton Card -->
-                <div
-                  id="submitting-skeleton"
-                  class="p-4 rounded-xl bg-dark-850 border border-brand-500/40 shadow-xl space-y-3 animate-pulse"
-                  hidden
-                  aria-live="polite"
-                >
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                      <span class="w-2.5 h-2.5 rounded-full bg-brand-500 animate-ping"></span>
-                      <span class="text-xs font-semibold uppercase tracking-wider text-brand-400">
-                        Encrypting &amp; Submitting Pass
-                      </span>
-                    </div>
-                    <span class="text-[10px] font-mono text-slate-500">PROCESSING</span>
+                <section class="registration-review" aria-labelledby="review-heading">
+                  <h2 id="review-heading"
+                    class="form-section-heading"><span>04</span> Review &amp; submit</h2>
+                  <p
+                    class="field-hint">Check your details and complete verification to submit.</p>
+                  <!-- Cloudflare Turnstile Captcha Container -->
+                  <div class="field">
+                    <div id="captcha" class="captcha flex justify-center py-2" tabindex="-1"
+                      aria-describedby="captcha-status"></div>
+                    <p id="captcha-status" class="field-hint"
+                      role="status">Loading verification...</p>
+                    <button id="captcha-retry" class="registration-secondary" type="button"
+                      hidden>Retry verification</button>
                   </div>
-                  <div class="space-y-2">
-                    <div class="h-2 w-full bg-dark-750 rounded-full overflow-hidden">
-                      <div class="h-full bg-brand-500 rounded-full w-3/4"></div>
-                    </div>
-                    <div class="flex justify-between text-[11px] text-slate-400 font-mono">
-                      <span>Optimizing photo &amp; plate credentials</span>
-                      <span>Gate Registry</span>
-                    </div>
-                  </div>
-                </div>
 
-                <!-- Submit CTA Button -->
-                <div class="pt-2">
-                  <button
-                    id="submit"
-                    class="w-full py-3.5 px-6 rounded-xl font-bold text-white bg-gradient-to-r from-lime-600 via-brand-500 to-lime-500 hover:from-lime-500 hover:to-lime-400 focus:ring-4 focus:ring-brand-500/25 shadow-lg shadow-brand-500/20 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 text-base cursor-pointer"
-                    type="submit"
+                  <!-- Terms Confirmation & Security Notice -->
+                  <div
+                    class="rounded-xl bg-dark-850/90 border border-dark-750 p-3.5 flex items-start space-x-3 text-xs text-slate-400"
                   >
-                    <span>Submit for Approval</span>
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor"
-                      viewBox="0 0 24 24">
-                      <path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round"
-                        stroke-linejoin="round" stroke-width="2"></path>
+                    <svg
+                      class="w-5 h-5 text-brand-400 flex-shrink-0 mt-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                      ></path>
                     </svg>
-                  </button>
+                    <div class="leading-relaxed">
+                  By submitting, you confirm that these details are accurate. Your QR pass becomes available after approval.
                 </div>
+                  </div>
+
+                  <details class="registration-privacy">
+                    <summary>How your information is used</summary>
+                    <p>Your details and optional vehicle photo are used to review your registration and manage gate access. Share only the information needed for your pass.</p>
+                  </details>
+                  <!-- Submitting Progress Skeleton Card -->
+                  <div
+                    id="submitting-skeleton"
+                    class="p-4 rounded-xl bg-dark-850 border border-brand-500/40 shadow-xl space-y-3 animate-pulse"
+                    hidden
+                    aria-live="polite"
+                  >
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-brand-500 animate-ping"></span>
+                        <span id="submission-status"
+                          class="text-xs font-semibold uppercase tracking-wider text-brand-400">
+                        Submitting your request
+                      </span>
+                      </div>
+                      <span class="text-[10px] font-mono text-slate-500">PROCESSING</span>
+                    </div>
+                    <div class="space-y-2">
+                      <div class="h-2 w-full bg-dark-750 rounded-full overflow-hidden">
+                        <div class="h-full bg-brand-500 rounded-full w-3/4"></div>
+                      </div>
+                      <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                        <span>Please keep this page open</span>
+                        <span>Gate Registry</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Submit CTA Button -->
+                  <div class="pt-2">
+                    <button
+                      id="submit"
+                      class="w-full py-3.5 px-6 rounded-xl font-bold text-white bg-gradient-to-r from-lime-600 via-brand-500 to-lime-500 hover:from-lime-500 hover:to-lime-400 focus:ring-4 focus:ring-brand-500/25 shadow-lg shadow-brand-500/20 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 text-base cursor-pointer"
+                      type="submit"
+                    >
+                      <span>Submit for Approval</span>
+                      <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor"
+                        viewBox="0 0 24 24">
+                        <path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round"
+                          stroke-linejoin="round" stroke-width="2"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </section>
               </form>
+              <section id="registration-success" class="registration-success" hidden tabindex="-1"
+                aria-labelledby="success-title">
+                <span class="confirmation-badge">Request received</span>
+                <h2 id="success-title">Submitted for approval</h2>
+                <p
+                  id="success-description">Your QR becomes available after approval. Open My QR to check your request.</p>
+                <p id="success-reference" class="field-hint"></p>
+                <a id="open-registered-pass" class="registration-primary"
+                  href="../my-qr/">Open My QR</a>
+                <a class="registration-secondary" href="../">Back to home</a>
+              </section>
               <!-- END: RegistrationForm -->
             </div>
           </section>
@@ -647,68 +683,6 @@
     <script type="module" src="../js/pwa.js"></script>
 
     <!-- Script for UI Interactivity -->
-    <script data-purpose="form-interactivity">
-    document.addEventListener("DOMContentLoaded", () => {
-      // Role segmented button styling sync with the radio input
-      const roleButtons = document.querySelectorAll(".role-btn");
-      roleButtons.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const radio = btn.querySelector('input[type="radio"]');
-          if (radio) {
-            radio.checked = true;
-            radio.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-          roleButtons.forEach((b) => {
-            b.classList.remove("tab-active", "text-white");
-            b.classList.add("text-slate-400");
-          });
-          btn.classList.add("tab-active");
-          btn.classList.remove("text-slate-400");
-        });
-      });
-
-      // Photo upload feedback
-      const photoInput = document.getElementById("photo");
-      const fileText = document.getElementById("file-chosen-text");
-      if (photoInput && fileText) {
-        const preview = document.createElement("img");
-        preview.className = "upload-preview";
-        preview.alt = "Selected vehicle photo";
-        preview.hidden = true;
-        const content = fileText.parentElement;
-        content.prepend(preview);
-        const hint = fileText.textContent;
-        let previewUrl;
-        function updatePreview() {
-          if (previewUrl) URL.revokeObjectURL(previewUrl);
-          previewUrl = undefined;
-          preview.hidden = true;
-          preview.removeAttribute("src");
-          const file = photoInput.files?.[0];
-          if (file) {
-            fileText.textContent = `Attached: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-            fileText.classList.add("text-brand-400", "font-medium");
-            if (["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-              previewUrl = URL.createObjectURL(file);
-              preview.src = previewUrl;
-              preview.hidden = false;
-            }
-          } else {
-            fileText.textContent = hint;
-            fileText.classList.remove("text-brand-400", "font-medium");
-          }
-        }
-        preview.addEventListener("error", () => {
-          preview.hidden = true;
-        });
-        photoInput.addEventListener("change", updatePreview);
-        photoInput.form.addEventListener("reset", () => setTimeout(updatePreview));
-        window.addEventListener("pagehide", () => {
-          if (previewUrl) URL.revokeObjectURL(previewUrl);
-        });
-      }
-    });
-    </script>
     <script type="module" src="../js/form-controls.js"></script>
   </body>
 </html>

@@ -14,6 +14,8 @@ function loadWorker(
     deployed = true,
     setTimer = setTimeout,
     active = null,
+    stalledCache = false,
+    unavailableCache = false,
   },
 ) {
   const handlers = {};
@@ -21,6 +23,7 @@ function loadWorker(
   const stored = new Map(Object.entries(cached));
   const caches = {
     match: (req, opts) => {
+      if (stalledCache) return new Promise(() => {});
       const url = req.url ?? String(req);
       const bare = (u) => u.split("?")[0];
       for (const [key, body] of stored) {
@@ -31,7 +34,7 @@ function loadWorker(
       return Promise.resolve(undefined);
     },
     open: () =>
-      Promise.resolve({
+      unavailableCache ? Promise.reject(new Error("Cache unavailable")) : Promise.resolve({
         match: (req, opts) => caches.match(req, opts),
         put: async (req, res) => {
           await saving;
@@ -195,6 +198,27 @@ async function get(worker, path, mode = "no-cors") {
   });
   return { body: await (await answer).text(), done: () => Promise.all(background) };
 }
+
+Deno.test("slow phone cache lookups fall back to the network without waiting for storage", async () => {
+  const worker = loadWorker({
+    stalledCache: true,
+    setTimer: (fn) => setTimeout(fn, 5),
+    network: () => Promise.resolve(new Response("online page")),
+  });
+  const result = await get(worker, "my-qr/", "navigate");
+  assertEquals(result.body, "online page");
+  await result.done();
+});
+
+Deno.test("unavailable phone cache storage does not break online navigation", async () => {
+  const worker = loadWorker({
+    unavailableCache: true,
+    network: () => Promise.resolve(new Response("online page")),
+  });
+  const result = await get(worker, "", "navigate");
+  assertEquals(result.body, "online page");
+  await result.done();
+});
 
 const slow = (body, ms) => () =>
   new Promise((resolve) => setTimeout(() => resolve(new Response(body)), ms));

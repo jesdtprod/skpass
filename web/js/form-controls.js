@@ -1,16 +1,9 @@
 import { enhanceCalendar } from "./calendar.js";
 
-const upper = new Set(["owner_name", "plate", "agency", "id_number"]);
-const proper = new Set(["office", "position", "purpose", "host_name", "color"]);
+const upper = new Set(["plate"]);
 function normalize(input) {
   const start = input.selectionStart, end = input.selectionEnd;
   if (upper.has(input.name)) input.value = input.value.toLocaleUpperCase("en");
-  if (proper.has(input.name)) {
-    input.value = input.value.toLocaleLowerCase("en").replace(
-      /(^|[\s\-/])(\p{L})/gu,
-      (_, separator, letter) => separator + letter.toLocaleUpperCase("en"),
-    );
-  }
   if (start !== null && end !== null) input.setSelectionRange(start, end);
 }
 const form = document.querySelector("#reg-form");
@@ -24,7 +17,7 @@ if (form) {
   }, true);
   form.addEventListener("formdata", (event) => {
     for (const input of form.querySelectorAll('input[type="text"]')) {
-      if (!input.disabled && (upper.has(input.name) || proper.has(input.name))) {
+      if (!input.disabled && upper.has(input.name)) {
         normalize(input);
         event.formData.set(input.name, input.value);
       }

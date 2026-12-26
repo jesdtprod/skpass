@@ -110,9 +110,8 @@ export function mountNotifyCard(listEl, recsFn) {
   listEl.parentElement?.insertBefore(card, listEl);
 }
 
-// Silent subscription: the decision banner and sound remain active without an opt-in panel.
+// Existing permissions sync silently; new permission requests need an explicit opt-in.
 let syncingPush = false;
-let permissionGestureQueued = false;
 export async function refreshNotifyCard() {
   if (!card) return;
   card.hidden = true;
@@ -125,11 +124,20 @@ export async function refreshNotifyCard() {
   );
   if (!todo.length) return;
   if (permission() !== "granted") {
-    // Browsers require a gesture for the native permission prompt.
-    if (!permissionGestureQueued) {
-      permissionGestureQueued = true;
-      document.addEventListener("click", () => syncPending(todo), { once: true });
-    }
+    card.hidden = false;
+    card.append(
+      el("strong", {}, "Approval updates"),
+      el("p", {}, "Get notified when your pass is approved or needs changes."),
+      el("button", {
+        type: "button",
+        class: "oa-btn",
+        onclick: async (event) => {
+          event.currentTarget.disabled = true;
+          await syncPending(todo);
+          await refreshNotifyCard();
+        },
+      }, "Enable notifications"),
+    );
     return;
   }
   await syncPending(todo);
