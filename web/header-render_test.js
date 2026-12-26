@@ -21,6 +21,10 @@ Deno.test("published header includes its markup and styles without JavaScript or
     assert(html.startsWith('<template shadowrootmode="open"><style>'));
     assert(html.includes("Province of Sultan Kudarat"));
     assert(html.includes(`href="${base}login/"`));
+    assert(html.includes(`class="brand" href="${base}"`));
+    assert(html.includes('commandfor="support-modal" command="show-modal"'));
+    assert(html.includes('commandfor="support-modal" command="close"'));
+    assert(html.includes('id="support-modal"'));
     assert(html.includes(`src="${base}icons/logo.webp"`));
     assert(html.includes("--radius-compact:"));
     assert(!html.includes("@import"));

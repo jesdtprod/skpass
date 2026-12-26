@@ -1,5 +1,5 @@
 // The design must not break or jump while a page is loading.
-import { assert } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 
 const read = (path) => Deno.readTextFileSync(new URL(path, import.meta.url));
 
@@ -16,6 +16,20 @@ const COMPONENTS = [
 ];
 const PAGES = ["", "register/", "my-qr/", "find/", "login/", "reset/", "admin/"]
   .map((dir) => `${dir}index.html`);
+
+Deno.test("registration and My QR subtitles have matching word, letter and character counts", () => {
+  const page = read("index.html");
+  for (const label of ["Register a Vehicle", "My QR"]) {
+    const afterTitle = page.split(`>${label}</div>`)[1];
+    const subtext = afterTitle?.match(/<div\s+class="[^"]+">([^<]+)<\/div>/)?.[1];
+    assert(subtext, `Missing subtitle for ${label}`);
+    assertEquals({
+      words: subtext.split(/\s+/).length,
+      letters: subtext.replace(/[^a-z]/gi, "").length,
+      characters: subtext.length,
+    }, { words: 10, letters: 37, characters: 47 });
+  }
+});
 
 Deno.test("homepage starts shared component resources before their scripts execute", () => {
   const head = read("index.html").split("</head>")[0];

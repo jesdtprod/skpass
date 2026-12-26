@@ -73,6 +73,7 @@ a {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  min-height: 44px;
 }
 .brand img {
   width: 40px;
@@ -126,6 +127,12 @@ nav {
   color: #475569;
 }
 .support {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -152,10 +159,12 @@ nav {
   display: none;
   flex-shrink: 0;
 }
-a:hover {
+a:hover,
+.support:hover {
   color: #e9eef0;
 }
-a:focus-visible {
+a:focus-visible,
+.support:focus-visible {
   outline: 2px solid #a3e635;
   outline-offset: 4px;
   border-radius: 4px;
@@ -558,6 +567,9 @@ dialog.support-modal[open] .modal-card {
   touch-action: manipulation;
 }
 a:active {
+  opacity: .55;
+}
+.support:active {
   opacity: .55;
 }
 @media (pointer: coarse) {

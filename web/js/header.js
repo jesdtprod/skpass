@@ -17,7 +17,7 @@ class SKPassHeader extends HTMLElement {
     }
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = new URL("css/header.css?v=responsive-ux-1", base).href;
+    css.href = new URL("css/header.css?v=mobile-actions-2", base).href;
     // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
     const guard = document.createElement("style");
     guard.textContent = "header{display:none}";
@@ -34,13 +34,13 @@ class SKPassHeader extends HTMLElement {
         <span><strong>Province of Sultan Kudarat</strong><small>Digital Access &amp; Security Division</small></span>
       </a>
       <nav aria-label="Site navigation">
-        <a class="support" href="#support" aria-label="Support Desk" title="Support Desk"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button class="support" type="button" commandfor="support-modal" command="show-modal" aria-controls="support-modal" aria-haspopup="dialog" aria-label="Support Desk" title="Support Desk"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 14v-3a9 9 0 0 1 18 0v3" />
               <rect x="3" y="11" width="4" height="7" rx="2" />
               <rect x="17" y="11" width="4" height="7" rx="2" />
               <path d="M21 16v2a4 4 0 0 1-4 4h-3" />
               <path d="M11 22h3" />
-            </svg><span>Support Desk</span></a>
+            </svg><span>Support Desk</span></button>
         <a class="staff" href="${
       new URL("login/", base).href
     }" aria-label="Official Staff Portal" title="Official Staff Portal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>Official Staff Portal &rarr;</span></a>
@@ -63,7 +63,7 @@ class SKPassHeader extends HTMLElement {
               <p class="modal-subtitle">Gate Marshal Support &amp; Perimeter Clearance Desk</p>
             </div>
           </div>
-          <button type="button" class="modal-close-btn" aria-label="Close support dialog">
+          <button type="button" class="modal-close-btn" commandfor="support-modal" command="close" aria-label="Close support dialog">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -127,7 +127,7 @@ class SKPassHeader extends HTMLElement {
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-dismiss">Close Support Desk</button>
+          <button type="button" class="btn-dismiss" commandfor="support-modal" command="close">Close Support Desk</button>
         </div>
       </div>
     </dialog>`;
