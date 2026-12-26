@@ -15,6 +15,7 @@ function loadWorker(
     setTimer = setTimeout,
     active = null,
     stalledCache = false,
+    lookupMs = 0,
     unavailableCache = false,
   },
 ) {
@@ -22,8 +23,9 @@ function loadWorker(
   let ready = false;
   const stored = new Map(Object.entries(cached));
   const caches = {
-    match: (req, opts) => {
+    match: async (req, opts) => {
       if (stalledCache) return new Promise(() => {});
+      if (lookupMs) await new Promise((resolve) => setTimeout(resolve, lookupMs));
       const url = req.url ?? String(req);
       const bare = (u) => u.split("?")[0];
       for (const [key, body] of stored) {
@@ -208,6 +210,19 @@ Deno.test("slow phone cache lookups fall back to the network without waiting for
   const result = await get(worker, "my-qr/", "navigate");
   assertEquals(result.body, "online page");
   await result.done();
+});
+
+Deno.test("a saved page still opens from slow phone storage when the connection is dead", async () => {
+  const worker = loadWorker({
+    lookupMs: 200, // longer than the wait before the network is tried as well
+    cached: { "https://app.test/login/": "saved page" },
+    network: () => new Promise(() => {}),
+  });
+  let giveUp;
+  const late = new Promise((resolve) => giveUp = setTimeout(() => resolve("no answer"), 1500));
+  const page = get(worker, "login/", "navigate").then((r) => r.body);
+  assertEquals(await Promise.race([page, late]), "saved page");
+  clearTimeout(giveUp);
 });
 
 Deno.test("unavailable phone cache storage does not break online navigation", async () => {

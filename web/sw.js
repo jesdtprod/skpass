@@ -212,15 +212,6 @@ self.addEventListener("fetch", (event) => {
       return undefined;
     }
   };
-  const saved = () =>
-    new Promise((resolve) => {
-      // Slow phone storage must not hold an online navigation behind a cache lookup.
-      const timeout = setTimeout(() => resolve(undefined), 150);
-      readSaved().then((hit) => {
-        clearTimeout(timeout);
-        resolve(hit);
-      });
-    });
   const offline = async () => {
     try {
       return (await readSaved()) ??
@@ -243,13 +234,24 @@ self.addEventListener("fetch", (event) => {
     return network.catch(offline);
   };
 
-  event.respondWith(
-    DEV ? download() : saved().then((hit) => {
-      if (!hit) return download();
-      if (UNSTAMPED) download();
-      return hit;
-    }),
-  );
+  // Slow phone storage must not hold the page back, and neither may a dead connection: after a
+  // moment the network is tried too, and whichever answers first is shown.
+  const fastest = () =>
+    new Promise((resolve) => {
+      let network;
+      const timeout = setTimeout(() => {
+        network = download();
+        network.then(resolve);
+      }, 150);
+      readSaved().then((hit) => {
+        clearTimeout(timeout);
+        if (!hit) return resolve(network ?? download());
+        if (UNSTAMPED && !network) download();
+        resolve(hit);
+      });
+    });
+
+  event.respondWith(DEV ? download() : fastest());
 });
 
 // ---------------------------------------------------------------- Web Push
