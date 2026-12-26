@@ -1,7 +1,10 @@
 // Shared site header; edit branding, links, and support behavior here.
 class SKPassHeader extends HTMLElement {
   connectedCallback() {
-    if (this.shadowRoot) return;
+    if (this.shadowRoot) {
+      this.bind(this.shadowRoot);
+      return;
+    }
     const root = this.attachShadow({ mode: "open" });
     const base = new URL("../", import.meta.url);
     // Font faces must load in the document, including pages without theme.css.
@@ -129,6 +132,13 @@ class SKPassHeader extends HTMLElement {
       </div>
     </dialog>`;
     root.append(template.content.cloneNode(true));
+
+    this.bind(root);
+  }
+
+  bind(root) {
+    if (this.bound) return;
+    this.bound = true;
 
     const modal = root.querySelector(".support-modal");
     const openBtn = root.querySelector(".support");

@@ -21,6 +21,8 @@ Deno.test("homepage starts shared component resources before their scripts execu
   const head = read("index.html").split("</head>")[0];
   for (const { script, style } of COMPONENTS.slice(0, 2)) {
     assert(head.includes(`rel="modulepreload" href="${script}"`), script);
+    // The deployed header carries its CSS inline; only the footer needs an external preload.
+    if (style === "css/header.css") continue;
     const reference = read(script).match(new RegExp(`"((?:\\.\\./)?${style}[^" ]*)"`));
     assert(reference, `Missing stylesheet reference in ${script}`);
     const href = reference[1].replace(/^\.\.\//, "");

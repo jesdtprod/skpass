@@ -1,0 +1,64 @@
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { renderHeader } from "../scripts/prerender-header.mjs";
+
+const read = (path) => Deno.readTextFileSync(new URL(path, import.meta.url));
+
+Deno.test("deployment renders the header before publishing the site", () => {
+  const workflow = read("../.github/workflows/pages.yml");
+  const build = workflow.indexOf("node scripts/prerender-header.mjs");
+  assert(build >= 0);
+  assert(build < workflow.indexOf("actions/upload-pages-artifact"));
+});
+
+Deno.test("published header includes its markup and styles without JavaScript or CSS downloads", () => {
+  for (const base of ["./", "../", "../../"]) {
+    const html = renderHeader(
+      read("js/header.js"),
+      read("css/header.css"),
+      read("css/radii.css"),
+      base,
+    );
+    assert(html.startsWith('<template shadowrootmode="open"><style>'));
+    assert(html.includes("Province of Sultan Kudarat"));
+    assert(html.includes(`href="${base}login/"`));
+    assert(html.includes(`src="${base}icons/logo.webp"`));
+    assert(html.includes("--radius-compact:"));
+    assert(!html.includes("@import"));
+    assert(!html.includes("${"));
+    assert(!html.includes("header{display:none}"));
+  }
+});
+
+Deno.test("prerendered header keeps support controls working without rebuilding or duplicate handlers", () => {
+  let Header;
+  const controls = new Map();
+  let opened = 0, closed = 0, listeners = 0;
+  for (const selector of [".support", ".modal-close-btn", ".btn-dismiss", ".support-modal"]) {
+    controls.set(selector, {
+      addEventListener: (type, fn) => {
+        listeners++;
+        controls.get(selector)[type] = fn;
+      },
+      showModal: () => opened++,
+      close: () => closed++,
+    });
+  }
+  const source = read("js/header.js").replaceAll(
+    "import.meta.url",
+    '"https://app.test/js/header.js"',
+  );
+  new Function("HTMLElement", "document", "customElements", source)(
+    class {},
+    { addEventListener() {} },
+    { define: (_, component) => Header = component },
+  );
+  const header = new Header();
+  header.shadowRoot = { querySelector: (selector) => controls.get(selector) };
+  header.connectedCallback();
+  header.connectedCallback();
+  assertEquals(listeners, 4);
+  controls.get(".support").click({ preventDefault() {} });
+  controls.get(".modal-close-btn").click();
+  assertEquals(opened, 1);
+  assertEquals(closed, 1);
+});

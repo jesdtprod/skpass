@@ -34,6 +34,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - run: node scripts/prerender-header.mjs
       # A new cache name for every deploy: phones then replace the whole saved app in one go.
       - run: |
           sed -i "s/skpass-shell-v[0-9]*/skpass-shell-${GITHUB_SHA::8}/" web/sw.js

@@ -2,7 +2,7 @@
    load, so the page does not jump. Sizes follow css/header.css and css/footer.css. */
 skpass-header {
   display: block;
-  min-height: 64px;
+  min-height: 68px;
 }
 skpass-navigation {
   display: block;
@@ -14,7 +14,7 @@ skpass-footer {
 }
 @media (min-width: 640px) {
   skpass-header {
-    min-height: 72px;
+    min-height: 76px;
   }
   skpass-footer {
     min-height: 121px;
