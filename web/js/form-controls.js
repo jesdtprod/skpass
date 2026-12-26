@@ -84,7 +84,6 @@ function addIcon(control, kind) {
 for (const [id, kind] of Object.entries(fields)) {
   const control = document.getElementById(id);
   if (!control) continue;
-  if (id === "owner_name") control.parentElement.querySelector(".absolute")?.remove();
   if (
     !control.parentElement.classList.contains("relative") &&
     control.parentElement.classList.contains("field")

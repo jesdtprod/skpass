@@ -5,7 +5,7 @@ const read = (path) => Deno.readTextFileSync(new URL(path, root));
 const source = read("sw.js");
 
 /** Run sw.js with a fake worker environment and return its event handlers. */
-function loadWorker({ cached = {}, network, saving = Promise.resolve() }) {
+function loadWorker({ cached = {}, network, saving = Promise.resolve(), host = "app.test" }) {
   const handlers = {};
   const stored = new Map(Object.entries(cached));
   const caches = {
@@ -28,7 +28,7 @@ function loadWorker({ cached = {}, network, saving = Promise.resolve() }) {
       }),
   };
   const self = {
-    location: { origin: "https://app.test" },
+    location: { origin: "https://app.test", hostname: host },
     registration: { scope: "https://app.test/" },
     addEventListener: (name, fn) => handlers[name] = fn,
   };
@@ -51,12 +51,53 @@ async function get(worker, path, mode = "no-cors") {
 const slow = (body, ms) => () =>
   new Promise((resolve) => setTimeout(() => resolve(new Response(body)), ms));
 
-Deno.test("on a good connection the page gets the fresh file", async () => {
+Deno.test("a saved page or file is shown at once, without using the network", async () => {
+  for (const path of ["register/", "js/a.js", "css/a.css", "fonts/a.woff2"]) {
+    let calls = 0;
+    const worker = loadWorker({
+      cached: { [`https://app.test/${path}`]: "saved" },
+      network: () => (calls++, slow("new", 300)()),
+    });
+    const { body, done } = await get(worker, path);
+    assertEquals(body, "saved");
+    await done();
+    assertEquals(calls, 0, path);
+  }
+});
+
+Deno.test("a saved file answers for the same file with a ?v= or ?plate= address", async () => {
   const worker = loadWorker({
+    cached: { "https://app.test/find/": "page", "https://app.test/css/a.css": "style" },
+    network: () => Promise.reject(new TypeError("must not be needed")),
+  });
+  assertEquals((await get(worker, "find/?plate=ABC", "navigate")).body, "page");
+  assertEquals((await get(worker, "css/a.css?v=2")).body, "style");
+});
+
+Deno.test("while editing on localhost the fresh file wins", async () => {
+  let online = true;
+  const worker = loadWorker({
+    host: "localhost",
     cached: { "https://app.test/js/a.js": "old" },
-    network: () => Promise.resolve(new Response("new")),
+    network: () =>
+      online ? Promise.resolve(new Response("new")) : Promise.reject(new TypeError("offline")),
   });
   assertEquals((await get(worker, "js/a.js")).body, "new");
+  online = false;
+  assertEquals((await get(worker, "js/a.js")).body, "new"); // the copy just saved
+});
+
+Deno.test("every deploy saves the app under a new name", () => {
+  // Saved files are served without asking the network, so a deploy must rename the cache.
+  const workflow = read("../.github/workflows/pages.yml");
+  const stamp = workflow.match(/sed -i "s\/(.+?)\/(.+?)\/" web\/sw\.js/);
+  assert(stamp, "pages.yml no longer stamps web/sw.js");
+  const [, find, replace] = stamp;
+  const stamped = source.replace(
+    new RegExp(find),
+    replace.replace("${GITHUB_SHA::8}", "abcd1234"),
+  );
+  assert(stamped.includes('const CACHE = "skpass-shell-abcd1234";'), "the stamp did not apply");
 });
 
 Deno.test("saving a copy never holds the page back", async () => {
@@ -70,33 +111,6 @@ Deno.test("saving a copy never holds the page back", async () => {
   finish();
   await done();
   assertEquals(worker.stored.get("https://app.test/js/a.js"), "new");
-});
-
-Deno.test("on a weak connection the saved file is used and then updated", async () => {
-  const worker = loadWorker({
-    cached: { "https://app.test/js/a.js": "old" },
-    network: slow("new", 4000),
-  });
-  const started = performance.now();
-  const { body, done } = await get(worker, "js/a.js");
-  assertEquals(body, "old");
-  assert(performance.now() - started < 3500, "waited for the slow network");
-  await done();
-  assertEquals(worker.stored.get("https://app.test/js/a.js"), "new");
-});
-
-Deno.test("fonts, icons and libraries come from the phone without waiting", async () => {
-  for (const path of ["fonts/a.woff2", "icons/a.png", "js/vendor/lib.js"]) {
-    const worker = loadWorker({
-      cached: { [`https://app.test/${path}`]: "saved" },
-      network: slow("new", 300),
-    });
-    const started = performance.now();
-    const { body, done } = await get(worker, path);
-    assertEquals(body, "saved");
-    assert(performance.now() - started < 100, `${path} waited for the network`);
-    await done();
-  }
 });
 
 Deno.test("offline, an unknown page falls back to the home page", async () => {
@@ -133,11 +147,30 @@ function needs(entry) {
   return seen;
 }
 
-Deno.test("everything the scanner and home page need is saved for offline use", () => {
+/** Every page, script, style and font the site has, as the address a browser asks for. */
+function siteFiles(dir = "") {
+  const found = [];
+  for (const entry of Deno.readDirSync(new URL(dir || "./", root))) {
+    const path = dir + entry.name;
+    if (entry.isDirectory) found.push(...siteFiles(`${path}/`));
+    else if (entry.name === "index.html") found.push(dir);
+    else if (/\.(js|css|woff2)$/.test(path) && !/_test\.js$|^sw\.js$/.test(path)) found.push(path);
+  }
+  return found;
+}
+
+Deno.test("the whole app is saved, so changing pages does not wait for the network", () => {
   const list = source.split("const SHELL = [")[1].split("];")[0];
   const shell = new Set([...list.matchAll(/"\.\/([^"]*)"/g)].map((m) => m[1]));
-  const wanted = [...needs("scan/index.html"), ...needs("index.html")];
-  assertEquals([...new Set(wanted.filter((f) => !shell.has(f)))].sort(), []);
+  assertEquals(siteFiles().filter((f) => !shell.has(f)).sort(), []);
+  for (const path of shell) {
+    Deno.statSync(new URL(path === "" || path.endsWith("/") ? `${path}index.html` : path, root));
+  }
+});
+
+Deno.test("scanner and home page load nothing from another site", () => {
+  needs("scan/index.html");
+  needs("index.html");
 });
 
 Deno.test("no page or stylesheet loads fonts from Google", () => {

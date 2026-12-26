@@ -14,6 +14,10 @@ class SKPassNavigation extends HTMLElement {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL("css/page-navigation.css", base).href;
+    // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
+    const guard = document.createElement("style");
+    guard.textContent = "nav{display:none}";
+    root.append(guard);
     root.append(css);
     const nav = document.createElement("nav");
     nav.setAttribute("aria-label", "Portal navigation");

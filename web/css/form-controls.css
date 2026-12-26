@@ -21,6 +21,10 @@
 .input-with-icon .has-leading-icon {
   padding-left: 44px !important;
 }
+/* The room is there before the script draws the icons, so the text never moves. */
+.register-page #reg-form :is(#owner_name, #office, #id_number, #position, #agency, #host_name, #purpose, #plate, #color) {
+  padding-left: 44px !important;
+}
 .register-page #reg-form .relative:has(> #phone) > span:not(.input-leading-icon) {
   padding-left: 42px;
 }

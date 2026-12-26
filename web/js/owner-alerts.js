@@ -32,18 +32,6 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
-let cssAdded = false;
-function ensureCss() {
-  if (cssAdded) return;
-  cssAdded = true;
-  document.head.append(
-    el("link", {
-      rel: "stylesheet",
-      href: new URL("../css/owner-alerts.css", import.meta.url).href,
-    }),
-  );
-}
-
 // ------------------------------------------------------------ the announcement
 const TEXT = {
   approved: [
@@ -59,7 +47,6 @@ const TEXT = {
 /** Sound (3×), banner, and a system notification if this tab is in the background. */
 export function announceDecision({ vehicle_id, status, plate }) {
   if (!TEXT[status]) return;
-  ensureCss();
   const [title, body] = TEXT[status];
   document.getElementById("decision-banner")?.remove();
   if (status !== "approved") {
@@ -118,7 +105,6 @@ let getRecs = () => Promise.resolve([]);
 
 export function mountNotifyCard(listEl, recsFn) {
   if (!listEl || card) return;
-  ensureCss();
   getRecs = recsFn;
   card = el("section", { class: "oa-card", hidden: true, "aria-live": "polite" });
   listEl.parentElement?.insertBefore(card, listEl);

@@ -1,9 +1,10 @@
-// Service worker: caches the static app shell only.
+// Service worker: keeps the whole app on the phone, so changing pages does not wait for the network.
 // Supabase / Turnstile (cross-origin) requests are never cached.
-const CACHE = "skpass-shell-v27";
-const NETWORK_WAIT_MS = 2500; // after this, a weak connection gets the saved copy
-// Rarely change under the same name: answered from the phone, refreshed quietly.
-const STABLE = /\/(fonts|icons|js\/vendor)\//;
+// Every deploy gets a new name (.github/workflows/pages.yml puts the commit id here), so phones
+// replace all the saved files together instead of mixing an old file with a new one.
+const CACHE = "skpass-shell-v28";
+// Editing on your own computer: always take the fresh file.
+const DEV = self.location.hostname === "localhost";
 const SHELL = [
   "./",
   "./index.html",
@@ -57,6 +58,67 @@ const SHELL = [
   "./js/auth.js",
   "./js/vendor/supabase.js",
   "./js/vendor/jsQR.js",
+  // Every other page and its files.
+  "./css/shell.css",
+  "./admin/",
+  "./css/admin-home.css",
+  "./css/admin.css",
+  "./css/alerts.css",
+  "./css/approvals.css",
+  "./css/dashboard.css",
+  "./css/find-colors.css",
+  "./css/find.css",
+  "./css/login-surfaces.css",
+  "./css/login.css",
+  "./css/my-qr.css",
+  "./css/owner-alerts.css",
+  "./css/page-navigation.css",
+  "./css/pass-refinements.css",
+  "./css/password-toggle.css",
+  "./css/register.css",
+  "./css/tw/admin.css",
+  "./css/tw/login.css",
+  "./find/",
+  "./js/admin/alerts.js",
+  "./js/admin/app.js",
+  "./js/admin/charts.js",
+  "./js/admin/dashboard-calc.js",
+  "./js/admin/dashboard.js",
+  "./js/admin/dialog.js",
+  "./js/admin/gates.js",
+  "./js/admin/health.js",
+  "./js/admin/inside.js",
+  "./js/admin/logs.js",
+  "./js/admin/notify-owner.js",
+  "./js/admin/pending.js",
+  "./js/admin/settings.js",
+  "./js/admin/skeleton.js",
+  "./js/admin/staff.js",
+  "./js/admin/statusbar.js",
+  "./js/admin/util.js",
+  "./js/admin/vehicle-detail.js",
+  "./js/admin/vehicles.js",
+  "./js/api.js",
+  "./js/captcha.js",
+  "./js/dropdown.js",
+  "./js/find.js",
+  "./js/image.js",
+  "./js/login.js",
+  "./js/my-qr.js",
+  "./js/notify.js",
+  "./js/owner-alerts.js",
+  "./js/page-navigation.js",
+  "./js/password-toggle.js",
+  "./js/qr-modal-fit.js",
+  "./js/qr.js",
+  "./js/register.js",
+  "./js/reset.js",
+  "./js/store.js",
+  "./js/vendor/qrcode.js",
+  "./login/",
+  "./my-qr/",
+  "./register/",
+  "./reset/",
 ];
 
 self.addEventListener("install", (event) => {
@@ -81,35 +143,27 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  const network = fetch(req);
-  // Keep a copy for next time, without making the page wait for the write. This also lets a
-  // late answer on a weak connection still update the saved copy.
-  event.waitUntil(
-    network.then((res) => {
-      if (!res.ok) return;
-      const copy = res.clone();
-      return caches.open(CACHE).then((c) => c.put(req, copy));
-    }).catch(() => {}),
-  );
 
-  const saved = () => caches.match(req, { ignoreSearch: true });
+  // The exact address first, then the same file without its ?v= or ?plate= part.
+  const saved = async () =>
+    (await caches.match(req)) ?? await caches.match(req, { ignoreSearch: true });
   const offline = async () =>
     (await saved()) ??
       (req.mode === "navigate" ? await caches.match("./index.html") : null) ?? Response.error();
+  const download = () => {
+    const network = fetch(req);
+    // Keep a copy for next time, without making the page wait for the write.
+    event.waitUntil(
+      network.then((res) => {
+        if (!res.ok) return;
+        const copy = res.clone();
+        return caches.open(CACHE).then((c) => c.put(req, copy));
+      }).catch(() => {}),
+    );
+    return network.catch(offline);
+  };
 
-  if (STABLE.test(url.pathname)) {
-    // Exact match only, so a new ?v= address is fetched.
-    event.respondWith(caches.match(req).then((hit) => hit ?? network.catch(offline)));
-    return;
-  }
-  // Network first (keeps the app fresh), but do not make a weak connection wait for it.
-  event.respondWith((async () => {
-    const hit = await saved();
-    if (!hit) return network.catch(offline);
-    let timer;
-    const late = new Promise((resolve) => timer = setTimeout(() => resolve(hit), NETWORK_WAIT_MS));
-    return Promise.race([network.catch(() => hit), late]).finally(() => clearTimeout(timer));
-  })());
+  event.respondWith(DEV ? download() : saved().then((hit) => hit ?? download()));
 });
 
 // ---------------------------------------------------------------- Web Push

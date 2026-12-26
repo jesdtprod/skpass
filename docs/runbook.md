@@ -98,8 +98,9 @@ turn notifications on again (old subscriptions are bound to the old key).
 2. Push to `main`. GitHub Pages publishes `web/`.
 3. Database changes are migrations in `supabase/migrations/`: `npx supabase db push --remote`.
 4. Function changes: `npx supabase functions deploy <name> --use-api`.
-5. If you change files the scanner needs offline, bump `CACHE` in `web/sw.js` so phones refresh
-   their saved copy.
+5. Phones keep the whole app saved. Every deploy renames that saved copy (no need to edit `CACHE` in
+   `web/sw.js`), so a phone shows the update the second time it opens a page. Add every new page,
+   script, style or font to `SHELL` in `web/sw.js`; `deno task check` fails if one is missing.
 
 ## Known limits (be aware, decide, or schedule)
 

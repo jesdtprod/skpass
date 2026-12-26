@@ -7,6 +7,10 @@ class SKPassFooter extends HTMLElement {
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
     stylesheet.href = new URL("../css/footer.css?v=alignment-2", import.meta.url).href;
+    // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
+    const guard = document.createElement("style");
+    guard.textContent = "footer{display:none}";
+    root.append(guard);
     root.append(stylesheet);
     const logo = new URL("../icons/logo.webp", import.meta.url).href;
     const modalStyles = document.createElement("link");

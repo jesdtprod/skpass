@@ -54,15 +54,6 @@ function svgIcon(d) {
   return svg;
 }
 
-function ensureCss() {
-  if (document.getElementById("approvals-css")) return;
-  document.head.append(h("link", {
-    id: "approvals-css",
-    rel: "stylesheet",
-    href: new URL("../../css/approvals.css?v=table-2", import.meta.url).href,
-  }));
-}
-
 const two = (n) => String(n).padStart(2, "0");
 function kpi(tone, label, value, unit, note, noteHl, fill) {
   return h(
@@ -86,7 +77,6 @@ function avgText(ms) {
 }
 
 export async function render(root, ctx) {
-  ensureCss();
   root.classList.add("approvals-view");
   const pill = h("span", { class: "ap-pill" });
   const refreshBtn = h(

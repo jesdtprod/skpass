@@ -125,17 +125,6 @@ const legend = () =>
     ),
   );
 
-function ensureCss() {
-  if (document.getElementById("dashboard-css")) return;
-  document.head.append(
-    h("link", {
-      id: "dashboard-css",
-      rel: "stylesheet",
-      href: new URL("../../css/dashboard.css", import.meta.url).href,
-    }),
-  );
-}
-
 // ------------------------------------------------------------------ formatting
 function clockText(now, tz) {
   const time = new Intl.DateTimeFormat("en-PH", {
@@ -290,7 +279,6 @@ function skeleton() {
 
 // ------------------------------------------------------------------ render
 export async function render(root, ctx) {
-  ensureCss();
   root.classList.add("dashboard-view");
   let saved = 14;
   try {

@@ -12,6 +12,7 @@
   box-sizing: border-box;
 }
 header {
+  display: block;
   position: relative;
   background: #10141a; /* same solid colour as the page and the footer */
   border-bottom: none;

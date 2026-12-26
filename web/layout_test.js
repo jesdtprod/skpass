@@ -1,0 +1,78 @@
+// The design must not break or jump while a page is loading.
+import { assert } from "jsr:@std/assert@1";
+
+const read = (path) => Deno.readTextFileSync(new URL(path, import.meta.url));
+
+/** Each shared component builds its own shadow root, so it has to guard its own first paint. */
+const COMPONENTS = [
+  { tag: "skpass-header", script: "js/header.js", style: "css/header.css", box: "header" },
+  { tag: "skpass-footer", script: "js/footer.js", style: "css/footer.css", box: "footer" },
+  {
+    tag: "skpass-navigation",
+    script: "js/page-navigation.js",
+    style: "css/page-navigation.css",
+    box: "nav",
+  },
+];
+const PAGES = ["", "register/", "my-qr/", "find/", "login/", "reset/", "admin/"]
+  .map((dir) => `${dir}index.html`);
+
+Deno.test("header, footer and navigation stay hidden until their style arrives", () => {
+  for (const { script, style, box } of COMPONENTS) {
+    const source = read(script);
+    const guard = source.indexOf(`"${box}{display:none}"`);
+    assert(guard >= 0, `${script} shows unstyled content while ${style} loads`);
+    // Both rules are equally strong, so the later one wins: the stylesheet must come after.
+    const added = source.indexOf("root.append(guard)");
+    assert(added > guard, `${script} never adds the guard`);
+    assert(
+      added < source.search(/root\.append\((css|stylesheet)\)/),
+      `${script}: guard comes last`,
+    );
+    const rule = read(style).match(new RegExp(`(?:^|\\n)${box} \\{([^}]*)\\}`));
+    assert(rule?.[1].includes("display:"), `${style} must show ${box} again`);
+  }
+});
+
+Deno.test("pages keep room for the header, footer and navigation before they exist", () => {
+  const shell = read("css/shell.css");
+  for (const { tag } of COMPONENTS) {
+    assert(
+      new RegExp(`${tag}[^{]*\\{[^}]*min-height`).test(shell),
+      `css/shell.css does not hold room for ${tag}`,
+    );
+  }
+  for (const page of PAGES) {
+    const head = read(page).split("</head>")[0];
+    assert(head.includes("css/shell.css"), `${page} does not load css/shell.css`);
+  }
+});
+
+Deno.test("no stylesheet is added after a page is already on screen", () => {
+  // A style that arrives late redraws the page in front of the user.
+  const late = ["admin/alerts.js", "admin/dashboard.js", "admin/pending.js", "owner-alerts.js"];
+  for (const file of late) assert(!read(`js/${file}`).includes('"stylesheet"'), `js/${file}`);
+  const admin = read("admin/index.html").split("</head>")[0];
+  for (const css of ["alerts.css", "dashboard.css", "approvals.css"]) {
+    assert(admin.includes(css), `admin/index.html does not load ${css}`);
+  }
+  assert(read("my-qr/index.html").split("</head>")[0].includes("owner-alerts.css"));
+});
+
+Deno.test("text in the registration fields does not move when the icons are drawn", () => {
+  const script = read("js/form-controls.js");
+  const fields = script.split("const fields = {")[1].split("};")[0];
+  const ids = [...fields.matchAll(/^\s*"?([\w-]+)"?:/gm)].map((m) => m[1]);
+  const page = read("register/index.html");
+  // The phone field keeps its icon inside the "+63" box, so its text has nowhere to move to.
+  const inputs = ids.filter((id) => id !== "phone" && new RegExp(`id="${id}"`).test(page))
+    .filter((id) => new RegExp(`<input[^>]*\\sid="${id}"`).test(page));
+  assert(inputs.length > 5, "no fields found: the test is reading the wrong thing");
+  const room = read("css/form-controls.css").match(
+    /#reg-form :is\(([^)]*)\) \{\s*padding-left: 44px/,
+  );
+  assert(room, "css/form-controls.css does not hold room for the icons");
+  for (const id of inputs) assert(room[1].split(/,\s*/).includes(`#${id}`), `no room for #${id}`);
+  // An icon written in the page and then moved by the script is seen jumping across the field.
+  assert(!script.includes(".remove()"), "the script still removes an icon the page first shows");
+});

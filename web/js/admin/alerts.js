@@ -62,12 +62,6 @@ export function start(ctx) {
     }
   }
 
-  const css = h("link", {
-    rel: "stylesheet",
-    href: new URL("../../css/alerts.css", import.meta.url).href,
-  });
-  document.head.append(css);
-
   // ------------------------------------------------------------ announcing
   function fresh(key) {
     const now = Date.now();

@@ -15,6 +15,10 @@ class SKPassHeader extends HTMLElement {
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = new URL("css/header.css?v=staff-icon-2", base).href;
+    // Nothing is shown unstyled: the stylesheet below turns this back on when it arrives.
+    const guard = document.createElement("style");
+    guard.textContent = "header{display:none}";
+    root.append(guard);
     root.append(css);
     const modalStyles = document.createElement("link");
     modalStyles.rel = "stylesheet";
