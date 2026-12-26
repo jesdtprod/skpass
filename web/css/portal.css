@@ -565,7 +565,39 @@ body.tech-grid-bg {
 @media (max-width: 639px) {
   .portal-page [data-purpose="portal-branding"] {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 14px;
+    padding: 24px 20px 20px;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid #a3e63524;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 100% 0%, #a3e6351a, transparent 65%),
+      linear-gradient(135deg, #1b2429, #121a1f);
+    box-shadow: 0 12px 32px #0002, inset 0 1px #ffffff08;
+  }
+  .portal-page [data-purpose="portal-branding"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20px;
+    width: 40px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: #a3e635;
+  }
+  .portal-page [data-purpose="portal-branding"]::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 10px;
+    right: -22px;
+    width: 80px;
+    height: 80px;
+    border: 1px solid #a3e63526;
+    border-radius: 18px;
+    box-shadow: 0 0 0 14px #a3e63506, 0 0 0 28px #a3e63504;
+    transform: rotate(25deg);
+    pointer-events: none;
   }
   .portal-page .portal-logo {
     display: none;
@@ -578,8 +610,8 @@ body.tech-grid-bg {
     max-width: 20ch;
     font-family: "Space Grotesk", sans-serif;
     font-size: clamp(28px, 7vw, 34px);
-    font-weight: 600;
-    line-height: 1.2;
+    font-weight: 700;
+    line-height: 1.15;
     letter-spacing: -.03em;
   }
   .portal-page .desktop-wordmark,
@@ -590,6 +622,7 @@ body.tech-grid-bg {
     display: block;
   }
   .portal-page .mobile-welcome > span {
+    display: block;
     color: #b2eb65;
   }
   .portal-page [data-purpose="portal-branding"] > p {
