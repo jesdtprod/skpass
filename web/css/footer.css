@@ -79,3 +79,16 @@ footer::after {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   }
 }
+@media (max-width: 639px) {
+  .legal {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    font-size: clamp(10px, 2.9vw, 11.5px);
+    letter-spacing: 0;
+    gap: 4px;
+  }
+  .legal strong {
+    letter-spacing: 0;
+  }
+}
