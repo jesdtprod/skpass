@@ -13,6 +13,7 @@ import {
   sendAdminTest,
   showLocalNotification,
 } from "../notify.js";
+import { incidentLabel } from "./dashboard-calc.js";
 import { notifFeedSkeleton } from "./skeleton.js";
 import { fmtTime, h, toast } from "./util.js";
 
@@ -98,6 +99,21 @@ export function start(ctx) {
     if (!busy) dispatchEvent(new CustomEvent("skpass:refresh"));
   }
 
+  // What guards decided while they had no connection.
+  const incidentsNow = [];
+  let incidentTimer = null;
+  function announceIncidents() {
+    incidentTimer = null;
+    const list = incidentsNow.splice(0);
+    const t = toast(
+      list.length === 1 ? incidentLabel(list[0]) : `${list.length} offline incidents were received`,
+      "error",
+      "Offline incident",
+    );
+    t?.addEventListener?.("click", () => (location.hash = "#/logs?tab=incidents"));
+    refreshIfIdle();
+  }
+
   // ------------------------------------------------------------ realtime
   const channel = ctx.sb.channel("admin-vehicles")
     .on("postgres_changes", { event: "*", schema: "public", table: "vehicles" }, (p) => {
@@ -113,6 +129,10 @@ export function start(ctx) {
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "gate_logs" }, () => {
       refreshIfIdle(); // a guard just scanned a vehicle: dashboard, Inside now and logs catch up
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "gate_incidents" }, (p) => {
+      incidentsNow.push(p.new ?? {});
+      incidentTimer ??= setTimeout(announceIncidents, 1500); // a reconnected phone sends several
     })
     .subscribe((status) => {
       state.live = status === "SUBSCRIBED" ? "live" : status === "CLOSED" ? "closed" : "problem";

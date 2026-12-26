@@ -1739,3 +1739,77 @@
 .dashboard-view .cat-overview .blocked dd {
   color: #efa4a4;
 }
+
+/* ---------------------------------------------------------------- gate contact, offline incidents */
+.gate-contact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: #94a3b8;
+  font: 500 11px/16px "Plus Jakarta Sans", sans-serif;
+}
+.gate-contact::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.gate-contact[data-tone="ok"] {
+  color: #a3e635;
+}
+.gate-contact[data-tone="warn"] {
+  color: #fbbf24;
+}
+.gate-status-dot.lost {
+  background: #fbbf24;
+}
+.gate-close {
+  min-height: 36px;
+  margin: -6px 0 -6px auto;
+  padding: 4px 10px;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: #1a2227;
+  color: #cbd5e1;
+  font: 600 11px/16px "Plus Jakarta Sans", sans-serif;
+  cursor: pointer;
+}
+.gate-close:hover {
+  border-color: #fbbf24;
+  color: #fff;
+}
+.gate-close:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .gate-close {
+    min-height: 44px;
+  }
+}
+.dash-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dash-alerts a {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.09);
+  color: #fcd34d;
+  font: 500 13px/18px "Plus Jakarta Sans", sans-serif;
+  text-decoration: none;
+}
+.dash-alerts b {
+  font-weight: 600;
+  white-space: nowrap;
+}

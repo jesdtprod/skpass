@@ -1,3 +1,4 @@
+import { insideNote } from "./dashboard-calc.js";
 import { tableSkeleton } from "./skeleton.js";
 import { fetchAllRows, fmtTime, h, liveRefresh } from "./util.js";
 import { openVehicle } from "./vehicle-detail.js";
@@ -11,6 +12,7 @@ function since(iso) {
 
 export async function render(root, ctx) {
   const count = h("span", { class: "muted" });
+  const note = h("p", { class: "contact-note", role: "status", hidden: true });
   const box = h(
     "div",
     {},
@@ -27,6 +29,7 @@ export async function render(root, ctx) {
       "Vehicles that entered today and have not left. The list starts empty at midnight. ",
       count,
     ),
+    note,
     box,
   );
 
@@ -36,6 +39,11 @@ export async function render(root, ctx) {
   let latest = 0;
   async function load({ quiet = false } = {}) {
     const request = ++latest;
+    ctx.sb.rpc("gate_states").then(({ data: states }) => {
+      const text = insideNote(states);
+      note.textContent = text ?? "";
+      note.hidden = !text;
+    });
     const { data, error } = await fetchAllRows(() =>
       ctx.sb.from("v_vehicles_inside")
         .select("vehicle_id,plate,owner_name,category,vehicle_type,color,gate_id,entered_at")

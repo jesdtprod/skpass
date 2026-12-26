@@ -143,7 +143,8 @@ export function gateBars(rows) {
     nameWrap.className = "gate-name-wrap";
 
     const dot = document.createElement("span");
-    dot.className = `gate-status-dot ${total > 0 ? "active" : "idle"}`;
+    const tone = r.state?.tone ?? (total > 0 ? "ok" : "off");
+    dot.className = `gate-status-dot ${{ ok: "active", warn: "lost" }[tone] ?? "idle"}`;
     dot.setAttribute("aria-hidden", "true");
 
     const name = document.createElement("span");
@@ -193,6 +194,22 @@ export function gateBars(rows) {
     }
 
     card.append(top, track);
+    if (r.state) {
+      const state = document.createElement("p");
+      state.className = "gate-contact";
+      state.dataset.tone = r.state.tone;
+      state.textContent = r.state.text;
+      if (r.onClose) {
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "gate-close";
+        close.textContent = "Mark as closed";
+        close.setAttribute("aria-label", `Mark ${r.gate} as closed`);
+        close.addEventListener("click", r.onClose);
+        state.append(close);
+      }
+      card.append(state);
+    }
     container.append(card);
   });
 

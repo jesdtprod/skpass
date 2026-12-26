@@ -79,6 +79,34 @@ For the people running the system day to day. Backups and disaster recovery are 
   the same person signs in again. **Scans are tied to the guard who made them.**
 - If a phone is lost, its unsent scans are lost with it.
 
+## What the command center sees when a gate is offline
+
+- **Dashboard → Today by gate** shows the state of each gate, checked every 30 seconds:
+
+  | State                | Meaning                                                                          |
+  | -------------------- | -------------------------------------------------------------------------------- |
+  | **Connected**        | A scanner is open at the gate and reported in the last 90 seconds                |
+  | **No contact since** | A scanner stopped reporting, or its guard has unsent scans, also after a lock    |
+  | **Closed**           | No scanner reported there today, or the last one was locked, signed out or moved |
+
+- While a gate has no contact, the dashboard and **Inside now** say **May be incomplete**: vehicles
+  may have gone in or out there without the command center knowing yet. The list corrects itself
+  when the phone sends its scans.
+- A phone that is switched off, broken or out of battery keeps its gate at **No contact** until the
+  day ends, even when another phone takes over and is then locked. If it will not come back today,
+  press **Mark as closed** beside the state. If it does come back, it counts again by itself.
+- What the states cannot show: a scanner opened with no connection that has not reached the server
+  that day (the gate stays **Closed**), and scans that a previous guard left on a shared phone.
+  Those are sent when that guard signs in again. At midnight every gate starts again as **Closed**
+  until its phone reports.
+- A phone that still has the scanner from before this feature shows its gate as **Closed**. Open the
+  scanner twice to update it.
+- **Logs → Offline incidents** lists what is not a normal movement: vehicles turned away while
+  offline, and vehicles let through with a pass that was not valid. A message appears on open admin
+  pages when new ones arrive, and the dashboard counts those that happened or arrived today.
+- While another gate has no contact, the scanner at an entrance + exit gate asks the guard IN or
+  OUT, because that gate may hold an unsent scan of the same vehicle.
+
 ## Notifications and alert sounds
 
 **Admins** (Admin dashboard → the 🔔 bell, bottom-left):

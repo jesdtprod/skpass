@@ -5,8 +5,12 @@ import {
   dailyTotals,
   denialLabel,
   fmtDuration,
+  gateState,
   greeting,
   hourBuckets,
+  incidentLabel,
+  incidentsToday,
+  insideNote,
   localParts,
   movementResult,
   pct,
@@ -23,6 +27,64 @@ Deno.test("movementResult names warnings and entries without an exit scan", () =
     "double in, No exit scan",
   );
   assertEquals(movementResult({}), { cls: "ok", label: "ok" });
+});
+
+Deno.test("gateState names what the server knows about a gate, and no more", () => {
+  assertEquals(gateState({ state: "connected" }), { tone: "ok", text: "Connected" });
+  assertEquals(gateState({ state: "closed" }), { tone: "off", text: "Closed" });
+  assertEquals(gateState({ state: "no_contact", since: "x" }, () => "2:15 PM"), {
+    tone: "warn",
+    text: "No contact since 2:15 PM",
+  });
+  assertEquals(gateState(undefined), null); // could not be loaded: say nothing
+});
+
+Deno.test("incidentsToday counts what happened today and what arrived today", () => {
+  const row = (happened_at, created_at) => ({ happened_at, created_at });
+  const rows = [
+    row("2026-12-26T02:00:00Z", "2026-12-26T02:00:05Z"), // today
+    row("2026-12-25T15:30:00Z", "2026-12-25T22:00:00Z"), // 11:30 PM yesterday, sent 6 AM today
+    row("2026-12-25T02:00:00Z", "2026-12-25T02:10:00Z"), // yesterday
+  ];
+  assertEquals(incidentsToday(rows, "2026-12-26", "Asia/Manila"), 2);
+  assertEquals(incidentsToday([], "2026-12-26", "Asia/Manila"), 0);
+});
+
+Deno.test("insideNote warns only while a gate has no contact", () => {
+  assertEquals(insideNote([{ state: "no_contact" }]), "May be incomplete: 1 gate has no contact.");
+  assertEquals(
+    insideNote([{ state: "no_contact" }, { state: "connected" }, { state: "no_contact" }]),
+    "May be incomplete: 2 gates have no contact.",
+  );
+  assertEquals(insideNote([{ state: "closed" }]), null);
+  assertEquals(insideNote(null), null);
+});
+
+Deno.test("incidentLabel says what the guard did and why the pass was refused", () => {
+  assertEquals(
+    incidentLabel({ kind: "let_through_invalid", code: "expired" }),
+    "Let through offline, not valid: Pass expired",
+  );
+  assertEquals(
+    incidentLabel({ kind: "turned_away", code: "valid" }),
+    "Turned away offline: pass was valid",
+  );
+  assertEquals(
+    incidentLabel({ kind: "turned_away", code: "blocked" }),
+    "Turned away offline: Blocked vehicle",
+  );
+});
+
+Deno.test("attentionItems lists today's offline incidents", () => {
+  assertEquals(attentionItems({ incidents: 2 }), [
+    {
+      tone: "warn",
+      text: "2 offline incidents today",
+      href: "#/logs?tab=incidents",
+      cta: "View",
+    },
+  ]);
+  assertEquals(attentionItems({ incidents: 1 })[0].text, "1 offline incident today");
 });
 
 Deno.test("greeting by hour", () => {

@@ -49,6 +49,10 @@ export function fmtTime(iso, tz) {
   }
 }
 
+/** "2:15 PM" in the site's time zone. */
+export const fmtClock = (iso, tz) =>
+  new Date(iso).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+
 export function toast(
   msg,
   kind = "ok",

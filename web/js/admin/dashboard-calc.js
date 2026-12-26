@@ -122,9 +122,53 @@ export function movementResult({ warning, missing_exit }) {
   return parts.length ? { cls: "warning", label: parts.join(", ") } : { cls: "ok", label: "ok" };
 }
 
+/** How a gate_states() row is shown, or null when the states could not be loaded. */
+export function gateState(row, timeText) {
+  switch (row?.state) {
+    case "connected":
+      return { tone: "ok", text: "Connected" };
+    case "no_contact": // a lost connection or a dead battery: the server cannot tell
+      return { tone: "warn", text: `No contact since ${timeText(row.since)}` };
+    case "closed":
+      return { tone: "off", text: "Closed" };
+    default:
+      return null;
+  }
+}
+
+/** The note beside the number of vehicles inside, while a gate may have scans we do not know. */
+export function insideNote(states) {
+  const n = (states ?? []).filter((s) => s.state === "no_contact").length;
+  return n ? `May be incomplete: ${n} gate${n === 1 ? " has" : "s have"} no contact.` : null;
+}
+
+/** Incidents that happened today, and older ones that a phone could only send today. */
+export function incidentsToday(rows, today, tz) {
+  const isToday = (iso) => localParts(new Date(iso), tz).date === today;
+  return rows.filter((r) => isToday(r.happened_at) || isToday(r.created_at)).length;
+}
+
+/** What a guard did offline that is not a normal movement. */
+export function incidentLabel({ kind, code }) {
+  const reason = code === "valid" ? "pass was valid" : denialLabel(code);
+  return kind === "turned_away"
+    ? `Turned away offline: ${reason}`
+    : `Let through offline, not valid: ${reason}`;
+}
+
 /** Items that need a person, in priority order. Each: { tone, text, href, cta }. */
-export function attentionItems({ pending, oldestPendingMs, warnings, blocked, longInside }) {
+export function attentionItems(
+  { pending, oldestPendingMs, warnings, blocked, longInside, incidents },
+) {
   const out = [];
+  if (incidents > 0) {
+    out.push({
+      tone: "warn",
+      text: `${incidents} offline incident${incidents === 1 ? "" : "s"} today`,
+      href: "#/logs?tab=incidents",
+      cta: "View",
+    });
+  }
   if (pending > 0) {
     out.push({
       tone: "warn",

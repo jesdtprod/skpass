@@ -1,4 +1,5 @@
 import { movementResult } from "./dashboard-calc.js";
+import { renderIncidents } from "./incidents.js";
 import { tableSkeleton } from "./skeleton.js";
 import { addDays, downloadText, fmtTime, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
 
@@ -48,13 +49,28 @@ export async function render(root, ctx) {
   const note = h("p", { class: "muted small" });
 
   const field = (label, input) => h("div", { class: "field" }, h("label", {}, label), input);
+  const movements = h("div", {});
+  const incidents = h("div", { hidden: true });
+  const TABS = [["movements", "Movements"], ["incidents", "Offline incidents"]];
+  const tabs = h(
+    "div",
+    { class: "log-tabs", role: "group", "aria-label": "Kind of log" },
+    TABS.map(([id, label]) =>
+      h("button", { type: "button", "data-tab": id, onclick: () => pickTab(id) }, label)
+    ),
+  );
   root.append(
     h("h1", {}, "Logs"),
     h(
       "p",
       { class: "sub" },
-      "Every recorded movement, newest first. Dates use this device's local time.",
+      "Movements and offline incidents, newest first. Dates use this device's local time.",
     ),
+    tabs,
+    movements,
+    incidents,
+  );
+  movements.append(
     h(
       "div",
       { class: "toolbar" },
@@ -234,5 +250,30 @@ export async function render(root, ctx) {
     clearTimeout(t);
     t = setTimeout(apply, 300);
   });
-  await load();
+
+  // Each tab is loaded the first time it is shown.
+  const stops = [];
+  const loaded = new Set();
+  let left = false;
+  async function showTab(id) {
+    for (const b of tabs.children) b.setAttribute("aria-pressed", String(b.dataset.tab === id));
+    movements.hidden = id !== "movements";
+    incidents.hidden = id !== "incidents";
+    if (loaded.has(id)) return;
+    loaded.add(id);
+    if (id === "movements") return load();
+    const stop = await renderIncidents(incidents, ctx, gates ?? []);
+    if (left) stop();
+    else stops.push(stop);
+  }
+  /** The address follows the tab, so a link to the other tab always does something. */
+  function pickTab(id) {
+    history.replaceState(null, "", id === "incidents" ? "#/logs?tab=incidents" : "#/logs");
+    return showTab(id);
+  }
+  await showTab(location.hash.includes("tab=incidents") ? "incidents" : "movements");
+  return () => {
+    left = true;
+    stops.forEach((stop) => stop());
+  };
 }

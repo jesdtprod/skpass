@@ -1,17 +1,22 @@
 import { dailyChart, gateBars, hourChart } from "./charts.js";
 import { dashboardPanelsSkeleton, statsGridSkeleton } from "./skeleton.js";
+import { confirmBox } from "./dialog.js";
 import {
+  attentionItems,
   dailyTotals,
   fmtDuration,
+  gateState,
   greeting,
   hourBuckets,
+  incidentsToday,
+  insideNote,
   localParts,
   pct,
   peakHour,
   relTime,
   trend,
 } from "./dashboard-calc.js";
-import { errMsg, fetchAllRows, h, liveRefresh } from "./util.js";
+import { attempt, errMsg, fetchAllRows, fmtClock, h, liveRefresh } from "./util.js";
 
 const PERIODS = [7, 14, 30];
 const DAY_KEY = "skpass.dash.days";
@@ -160,30 +165,37 @@ async function fetchAll(sb, days) {
   const approvedIn = (cat) =>
     sb.from("vehicles").select("id", { count: "exact", head: true })
       .is("deleted_at", null).eq("status", "approved").eq("category", cat);
-  const [stats, inside, pending, activity, hourly, e, o, v, new7, gates] = await Promise
-    .all([
-      sb.rpc("admin_stats", { p_days: days }),
-      sb.from("v_vehicles_inside").select("vehicle_id,plate,owner_name,category,gate_id,entered_at")
-        .order("entered_at", { ascending: true }).limit(200),
-      sb.from("vehicles").select("id,plate,owner_name,category,created_at,valid_from,valid_to")
-        .is("deleted_at", null).eq("status", "pending")
-        .order("created_at", { ascending: true }).limit(6),
-      sb.from("gate_logs").select(LOG_SELECT).is("deleted_at", null)
-        .order("scanned_at", { ascending: false }).limit(8),
-      fetchAllRows(
-        () =>
-          sb.from("gate_logs").select("scanned_at,direction").is("deleted_at", null)
-            .gte("scanned_at", ago(36 * 3600_000))
-            .order("scanned_at", { ascending: false }).order("id"),
-        { max: 5000 },
-      ),
-      approvedIn("employee"),
-      approvedIn("official"),
-      approvedIn("visitor"),
-      sb.from("vehicles").select("id", { count: "exact", head: true }).is("deleted_at", null)
-        .eq("status", "approved").gte("approved_at", ago(7 * 86400_000)),
-      sb.from("gates").select("id,name").is("deleted_at", null),
-    ]);
+  const [stats, inside, pending, activity, hourly, e, o, v, new7, gates, states, incidents] =
+    await Promise
+      .all([
+        sb.rpc("admin_stats", { p_days: days }),
+        sb.from("v_vehicles_inside").select(
+          "vehicle_id,plate,owner_name,category,gate_id,entered_at",
+        )
+          .order("entered_at", { ascending: true }).limit(200),
+        sb.from("vehicles").select("id,plate,owner_name,category,created_at,valid_from,valid_to")
+          .is("deleted_at", null).eq("status", "pending")
+          .order("created_at", { ascending: true }).limit(6),
+        sb.from("gate_logs").select(LOG_SELECT).is("deleted_at", null)
+          .order("scanned_at", { ascending: false }).limit(8),
+        fetchAllRows(
+          () =>
+            sb.from("gate_logs").select("scanned_at,direction").is("deleted_at", null)
+              .gte("scanned_at", ago(36 * 3600_000))
+              .order("scanned_at", { ascending: false }).order("id"),
+          { max: 5000 },
+        ),
+        approvedIn("employee"),
+        approvedIn("official"),
+        approvedIn("visitor"),
+        sb.from("vehicles").select("id", { count: "exact", head: true }).is("deleted_at", null)
+          .eq("status", "approved").gte("approved_at", ago(7 * 86400_000)),
+        sb.from("gates").select("id,name").is("deleted_at", null),
+        sb.rpc("gate_states"),
+        // An incident is received after it happened, so this holds everything from today.
+        sb.from("gate_incidents").select("happened_at,created_at").is("deleted_at", null)
+          .gte("created_at", ago(36 * 3600_000)).limit(1000),
+      ]);
   return {
     stats,
     inside,
@@ -193,6 +205,8 @@ async function fetchAll(sb, days) {
     categories: { employee: e.count, official: o.count, visitor: v.count },
     new7: new7.error ? null : new7.count,
     gates: new Map((gates.data ?? []).map((g) => [g.id, g.name])),
+    states: states.data ?? null, // null: could not be loaded, so nothing is said about contact
+    incidents: incidents.data ?? [],
   };
 }
 
@@ -385,6 +399,7 @@ export async function render(root, ctx) {
   // ---- data + body
   let busy = false;
   let chartObserver;
+  let shownStates = "";
   async function load() {
     if (busy) return;
     busy = true;
@@ -392,6 +407,7 @@ export async function render(root, ctx) {
     try {
       const d = await fetchAll(ctx.sb, state.days);
       state.updated = new Date();
+      shownStates = JSON.stringify(d.states);
       chartObserver?.disconnect();
       body.replaceChildren(...paint(d, ctx, state.days));
       const chartSlot = body.querySelector(".daily-chart-slot");
@@ -425,6 +441,12 @@ export async function render(root, ctx) {
     seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     load();
   });
+  // A gate that loses contact sends nothing, so its state has to be asked for.
+  const contact = setInterval(async () => {
+    if (document.hidden) return;
+    const { data } = await ctx.sb.rpc("gate_states");
+    if (data && JSON.stringify(data) !== shownStates) load();
+  }, AUTO_REFRESH_MS);
   const auto = setInterval(() => {
     const every = state.live === "live" ? LIVE_REFRESH_MS : AUTO_REFRESH_MS;
     if (!document.hidden && Date.now() - (state.updated?.getTime() ?? 0) >= every - 1000) {
@@ -442,6 +464,7 @@ export async function render(root, ctx) {
     chartObserver?.disconnect();
     clearInterval(clock);
     clearInterval(auto);
+    clearInterval(contact);
     live.stop();
     removeEventListener("skpass:live", onLive);
     document.removeEventListener("visibilitychange", onVisible);
@@ -449,6 +472,23 @@ export async function render(root, ctx) {
 }
 
 // ------------------------------------------------------------------ the page body
+/** For a phone that will not come back: it would hold its gate at "No contact" until midnight. */
+async function closeGate(ctx, gateId, name) {
+  const ok = await confirmBox({
+    title: `Mark ${name} as closed?`,
+    message: "Do this only when the phone there will not come back today, for example when it is " +
+      "broken or its battery is empty. Scans still saved on it are not known here. If the phone " +
+      "connects again, its scans are sent and the gate shows as connected.",
+    okText: "Mark as closed",
+  });
+  if (!ok) return;
+  await attempt(
+    () => ctx.sb.rpc("close_gate_contact", { p_gate_id: gateId }),
+    `${name} is marked as closed.`,
+  );
+  dispatchEvent(new CustomEvent("skpass:refresh"));
+}
+
 function paint(d, ctx, days) {
   const s = d.stats.data;
   if (d.stats.error || !s) {
@@ -469,6 +509,13 @@ function paint(d, ctx, days) {
     yesterday ? yesterday.in + yesterday.out : null,
   );
   const totalVehicles = s.approved + s.pending + s.blocked;
+  const note = insideNote(d.states);
+  // Gate names are not unique; when two are the same, the one without contact counts.
+  const stateByName = new Map();
+  for (const row of d.states ?? []) {
+    const name = d.gates.get(row.gate_id);
+    if (!stateByName.has(name) || row.state === "no_contact") stateByName.set(name, row);
+  }
 
   // ---- quick actions
   const act = (href, icon, title, hint, hot = false) =>
@@ -577,6 +624,19 @@ function paint(d, ctx, days) {
     ),
   );
 
+  // ---- what the command center must know before trusting the numbers
+  const alerts = [
+    ...(note ? [{ text: `Inside now: ${note}`, href: "#/inside", cta: "See who" }] : []),
+    ...attentionItems({ incidents: incidentsToday(d.incidents, s.today, ctx.tz) }),
+  ];
+  const attention = alerts.length
+    ? h(
+      "div",
+      { class: "dash-alerts", role: "status" },
+      alerts.map((a) => h("a", { href: a.href }, h("span", {}, a.text), h("b", {}, a.cta))),
+    )
+    : null;
+
   // ---- activity chart
   const tot = dailyTotals(daily);
   const activityPanel = panel(
@@ -638,7 +698,14 @@ function paint(d, ctx, days) {
     "#/gates",
     "Manage →",
     s.by_gate_today.length
-      ? gateBars(s.by_gate_today)
+      ? gateBars(s.by_gate_today.map((g) => {
+        const row = stateByName.get(g.gate);
+        return {
+          ...g,
+          state: gateState(row, (iso) => fmtClock(iso, ctx.tz)),
+          onClose: row?.state === "no_contact" ? () => closeGate(ctx, row.gate_id, g.gate) : null,
+        };
+      }))
       : empty("No gates yet. Add one under Gates."),
     legend(),
   );
@@ -816,6 +883,7 @@ function paint(d, ctx, days) {
   );
 
   return [
+    ...(attention ? [attention] : []),
     stats,
     actions,
     h(

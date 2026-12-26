@@ -1,4 +1,6 @@
 import { requireStaff, sb, signOut } from "./auth.js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config.js";
+import { createGateContact } from "./gate-contact.js";
 import { enhanceGateSelect } from "./gate-dropdown.js";
 import {
   createQueue,
@@ -142,6 +144,7 @@ gateSel.addEventListener("change", () => {
     localStorage.setItem("skpass.gate", gateSel.value);
   } catch { /* ignore */ }
   updateStart();
+  updateContact();
   if (gateSel.value) {
     wantCamera = true;
     startCamera();
@@ -272,6 +275,7 @@ torchBtn.addEventListener("click", async () => {
 
 // Release the camera when the page is hidden (battery, privacy) and resume when it returns.
 document.addEventListener("visibilitychange", async () => {
+  updateContact();
   if (document.visibilityState === "hidden") {
     stopCamera();
     wakeLock?.release?.().catch(() => {});
@@ -459,6 +463,7 @@ async function scan(token) {
     decision: r.decision,
   });
   lastSaved = true;
+  unsent += 1;
   refreshBar();
   if (behind) syncNow("behind");
   // The server had checked the pass and asked for the direction before the connection was lost.
@@ -595,10 +600,57 @@ async function startPassSync() {
   passSync.start();
 }
 
+// ------------------------------------------------------------------ gate contact
+/** A random id for this browser: the command center counts phones, it does not identify them. */
+function deviceId() {
+  let id = null;
+  try {
+    id = localStorage.getItem("skpass.device");
+    if (!id) localStorage.setItem("skpass.device", id = crypto.randomUUID());
+  } catch { /* storage unavailable: a new id for each visit */ }
+  return id ?? crypto.randomUUID();
+}
+const device = deviceId();
+let accessToken = null; // kept at hand: a page that is closing cannot wait for the session
+let unsent = 0; // the same: this guard's scans that the server does not have, as last counted
+
+const contact = createGateContact({
+  send: async (gateId, closed) => {
+    const params = { p_gate_id: gateId, p_device_id: device, p_closed: closed };
+    if (!closed) {
+      const { data } = await sb.auth.getSession();
+      accessToken = data.session?.access_token ?? null;
+      return callRpc("report_gate_contact", params, 10_000);
+    }
+    if (!accessToken) return;
+    await fetch(`${SUPABASE_URL}/rest/v1/rpc/report_gate_contact`, {
+      method: "POST",
+      keepalive: true, // is still sent when the page goes away
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(params),
+    });
+  },
+  pending: () =>
+    within(queue.counts(user.id).then((c) => c.pending + c.failed).catch(() => 0), 500, 0),
+  waiting: () => unsent,
+});
+/** Reported as open only while a guard can scan here; a locked phone is closed, not lost. */
+function updateContact() {
+  if (document.hidden) contact.close();
+  else contact.open(gateSel.value);
+}
+addEventListener("pagehide", () => contact.close());
+addEventListener("pageshow", (event) => event.persisted && updateContact());
+
 // ---- sync bar + review list
 const bar = $("syncbar");
 async function refreshBar(override = {}) {
   const c = await queue.counts(user.id);
+  unsent = c.pending + c.failed;
   const s = syncBarState({
     online: navigator.onLine,
     pending: override.pending ?? c.pending,
@@ -697,6 +749,7 @@ $("signout").addEventListener("click", async () => {
     )
   ) return;
   passSync.stop(); // or a late answer would save the list again
+  contact.close();
   signOut();
 });
 
@@ -906,6 +959,7 @@ document.addEventListener("keydown", unlockFeedbackAudio, { once: true });
 await refreshBar();
 await refreshHistory();
 retryRefused().then(() => syncNow("start"));
+updateContact();
 const cameraReady = gateSel.value && !document.hidden ? startCamera() : null;
 // The list must not slow the camera down, but a camera question left open must not stop the list.
 Promise.race([cameraReady, new Promise((r) => setTimeout(r, 4000))]).finally(startPassSync);
