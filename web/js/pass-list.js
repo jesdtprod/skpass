@@ -92,12 +92,22 @@ function dayIn(timezone, ms) {
 
 /** Whether an answer of pass_list() arrived complete and can be used. */
 function isComplete(a) {
-  if (!a || !Number.isSafeInteger(a.version) || typeof a.full !== "boolean") return false;
-  if (!Array.isArray(a.passes) || !Array.isArray(a.removed)) return false;
+  if (
+    !a || a.access_version !== 1 || !Number.isSafeInteger(a.version) || typeof a.full !== "boolean"
+  ) return false;
+  if (
+    !Array.isArray(a.passes) || !Array.isArray(a.removed) || !Array.isArray(a.enabled_gate_ids) ||
+    !a.enabled_gate_ids.every((id) => typeof id === "string")
+  ) return false;
   if (!(a.max_age_hours > 0) || Number.isNaN(Date.parse(a.server_time))) return false;
   if (
     !a.passes.every((p) =>
-      typeof p?.id === "string" && /^[0-9a-f]{64}$/.test(p.h) && typeof p.status === "string"
+      typeof p?.id === "string" && /^[0-9a-f]{64}$/.test(p.h) && typeof p.status === "string" &&
+      (!p.access_level ||
+        (["regular", "vip", "vvip"].includes(p.access_level) && Array.isArray(p.gate_ids) &&
+          p.gate_ids.every((id) => typeof id === "string"))) &&
+      (!p.starts_at || Number.isFinite(Date.parse(p.starts_at))) &&
+      (!p.ends_at || Number.isFinite(Date.parse(p.ends_at)))
     )
   ) return false;
   try {
@@ -149,7 +159,7 @@ export function createPassList(store, { userId, now = () => Date.now() }) {
       }
       if (!saved) return;
       use(saved);
-      if (saved.user_id !== userId || !usable()) await clear();
+      if (saved.access_version !== 1 || saved.user_id !== userId || !usable()) await clear();
     },
 
     /** Take an answer of pass_list(). False when it was refused; the list is then unchanged. */
@@ -165,6 +175,8 @@ export function createPassList(store, { userId, now = () => Date.now() }) {
       }
       const at = now();
       use({
+        access_version: answer.access_version,
+        enabled_gate_ids: answer.enabled_gate_ids,
         user_id: userId,
         version: answer.version,
         timezone: answer.timezone,
@@ -193,19 +205,28 @@ export function createPassList(store, { userId, now = () => Date.now() }) {
      * Look up a scanned QR. `state`: valid, blocked, expired, not_yet_valid, unknown (not on the
      * list) or no_list (nothing to compare with).
      */
-    async check(token) {
+    async check(token, gateId) {
       if (!usable()) return { state: "no_list", pass: null, checkedAt: null };
       const { checked_at: checkedAt, timezone } = state;
       const passes = byHash;
       const pass = passes.get(await hashToken(token)) ?? null;
       if (!pass) return { state: "unknown", pass, checkedAt };
+      if (gateId && state.enabled_gate_ids && !state.enabled_gate_ids.includes(gateId)) {
+        return { state: "invalid_gate", pass, checkedAt };
+      }
       const today = dayIn(timezone, now());
       const verdict = pass.status !== "approved"
         ? "blocked"
+        : pass.ends_at && now() >= Date.parse(pass.ends_at)
+        ? "expired"
+        : pass.starts_at && now() < Date.parse(pass.starts_at)
+        ? "not_yet_valid"
         : pass.to && pass.to < today
         ? "expired"
         : pass.from && pass.from > today
         ? "not_yet_valid"
+        : pass.access_level && pass.access_level !== "vvip" && !pass.gate_ids?.includes(gateId)
+        ? "wrong_gate"
         : "valid";
       return { state: verdict, pass, checkedAt };
     },

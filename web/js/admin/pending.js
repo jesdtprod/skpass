@@ -1,9 +1,8 @@
+import { approvePasses } from "./pass-access.js";
 import { paginateTableRows } from "./table-pagination.js";
 import { approvalMetrics, localParts } from "./dashboard-calc.js";
-import { confirmBox } from "./dialog.js";
-import { notifyDecision } from "./notify-owner.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
-import { fetchAllRows, fmtTime, h, liveRefresh, toast } from "./util.js";
+import { fetchAllRows, fmtTime, h, liveRefresh } from "./util.js";
 import { approveVehicle, openVehicle, rejectVehicle } from "./vehicle-detail.js";
 
 const ICON_REFRESH =
@@ -374,7 +373,9 @@ export async function render(root, ctx) {
             ? h(
               "span",
               { class: "ap-visit-dates" },
-              `${v.valid_from ?? "?"} – ${v.valid_to ?? "?"}`,
+              v.valid_from && v.valid_to
+                ? `${v.valid_from} to ${v.valid_to}`
+                : "Set During Approval",
             )
             : h("span", { class: "ap-muted-dash" }, "—"),
         ),
@@ -466,50 +467,13 @@ export async function render(root, ctx) {
     const list = [...queue];
     if (!list.length) return;
     approveAll.disabled = true;
-    const visitors = list.filter((v) => v.category === "visitor").length;
-    const okGo = await confirmBox({
-      title: `Approve ${
-        list.length === 1 ? "this registration" : `all ${list.length} registrations`
-      }?`,
-      eyebrow: "Bulk Approval",
-      subject: `${list.length} Pending ${list.length === 1 ? "Pass" : "Passes"}`,
-      message:
-        `This approves the entire pending queue, including registrations outside the current filters or page. Approved passes become available in My QR; owner notifications depend on notification availability.`,
-      note: visitors
-        ? `${visitors} visitor pass${
-          visitors === 1 ? "" : "es"
-        } will use the visit dates entered by the applicant.`
-        : "You can still block or edit any approved pass later from Vehicles.",
-      okText: `Approve ${list.length}`,
-    });
-    if (!okGo) {
-      approveAll.disabled = !queue.length;
-      return;
-    }
-    let done = 0;
-    const failed = [];
     approving = true;
-    for (const v of list) {
-      try {
-        const { error } = await ctx.sb.rpc("approve_vehicle", {
-          p_vehicle_id: v.id,
-          p_valid_from: v.category === "visitor" ? v.valid_from : null,
-          p_valid_to: v.category === "visitor" ? v.valid_to : null,
-        });
-        if (error) throw error;
-        done++;
-        notifyDecision(ctx, v.id);
-      } catch {
-        failed.push(v.plate);
-      }
+    try {
+      await approvePasses(ctx, list);
+    } finally {
+      approving = false;
+      approveAll.disabled = !queue.length;
     }
-    toast(
-      failed.length
-        ? `${done} approved. Could not approve: ${failed.join(", ")}. Open them to check.`
-        : `${done} approved. QR codes are now available.`,
-      failed.length ? "error" : "ok",
-    );
-    approving = false;
     await load();
     ctx.refreshBadge?.();
   });

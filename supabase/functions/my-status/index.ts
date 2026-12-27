@@ -42,7 +42,7 @@ export async function handler(req: Request): Promise<Response> {
 
   const todayAtSite = siteToday(db); // alongside the lookup, so it costs no extra time
   const { data: v } = await db.from("vehicles").select(
-    "status, category, plate, owner_name, token, valid_from, valid_to, reject_reason, claim_hash, vehicle_type, color, office, position, agency, host_name, purpose, created_at",
+    "status, category, plate, owner_name, token, access_level, allowed_gate_ids, access_valid_from, access_valid_until, valid_from, valid_to, reject_reason, claim_hash, vehicle_type, color, office, position, agency, host_name, purpose, created_at",
   ).eq("id", vehicleId).is("deleted_at", null).maybeSingle();
 
   // Always hash, so "unknown vehicle" and "wrong secret" take the same time and look identical.
@@ -51,7 +51,15 @@ export async function handler(req: Request): Promise<Response> {
     return json(404, { error: "not_found" }, origin);
   }
 
-  return json(200, ownerStatus(v, await todayAtSite), origin);
+  const out = ownerStatus(v, await todayAtSite);
+  if (v.allowed_gate_ids?.length) {
+    const { data: gates } = await db.from("gates").select("name").in("id", v.allowed_gate_ids).is(
+      "deleted_at",
+      null,
+    );
+    out.allowed_gate_names = (gates ?? []).map((g) => g.name);
+  }
+  return json(200, out, origin);
 }
 
 if (import.meta.main) Deno.serve(handler);

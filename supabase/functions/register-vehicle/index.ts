@@ -14,7 +14,6 @@ import {
   validatePhoto,
   validateRegistration,
 } from "../_shared/validate.ts";
-import { siteToday } from "../_shared/status.ts";
 
 const PHOTO_BUCKET = "vehicle-photos";
 
@@ -61,14 +60,10 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   // 4. Validate
-  const { data: setting } = await db.from("settings").select("value")
-    .eq("key", "visitor_max_days").is("deleted_at", null).maybeSingle();
-  const maxDays = Number(setting?.value ?? 30) || 30;
   const raw = Object.fromEntries(
     [...form.entries()].filter(([, v]) => typeof v === "string"),
   );
-  const today = await siteToday(db);
-  const result = validateRegistration(raw, today, maxDays);
+  const result = validateRegistration(raw, "");
   if (!result.ok) return json(422, { error: "validation_failed", fields: result.errors }, origin);
   const v = result.value;
 
@@ -123,8 +118,9 @@ export async function handler(req: Request): Promise<Response> {
     agency: v.agency,
     host_name: v.host_name,
     purpose: v.purpose,
-    valid_from: v.valid_from,
-    valid_to: v.valid_to,
+    access_level: "regular",
+    valid_from: null,
+    valid_to: null,
     claim_hash: await sha256Hex(claimSecret),
     registered_via: "public",
     idempotency_key: v.idempotency_key,

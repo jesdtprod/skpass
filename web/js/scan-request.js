@@ -76,7 +76,10 @@ export async function scanWithChoice({ online, direction, send, askServer, decid
  * "let_through" or "turned_away". Returns `{ direction, decision }`, or null when cancelled.
  */
 export async function decideOffline({ state, direction, askDirection, askDecision }) {
-  if (state === "blocked" || state === "expired" || state === "not_yet_valid") {
+  if (
+    state === "blocked" || state === "expired" || state === "not_yet_valid" ||
+    state === "wrong_gate" || state === "invalid_gate"
+  ) {
     return { direction: null, decision: "turned_away" };
   }
   direction ??= await askDirection();

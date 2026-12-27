@@ -492,7 +492,7 @@ async function scan(token) {
     askServer: (question) => askGuard(question, directionChoices(), true),
     decide: async (direction, maybeRecorded) => {
       await within(passListReady, 1000);
-      const checked = await passList.check(token);
+      const checked = await passList.check(token, params.p_gate_id);
       const screen = (dir) => offlineResult(checked, gateName, dir, updatedText, maybeRecorded);
       const decided = await decideOffline({
         state: checked.state,
@@ -900,6 +900,14 @@ function showResult(r, fromServer = false) {
   cat.className = `badge cat-${v?.category ?? "none"}`;
   cat.hidden = !v;
   const meta = [];
+  if (v?.access_level) meta.push(`QR Access: ${v.access_level.toUpperCase()}`);
+  if (v?.access_valid_until) {
+    meta.push(
+      `Expires ${
+        new Date(v.access_valid_until).toLocaleString("en-PH", { timeZone: "Asia/Manila" })
+      }`,
+    );
+  }
   if (v?.category === "visitor" && v.host_name) meta.push(`Visiting ${v.host_name}`);
   if (v?.valid_to) meta.push(`Valid until ${v.valid_to}`);
   $("ov-meta").textContent = meta.join(" · ");

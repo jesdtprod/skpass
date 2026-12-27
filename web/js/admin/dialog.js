@@ -1165,6 +1165,17 @@ export async function pickMany({ title, intro, options, selected = [], okText = 
     });
   }
 
+  const search = h("input", {
+    type: "search",
+    placeholder: "Search options...",
+    "aria-label": "Search options",
+  });
+  search.addEventListener("input", () => {
+    const term = search.value.trim().toLowerCase();
+    for (const item of checkboxes) {
+      item.row.hidden = !item.row.textContent.toLowerCase().includes(term);
+    }
+  });
   const dlg = h(
     "dialog",
     { class: "dlg", tabindex: "-1" },
@@ -1178,6 +1189,7 @@ export async function pickMany({ title, intro, options, selected = [], okText = 
       "div",
       { class: "dlg-body" },
       intro ? h("p", { class: "dlg-intro" }, intro) : null,
+      options.length ? h("div", { class: "field" }, search) : null,
       options.length ? h("div", { class: "pick-meta-bar" }, countEl, toggleAllBtn) : null,
       list,
     ),

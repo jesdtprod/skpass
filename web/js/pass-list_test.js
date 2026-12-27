@@ -18,6 +18,8 @@ const pass = async (id, token, extra = {}) => ({
   ...extra,
 });
 const answer = (passes, extra = {}) => ({
+  access_version: 1,
+  enabled_gate_ids: ["G1", "G2"],
   version: 5,
   full: true,
   server_time: new Date(T0).toISOString(),
@@ -192,4 +194,33 @@ Deno.test("nothing saved contains a QR token", async () => {
   const text = JSON.stringify(await store.read());
   assert(!text.includes(TOKENS.a));
   assertNotEquals(text, "null");
+});
+
+Deno.test("offline QR permissions include VVIP and assigned gates without changing tokens", async () => {
+  const restricted = await pass("a", TOKENS.a, { access_level: "vip", gate_ids: ["G1"] });
+  const { list } = await setup({
+    passes: [restricted, await pass("b", TOKENS.b, { access_level: "vvip", gate_ids: [] })],
+  });
+  assertEquals((await list.check(TOKENS.a, "G1")).state, "valid");
+  assertEquals((await list.check(TOKENS.a, "G2")).state, "wrong_gate");
+  assertEquals((await list.check(TOKENS.b, "G2")).state, "valid");
+  assertEquals((await list.check(TOKENS.b, "DISABLED")).state, "invalid_gate");
+});
+Deno.test("offline validity uses exact instants and refuses a pre-access snapshot", async () => {
+  const { list, clock } = await setup({
+    passes: [
+      await pass("a", TOKENS.a, {
+        access_level: "regular",
+        gate_ids: ["G1"],
+        starts_at: at(60000),
+        ends_at: at(120000),
+      }),
+    ],
+  });
+  assertEquals((await list.check(TOKENS.a, "G1")).state, "not_yet_valid");
+  clock.now = T0 + 60000;
+  assertEquals((await list.check(TOKENS.a, "G1")).state, "valid");
+  clock.now = T0 + 120000;
+  assertEquals((await list.check(TOKENS.a, "G1")).state, "expired");
+  assertEquals(await list.apply(answer([], { access_version: undefined })), false);
 });

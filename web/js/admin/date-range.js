@@ -33,3 +33,29 @@ export function siteDayStart(day, tz) {
   starts.set(key, result);
   return result;
 }
+
+/** Convert an admin-entered wall time in the site zone, never the browser's zone. */
+export function siteLocalInstant(value, tz) {
+  const target = Date.parse(`${value}:00Z`);
+  if (!Number.isFinite(target)) throw new RangeError("Enter a valid date and time");
+  const f = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const wall = (ms) => {
+    const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+  let guess = target;
+  for (let i = 0; i < 4; i++) {
+    const current = wall(guess);
+    if (current === value) return new Date(guess).toISOString();
+    guess += target - Date.parse(`${current}:00Z`);
+  }
+  throw new RangeError("That local time does not exist in the selected time zone");
+}

@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { siteDayStart, siteToday } from "./date-range.js";
+import { siteDayStart, siteLocalInstant, siteToday } from "./date-range.js";
 
 Deno.test("log day boundaries follow the site zone rather than the device", () => {
   assertEquals(siteToday("Asia/Manila", new Date("2026-12-26T16:00:00Z")), "2026-12-27");
@@ -17,4 +17,12 @@ Deno.test("inclusive calendar date ranges retain 23 and 25 hour DST days", () =>
 
 Deno.test("a day with a midnight DST jump starts at its first valid instant", () => {
   assertEquals(siteDayStart("2018-11-04", "America/Sao_Paulo"), "2018-11-04T03:00:00.000Z");
+});
+
+Deno.test("approval wall time is converted in the configured zone, not device time", () => {
+  assertEquals(siteLocalInstant("2026-12-27T08:30", "Asia/Manila"), "2026-12-27T00:30:00.000Z");
+  assertEquals(
+    siteLocalInstant("2026-07-01T09:00", "America/New_York"),
+    "2026-07-01T13:00:00.000Z",
+  );
 });

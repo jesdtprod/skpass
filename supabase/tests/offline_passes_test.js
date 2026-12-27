@@ -88,7 +88,17 @@ dbTest("the list holds approved and blocked passes and only the agreed fields", 
   const r = await list();
   assertEquals(
     Object.keys(r).sort(),
-    ["full", "max_age_hours", "passes", "removed", "server_time", "timezone", "version"],
+    [
+      "access_version",
+      "enabled_gate_ids",
+      "full",
+      "max_age_hours",
+      "passes",
+      "removed",
+      "server_time",
+      "timezone",
+      "version",
+    ],
   );
   assertEquals([r.full, r.timezone, r.max_age_hours, r.removed], [true, "Asia/Manila", 72, []]);
   const p = r.passes.find((x) => x.id === v.id);
@@ -104,6 +114,10 @@ dbTest("the list holds approved and blocked passes and only the agreed fields", 
     status: "approved",
     from: "2026-01-02",
     to: "2030-03-04",
+    access_level: null,
+    gate_ids: [],
+    starts_at: null,
+    ends_at: null,
   });
   assertEquals(r.passes.find((x) => x.id === blocked.id).status, "blocked");
   assertEquals(r.passes.some((x) => x.id === rejected.id), false);

@@ -1,3 +1,4 @@
+import { configureRegularDefaults } from "./pass-access.js";
 import { gateState } from "./dashboard-calc.js";
 import { paginateTableRows } from "./table-pagination.js";
 import { ask, confirmBox } from "./dialog.js";
@@ -159,7 +160,17 @@ export async function render(root, ctx) {
           "Configure checkpoint lanes and locations. Assign gates to guards under Staff so each guard only sees their stations.",
         ),
       ),
-      h("div", { class: "ap-actions" }, refreshBtn, addBtn),
+      h(
+        "div",
+        { class: "ap-actions" },
+        refreshBtn,
+        h("button", {
+          class: "ap-btn",
+          type: "button",
+          onclick: () => configureRegularDefaults(ctx),
+        }, "Regular Access Defaults"),
+        addBtn,
+      ),
     ),
     kpis,
     h("div", { class: "ap-filterbar" }, searchWrap, tabs),

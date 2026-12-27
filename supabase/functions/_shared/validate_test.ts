@@ -50,42 +50,29 @@ Deno.test("employee needs office; official needs position and agency", () => {
   assert(!o.ok && "position" in o.errors && "agency" in o.errors);
 });
 
-Deno.test("visitor needs host, purpose and valid dates", () => {
+Deno.test("visitor needs host and purpose; validity is assigned at approval", () => {
   const v = validateRegistration({ ...base, category: "visitor" }, TODAY);
   assert(!v.ok);
   if (!v.ok) {
-    for (const f of ["host_name", "purpose", "valid_from", "valid_to"]) assert(f in v.errors);
+    for (const f of ["host_name", "purpose"]) assert(f in v.errors);
   }
 });
 
-Deno.test("visitor date rules: past, order, max length, valid range", () => {
-  const vis = { ...base, category: "visitor", host_name: "Ana", purpose: "Meeting" };
-  const past = validateRegistration(
-    { ...vis, valid_from: "2026-11-10", valid_to: "2026-11-12" },
-    TODAY,
-  );
-  assert(!past.ok && "valid_from" in past.errors);
-  const order = validateRegistration(
-    { ...vis, valid_from: "2026-11-15", valid_to: "2026-11-12" },
-    TODAY,
-  );
-  assert(!order.ok && "valid_to" in order.errors);
-  const long = validateRegistration(
-    { ...vis, valid_from: "2026-11-11", valid_to: "2027-03-01" },
-    TODAY,
-    30,
-  );
-  assert(!long.ok && "valid_to" in long.errors);
-  const bad = validateRegistration(
-    { ...vis, valid_from: "2026-02-31", valid_to: "2026-03-01" },
-    TODAY,
-  );
-  assert(!bad.ok && "valid_from" in bad.errors);
-  const ok = validateRegistration(
-    { ...vis, valid_from: "2026-11-11", valid_to: "2026-11-18" },
-    TODAY,
-  );
-  assert(ok.ok);
+Deno.test("visitor dates and access submitted by applicants are ignored", () => {
+  const result = validateRegistration({
+    ...base,
+    category: "visitor",
+    host_name: "Ana",
+    purpose: "Meeting",
+    valid_from: "2000-01-01",
+    valid_to: "2099-01-01",
+    access_level: "vvip",
+    allowed_gate_ids: ["ANY"],
+  }, TODAY);
+  assert(result.ok);
+  assertEquals(result.value.valid_from, null);
+  assertEquals(result.value.valid_to, null);
+  assertEquals("access_level" in result.value, false);
 });
 
 Deno.test("clean strips control characters and collapses spaces", () => {

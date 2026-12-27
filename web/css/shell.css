@@ -21,3 +21,27 @@ skpass-footer {
     min-height: 94px;
   }
 }
+
+.access-level {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #cbd5e1;
+  background: #94a3b815;
+  border: 1px solid #94a3b840;
+}
+.access-level.is-vip {
+  color: #7dd3fc;
+  background: #38bdf815;
+  border-color: #38bdf840;
+}
+.access-level.is-vvip {
+  color: #bef264;
+  background: #a3e63515;
+  border-color: #a3e63540;
+}

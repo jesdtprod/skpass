@@ -50,18 +50,6 @@ function optional(v: unknown, max: number): string | null {
   return s === "" ? null : s.slice(0, max);
 }
 
-function isIsoDate(s: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
-}
-
-function daysBetween(from: string, to: string): number {
-  return Math.round(
-    (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000,
-  );
-}
-
 /**
  * @param raw   untrusted JSON body
  * @param today ISO date (YYYY-MM-DD) used for visitor date checks
@@ -69,8 +57,8 @@ function daysBetween(from: string, to: string): number {
  */
 export function validateRegistration(
   raw: unknown,
-  today: string,
-  visitorMaxDays = 30,
+  _today: string,
+  _visitorMaxDays = 30,
 ): ValidationResult {
   const errors: Record<string, string> = {};
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -137,19 +125,7 @@ export function validateRegistration(
     if (!value.host_name) errors.host_name = "Enter who you are visiting.";
     if (!value.purpose) errors.purpose = "Enter the purpose of your visit.";
 
-    const from = clean(r.valid_from);
-    const to = clean(r.valid_to);
-    if (!isIsoDate(from)) errors.valid_from = "Enter a valid start date.";
-    if (!isIsoDate(to)) errors.valid_to = "Enter a valid end date.";
-    if (isIsoDate(from) && isIsoDate(to)) {
-      if (from < today) errors.valid_from = "Start date cannot be in the past.";
-      else if (to < from) errors.valid_to = "End date must be on or after the start date.";
-      else if (daysBetween(from, to) > visitorMaxDays) {
-        errors.valid_to = `Visits can last at most ${visitorMaxDays} days.`;
-      }
-      value.valid_from = from;
-      value.valid_to = to;
-    }
+    // Validity is assigned by an administrator at approval. Ignore applicant-supplied dates.
   }
 
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };

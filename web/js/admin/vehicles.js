@@ -1,3 +1,5 @@
+import { accessLabel } from "../access.js";
+import { choosePassAccess } from "./pass-access.js";
 import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 import { ask, enhanceSelect } from "./dialog.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
@@ -80,7 +82,7 @@ async function addPass(ctx, onDone) {
   while (true) {
     const c = await ask({
       title: "Add a pass",
-      eyebrow: "Step 1 of 2 · New Access Pass",
+      eyebrow: "New Access Pass",
       icon: "pass",
       intro:
         "Admin-created passes are approved immediately and issue an active QR code right away.",
@@ -242,20 +244,28 @@ async function addPass(ctx, onDone) {
 
     const res = await ask({
       title: titles[category],
-      eyebrow: "Step 2 of 2 · Instant Approval",
+      eyebrow: "Vehicle Details",
       icon: "pass",
       size: "wide",
       columns: 2,
       backText: "Back",
-      okText: "Create Pass",
-      fields: [...special, ...common],
+      okText: "Configure Access",
+      fields: [...special.filter((f) => !["valid_from", "valid_to"].includes(f.name)), ...common],
       onSubmit: async (values) => {
         const payload = { category, idempotency_key: crypto.randomUUID() };
         for (const [k, v] of Object.entries(values)) {
           if (String(v).trim() !== "") payload[k] = String(v).trim();
         }
+        const access = await choosePassAccess(ctx, [payload]);
+        if (!access) return false;
+        Object.assign(payload, {
+          access_level: access.p_access_level,
+          allowed_gate_ids: access.p_gate_ids,
+          access_valid_from: access.p_valid_from,
+          access_valid_until: access.p_valid_until,
+        });
         return await attempt(
-          () => ctx.sb.rpc("admin_create_vehicle", { p: payload }),
+          () => ctx.sb.rpc("admin_create_vehicle_access", { p: payload }),
           "Pass created.",
         );
       },
@@ -447,12 +457,13 @@ export async function render(root, ctx) {
   }
 
   let latest = 0;
+  let nextExpiry = Infinity;
   async function load({ quiet = false } = {}) {
     const request = ++latest;
     const today = vehicleToday(ctx.tz);
     let q = ctx.sb.from("vehicles")
       .select(
-        "id,plate,owner_name,phone,category,status,vehicle_type,valid_from,valid_to,created_at",
+        "id,plate,owner_name,phone,category,status,vehicle_type,access_level,allowed_gate_ids,access_valid_from,access_valid_until,valid_from,valid_to,created_at",
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
@@ -501,6 +512,12 @@ export async function render(root, ctx) {
       );
     }
 
+    nextExpiry = Math.min(
+      ...data.map((v) => Date.parse(v.access_valid_until)).filter((at) =>
+        Number.isFinite(at) && at > Date.now()
+      ),
+      Infinity,
+    );
     const tbody = h("tbody");
     for (const v of data) {
       const viewBtn = h(
@@ -565,6 +582,13 @@ export async function render(root, ctx) {
           "td",
           { "data-label": "Category" },
           h("span", { class: `ap-cat ${v.category}` }, CATEGORY_LABELS[v.category] ?? v.category),
+          v.access_level
+            ? h(
+              "div",
+              { class: "access-level is-" + v.access_level, style: "margin-top:6px" },
+              accessLabel(v.access_level),
+            )
+            : null,
         ),
         h("td", { "data-label": "Status" }, statusBadge(vehicleStatus(v, today))),
         h(
@@ -668,7 +692,7 @@ export async function render(root, ctx) {
   let displayedDay = vehicleToday(ctx.tz);
   const rollover = setInterval(() => {
     const today = vehicleToday(ctx.tz);
-    if (today !== displayedDay) {
+    if (!document.hidden && (today !== displayedDay || Date.now() >= nextExpiry)) {
       displayedDay = today;
       load({ quiet: true });
     }

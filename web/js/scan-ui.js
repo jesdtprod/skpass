@@ -69,6 +69,8 @@ const ASK_DIRECTION = "Is the vehicle going in or out?";
 // The server's own words, see _scan_message() in the database.
 const REFUSED = {
   blocked: "Vehicle is blocked",
+  invalid_gate: "This gate is not available",
+  wrong_gate: "This pass is not allowed at this gate",
   expired: "Pass has expired",
   not_yet_valid: "Pass is not valid yet",
 };
@@ -84,6 +86,14 @@ function offlineScreen(result, code, message, direction, pass, gateName) {
       plate: pass.plate,
       owner_name: pass.owner,
       category: pass.category,
+      ...(pass.access_level
+        ? {
+          access_level: pass.access_level,
+          allowed_gate_ids: pass.gate_ids,
+          access_valid_from: pass.starts_at,
+          access_valid_until: pass.ends_at,
+        }
+        : {}),
       vehicle_type: pass.type,
       color: pass.color,
       valid_to: pass.to,

@@ -1,12 +1,12 @@
 // Fast client feedback; server validation remains authoritative.
-export function validateRegistrationFields(values, today) {
+export function validateRegistrationFields(values, _today) {
   const errors = {};
   const text = (key) => String(values[key] ?? "").trim();
   const required = ["owner_name", "phone", "plate", "vehicle_type"];
   const categories = {
     employee: ["office"],
     official: ["position", "agency"],
-    visitor: ["host_name", "purpose", "valid_from", "valid_to"],
+    visitor: ["host_name", "purpose"],
   };
   const labels = {
     owner_name: "your full name",
@@ -43,21 +43,6 @@ export function validateRegistrationFields(values, today) {
     )
   ) {
     errors.vehicle_type = "Choose a vehicle type from the list.";
-  }
-  if (values.category === "visitor") {
-    const from = text("valid_from"), to = text("valid_to");
-    for (const key of ["valid_from", "valid_to"]) {
-      const value = text(key), date = new Date(`${value}T00:00:00Z`);
-      if (value && (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value)) {
-        errors[key] = "Choose a valid date.";
-      }
-    }
-    if (from && !errors.valid_from && from < today) {
-      errors.valid_from = "Choose today or a later date.";
-    }
-    if (from && to && !errors.valid_from && !errors.valid_to && to < from) {
-      errors.valid_to = "End date must be on or after the start date.";
-    }
   }
   return errors;
 }

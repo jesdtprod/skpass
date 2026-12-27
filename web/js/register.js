@@ -29,7 +29,8 @@ function showCategory(cat) {
   document.getElementById("category-hint").textContent = {
     employee: "Provide your office or department details.",
     official: "Provide your position and agency details.",
-    visitor: "Tell us who you are visiting and choose your visit dates.",
+    visitor:
+      "Tell us who you are visiting and the purpose of your visit. The administrator sets pass validity and gate access.",
   }[cat];
 }
 form.querySelectorAll('input[name="category"]').forEach((r) =>
@@ -39,13 +40,6 @@ form.querySelectorAll('input[name="category"]').forEach((r) =>
   })
 );
 showCategory(form.querySelector('input[name="category"]:checked').value);
-
-form.valid_from.min = today;
-form.valid_to.min = today;
-form.valid_from.addEventListener(
-  "change",
-  () => form.valid_to.min = form.valid_from.value || today,
-);
 
 // ---- idempotency key survives a failed attempt, so a retry is safe
 function requestKey() {
@@ -274,8 +268,6 @@ form.addEventListener("submit", async (e) => {
             "agency",
             "host_name",
             "purpose",
-            "valid_from",
-            "valid_to",
           ].filter((key) => fd.has(key)).map((key) => [key, fd.get(key)]),
         ),
       });

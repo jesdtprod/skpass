@@ -1,3 +1,4 @@
+import { accessLabel, accessValidity, gateAccessLabel } from "./access.js";
 import { confirmBox } from "./admin/dialog.js";
 import { myStatus } from "./api.js";
 import { downloadPassPng, drawQr } from "./qr.js";
@@ -148,6 +149,10 @@ function renderStatusBadge(status, expired) {
 
 function card(rec, view, note) {
   view = { ...rec.details, ...view };
+  if (
+    view.status === "approved" && view.access_valid_until &&
+    Date.now() >= Date.parse(view.access_valid_until)
+  ) view.expired = true;
   const s = view.status;
   if (s === "approved" && (focusId === rec.vehicle_id || !focusId) && welcome) {
     welcome.hidden = true;
@@ -324,6 +329,9 @@ function card(rec, view, note) {
   };
 
   const details = [
+    ["QR Access Level", accessLabel(view.access_level)],
+    ["Allowed Gates", gateAccessLabel(view)],
+    ["Access Validity", accessValidity(view)],
     ["Position / Title", view.position],
     ["Agency / Office", view.agency],
   ].filter(([, value]) => value);
@@ -347,7 +355,11 @@ function card(rec, view, note) {
               },
               label,
             ),
-            h("span", { class: "text-slate-200 font-medium break-words" }, value),
+            h("span", {
+              class: label === "QR Access Level"
+                ? `access-level is-${view.access_level || "legacy"}`
+                : "text-slate-200 font-medium break-words",
+            }, value),
           )
         ),
       ),
@@ -439,7 +451,13 @@ function card(rec, view, note) {
             class:
               "p-3 mb-4 rounded-xl border border-amber-500/30 bg-amber-950/40 text-amber-200 text-xs font-medium",
           },
-          `Valid from ${view.valid_from}.`,
+          `Valid from ${
+            view.access_valid_from
+              ? new Date(view.access_valid_from).toLocaleString("en-PH", {
+                timeZone: "Asia/Manila",
+              })
+              : view.valid_from
+          }.`,
         ),
       );
     }
@@ -533,15 +551,18 @@ function card(rec, view, note) {
               await downloadPassPng({
                 token: view.token,
                 plate: displayPlate,
-                category: displayCategory,
+                category: `${displayCategory}${
+                  view.access_level ? ` / ${accessLabel(view.access_level)}` : ""
+                }`,
                 holder: view.owner_name,
                 vehicleType: typeNames[view.vehicle_type] ?? view.vehicle_type,
                 color: view.color,
                 status: "Approved",
                 reference: rec.vehicle_id,
-                validity: [displayDate(view.valid_from), displayDate(view.valid_to)].every(Boolean)
-                  ? `${displayDate(view.valid_from)} – ${displayDate(view.valid_to)}`
-                  : null,
+                validity: accessValidity(view) ||
+                  ([displayDate(view.valid_from), displayDate(view.valid_to)].every(Boolean)
+                    ? `${displayDate(view.valid_from)} – ${displayDate(view.valid_to)}`
+                    : null),
               });
             } catch (error) {
               console.error("Pass download failed", error);
@@ -771,7 +792,13 @@ async function pollPending() {
   const delay = Date.now() - pollStart < 300_000 ? 5000 : 15000;
   if (!document.hidden) {
     for (const r of await listVehicles()) {
-      if ((r.status ?? "pending") !== "pending") continue;
+      const boundaryDue = r.status === "approved" && (
+        (r.view?.access_valid_until && !r.view.expired &&
+          Date.now() >= Date.parse(r.view.access_valid_until)) ||
+        (r.view?.access_valid_from && r.view.not_yet_valid &&
+          Date.now() >= Date.parse(r.view.access_valid_from))
+      );
+      if ((r.status ?? "pending") !== "pending" && !boundaryDue) continue;
       await refresh(r.vehicle_id);
       if (list?.querySelector(`[data-id="${r.vehicle_id}"] .refresh-status-note`)) {
         backoff = Math.min(backoff + 1, 4);

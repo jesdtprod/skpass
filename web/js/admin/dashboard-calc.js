@@ -103,6 +103,7 @@ export function peakHour(buckets) {
 const DENIAL = {
   blocked: "Blocked vehicle",
   expired: "Pass expired",
+  wrong_gate: "Gate Not Allowed",
   not_yet_valid: "Pass not valid yet",
   pending: "Not approved yet",
   rejected: "Registration rejected",

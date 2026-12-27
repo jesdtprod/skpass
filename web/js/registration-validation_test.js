@@ -19,7 +19,7 @@ Deno.test("category changes synchronize required fields and the selected visual 
   const groups = Object.entries({
     employee: ["office", "id_number"],
     official: ["position", "agency"],
-    visitor: ["host_name", "purpose", "valid_from", "valid_to"],
+    visitor: ["host_name", "purpose"],
   }).map(([category, names]) => {
     const role = { dataset: { role: category }, active: false };
     role.classList = { toggle: (_, active) => role.active = active };
@@ -36,7 +36,7 @@ Deno.test("category changes synchronize required fields and the selected visual 
   assertEquals(fields.id_number.required, false);
   assertEquals(fields.position.disabled, true);
   show("visitor");
-  assertEquals(fields.valid_from.required, true);
+  assertEquals(fields.purpose.required, true);
   assertEquals(fields.office.disabled, true);
   assertEquals(roles.map((role) => role.active), [false, false, true]);
 });
@@ -60,7 +60,7 @@ Deno.test("registration checks only fields belonging to the chosen pass type", (
   );
   assert(check({ office: "" }).office);
   assert(check({ category: "official" }).position);
-  assert(check({ category: "visitor" }).valid_from);
+  assert(check({ category: "visitor" }).purpose);
   assert(check({ category: "__proto__" }).category);
 });
 
@@ -74,18 +74,18 @@ Deno.test("registration gives local feedback for missing and malformed details",
   assertEquals(check({ owner_name: "Éva de la Cruz", plate: "abc-1234" }), {});
 });
 
-Deno.test("visitor dates reject past, reversed and impossible dates", () => {
-  const visitor = {
-    category: "visitor",
-    host_name: "Reception",
-    purpose: "Meeting",
-    valid_from: "2026-12-26",
-    valid_to: "2026-12-27",
-  };
-  assert(check({ ...visitor, valid_from: "2026-12-25" }).valid_from);
-  assert(check({ ...visitor, valid_to: "2026-12-25" }).valid_to);
-  assert(check({ ...visitor, valid_from: "2027-02-30" }).valid_from);
-  assertEquals(check({ ...visitor, valid_to: "2026-12-26" }), {});
+Deno.test("visitor needs no dates; only administrators assign validity", () => {
+  assertEquals(check({ category: "visitor", host_name: "Host", purpose: "Meeting" }), {});
+  assertEquals(
+    check({
+      category: "visitor",
+      host_name: "Host",
+      purpose: "Meeting",
+      valid_from: "invalid",
+      valid_to: "2000-01-01",
+    }),
+    {},
+  );
 });
 
 Deno.test("optional photos are validated before and after resizing", () => {

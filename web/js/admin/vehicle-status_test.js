@@ -52,7 +52,13 @@ async function queryUrl(status, search = []) {
     },
   });
   const query = sb.from("vehicles").select("id").order("created_at").order("id").range(10, 19);
-  const { error } = await filterVehicleStatus(query, status, "2026-12-27", search);
+  const { error } = await filterVehicleStatus(
+    query,
+    status,
+    "2026-12-27",
+    search,
+    "2026-12-27T04:00:00.000Z",
+  );
   assertEquals(error, null);
   return url.searchParams;
 }
@@ -60,7 +66,10 @@ async function queryUrl(status, search = []) {
 Deno.test("expired filtering queries approval records whose validity has ended before pagination", async () => {
   const params = await queryUrl("expired");
   assertEquals(params.get("status"), "eq.approved");
-  assertEquals(params.get("valid_to"), "lt.2026-12-27");
+  assertEquals(
+    params.get("or"),
+    "(valid_to.lt.2026-12-27,access_valid_until.lte.2026-12-27T04:00:00.000Z)",
+  );
   assertEquals(params.get("offset"), "10");
   assertEquals(params.get("limit"), "10");
   assertEquals(params.get("order"), "created_at.asc,id.asc");
@@ -69,7 +78,10 @@ Deno.test("expired filtering queries approval records whose validity has ended b
 Deno.test("approved filtering includes undated and valid-today passes", async () => {
   const params = await queryUrl("approved");
   assertEquals(params.get("status"), "eq.approved");
-  assertEquals(params.get("or"), "(valid_to.is.null,valid_to.gte.2026-12-27)");
+  assertEquals(
+    params.get("or"),
+    "(and(or(valid_to.is.null,valid_to.gte.2026-12-27),or(access_valid_until.is.null,access_valid_until.gt.2026-12-27T04:00:00.000Z)))",
+  );
 });
 
 Deno.test("approved search combines validity and search instead of replacing either filter", async () => {
@@ -78,7 +90,7 @@ Deno.test("approved search combines validity and search instead of replacing eit
     "plate_norm.ilike.*ABC*",
   ]);
   assertEquals(params.getAll("or"), [
-    "(and(or(valid_to.is.null,valid_to.gte.2026-12-27),or(owner_name.ilike.*Marlon*,plate_norm.ilike.*ABC*)))",
+    "(and(or(valid_to.is.null,valid_to.gte.2026-12-27),or(access_valid_until.is.null,access_valid_until.gt.2026-12-27T04:00:00.000Z),or(owner_name.ilike.*Marlon*,plate_norm.ilike.*ABC*)))",
   ]);
 });
 
@@ -89,4 +101,14 @@ Deno.test("other status searches preserve their approval decision filter", async
     assertEquals(params.get("valid_to"), null);
     assertEquals(params.get("or"), "(plate_norm.ilike.*ABC*)");
   }
+});
+
+Deno.test("precise visitor expiry changes effective status within the same calendar date", () => {
+  const v = {
+    status: "approved",
+    valid_to: "2026-12-27",
+    access_valid_until: "2026-12-27T04:00:00Z",
+  };
+  assertEquals(vehicleStatus(v, "2026-12-27", Date.parse("2026-12-27T03:59:59Z")), "approved");
+  assertEquals(vehicleStatus(v, "2026-12-27", Date.parse(v.access_valid_until)), "expired");
 });

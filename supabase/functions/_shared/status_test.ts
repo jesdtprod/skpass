@@ -83,3 +83,18 @@ Deno.test("siteToday follows the timezone setting and survives a missing one", a
   assertEquals(await siteToday(db("UTC"), now), "2026-11-11");
   assertEquals(await siteToday(db(null), now), "2026-11-12");
 });
+
+Deno.test("owner QR exposes its assigned access and exact expiry without admin-only fields", () => {
+  const v = {
+    ...base,
+    access_level: "vip",
+    allowed_gate_ids: ["G1"],
+    access_valid_from: "2026-12-27T00:00:00Z",
+    access_valid_until: "2026-12-27T09:00:00Z",
+  };
+  const before = ownerStatus(v, "2026-12-27", Date.parse("2026-12-27T08:59:59Z"));
+  assertEquals(before.access_level, "vip");
+  assertEquals(before.allowed_gate_ids, ["G1"]);
+  assertEquals(before.expired, undefined);
+  assertEquals(ownerStatus(v, "2026-12-27", Date.parse(v.access_valid_until)).expired, true);
+});

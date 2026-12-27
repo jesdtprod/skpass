@@ -59,7 +59,7 @@ export async function handler(req: Request): Promise<Response> {
   if (plateCheck === "limited") return json(429, { error: "rate_limited" }, origin);
 
   const { data: v } = await db.from("vehicles").select(
-    "id, status, category, plate, owner_name, token, valid_from, valid_to, reject_reason, claim_hash, idempotency_key, vehicle_type, color, office, position, agency, host_name, purpose, created_at",
+    "id, status, category, plate, owner_name, token, access_level, allowed_gate_ids, access_valid_from, access_valid_until, valid_from, valid_to, reject_reason, claim_hash, idempotency_key, vehicle_type, color, office, position, agency, host_name, purpose, created_at",
   ).eq("plate_norm", plate).eq("phone_norm", phone).eq("status", "approved")
     .is("deleted_at", null).maybeSingle();
 
@@ -86,11 +86,19 @@ export async function handler(req: Request): Promise<Response> {
     ip,
   });
 
+  const access = ownerStatus(v, await siteToday(db));
+  if (v.allowed_gate_ids?.length) {
+    const { data: gates } = await db.from("gates").select("name").in("id", v.allowed_gate_ids).is(
+      "deleted_at",
+      null,
+    );
+    access.allowed_gate_names = (gates ?? []).map((g) => g.name);
+  }
   return json(200, {
     found: true,
     vehicle_id: v.id,
     claim_secret: claimSecret,
-    ...ownerStatus(v, await siteToday(db)),
+    ...access,
   }, origin);
 }
 

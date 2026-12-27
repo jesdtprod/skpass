@@ -1,6 +1,11 @@
 // Builds the public view of a vehicle for its owner. Pure function (no I/O).
 
 export interface VehicleRow {
+  access_level?: string | null;
+  allowed_gate_ids?: string[];
+  allowed_gate_names?: string[];
+  access_valid_from?: string | null;
+  access_valid_until?: string | null;
   status: string;
   category: string;
   plate: string;
@@ -21,6 +26,11 @@ export interface VehicleRow {
 }
 
 export interface OwnerStatus {
+  access_level?: string | null;
+  allowed_gate_ids?: string[];
+  allowed_gate_names?: string[];
+  access_valid_from?: string | null;
+  access_valid_until?: string | null;
   status: string;
   category: string;
   plate: string;
@@ -43,7 +53,7 @@ export interface OwnerStatus {
 }
 
 /** The QR token is revealed only for approved vehicles. Block reasons are never revealed. */
-export function ownerStatus(v: VehicleRow, today: string): OwnerStatus {
+export function ownerStatus(v: VehicleRow, today: string, now = Date.now()): OwnerStatus {
   const out: OwnerStatus = {
     status: v.status,
     category: v.category,
@@ -60,11 +70,23 @@ export function ownerStatus(v: VehicleRow, today: string): OwnerStatus {
     purpose: v.purpose,
     created_at: v.created_at,
   };
+  if (v.access_level) {
+    out.access_level = v.access_level;
+    out.allowed_gate_ids = v.allowed_gate_ids;
+    out.access_valid_from = v.access_valid_from;
+    out.access_valid_until = v.access_valid_until;
+  }
   if (v.status === "rejected" && v.reject_reason) out.reject_reason = v.reject_reason;
   if (v.status === "approved" && v.token) {
     out.token = v.token;
-    if (v.valid_to && v.valid_to < today) out.expired = true;
-    if (v.valid_from && v.valid_from > today) out.not_yet_valid = true;
+    if (
+      (v.access_valid_until && now >= Date.parse(v.access_valid_until)) ||
+      (v.valid_to && v.valid_to < today)
+    ) out.expired = true;
+    if (
+      (v.access_valid_from && now < Date.parse(v.access_valid_from)) ||
+      (v.valid_from && v.valid_from > today)
+    ) out.not_yet_valid = true;
   }
   return out;
 }

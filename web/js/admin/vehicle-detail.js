@@ -1,3 +1,5 @@
+import { approvePasses, editPassAccess } from "./pass-access.js";
+import { accessLabel, accessValidity, gateAccessLabel } from "../access.js";
 // Vehicle detail panel + the admin actions on a vehicle (shared by Approvals and Vehicles).
 import { downloadQr, drawQr } from "../qr.js";
 import { ask, confirmBox, panel } from "./dialog.js";
@@ -8,7 +10,7 @@ import { vehicleStatus, vehicleToday } from "./vehicle-status.js";
 
 export const COLS =
   "id,category,status,token,plate,owner_name,phone,vehicle_type,color,photo_path," +
-  "valid_from,valid_to,office,id_number,position,agency,host_name,purpose,registered_via," +
+  "access_level,allowed_gate_ids,access_valid_from,access_valid_until,valid_from,valid_to,office,id_number,position,agency,host_name,purpose,registered_via," +
   "reject_reason,blocked_reason,approved_at,created_at";
 
 export const VEHICLE_TYPES = ["car", "suv", "van", "truck", "motorcycle", "tricycle", "other"]
@@ -142,40 +144,7 @@ function vehicleDetailSkeleton() {
 
 /** Confirm approval; visitor confirmation also asks for the pass validity dates. */
 export async function approveVehicle(ctx, v) {
-  let from = null, to = null;
-  if (v.category !== "visitor") {
-    const sure = await confirmBox({
-      title: `Approve ${v.plate}?`,
-      eyebrow: "Approve Registration",
-      subject: `${v.plate} · ${v.owner_name}`,
-      message:
-        `${v.owner_name} can access the approved pass in My QR. Notifications depend on notification availability.`,
-      note: "You can suspend or block this vehicle at any time from Vehicles.",
-      okText: "Approve Pass",
-    });
-    if (!sure) return false;
-  }
-  if (v.category === "visitor") {
-    const a = await ask({
-      title: `Approve ${v.plate}?`,
-      intro:
-        `Confirm the visitor pass for ${v.owner_name}. It will only be valid within the dates below.`,
-      okText: "Approve",
-      fields: [
-        { name: "from", label: "Valid from", type: "date", required: true, value: v.valid_from },
-        { name: "to", label: "Valid until", type: "date", required: true, value: v.valid_to },
-      ],
-    });
-    if (!a) return false;
-    from = a.from;
-    to = a.to;
-  }
-  const r = await attempt(
-    () => ctx.sb.rpc("approve_vehicle", { p_vehicle_id: v.id, p_valid_from: from, p_valid_to: to }),
-    `Registration approved for ${v.plate}. The vehicle access pass is now available.`,
-  );
-  if (r) notifyDecision(ctx, v.id); // push the decision to the owner (not awaited)
-  return !!r;
+  return await approvePasses(ctx, [v]);
 }
 
 export async function rejectVehicle(ctx, v) {
@@ -230,6 +199,10 @@ function detailFields(v) {
   if (v.category === "official") {
     fields.push({ label: "Position", value: v.position }, { label: "Agency", value: v.agency });
   }
+  fields.push({ label: "QR Access Level", value: accessLabel(v.access_level) }, {
+    label: "Gate Access",
+    value: gateAccessLabel(v),
+  }, { label: "Access Validity", value: accessValidity(v) || "See pass dates" });
   if (v.category === "visitor") {
     fields.push({ label: "Visiting", value: v.host_name }, { label: "Purpose", value: v.purpose });
   }
@@ -251,6 +224,11 @@ export async function openVehicle(ctx, id, onChange) {
   if (error || !v) {
     p.close();
     return toast("Could not load this vehicle.", "error");
+  }
+  if (v.allowed_gate_ids?.length) {
+    const { data: gates } = await ctx.sb.from("gates").select("name").in("id", v.allowed_gate_ids)
+      .is("deleted_at", null);
+    v.allowed_gate_names = (gates ?? []).map((g) => g.name);
   }
   if (!p.el.open) return;
 
@@ -347,7 +325,13 @@ export async function openVehicle(ctx, id, onChange) {
         "div",
         { class: `vd-field ${field.prominent ? "is-prominent" : ""}`.trim() },
         h("dt", {}, field.label),
-        h("dd", { class: field.mono ? "is-mono" : "" }, field.value),
+        h("dd", {
+          class: field.label === "QR Access Level"
+            ? `access-level is-${v.access_level || "legacy"}`
+            : field.mono
+            ? "is-mono"
+            : "",
+        }, field.value),
       ),
     );
   }
@@ -544,6 +528,17 @@ export async function openVehicle(ctx, id, onChange) {
       "danger",
     );
   }
+  if (v.status === "approved" || v.status === "blocked") {
+    makeBtn(
+      primaryGroup,
+      "Access Settings",
+      ["M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4Z"],
+      async () => {
+        if (await editPassAccess(ctx, v)) done();
+      },
+      "ghost",
+    );
+  }
   if (v.status === "approved") {
     makeBtn(
       primaryGroup,
@@ -659,16 +654,16 @@ export async function openVehicle(ctx, id, onChange) {
             label: "Valid from",
             type: "date",
             value: v.valid_from ?? "",
-            required: v.category === "visitor",
+            required: v.category === "visitor" && !v.access_level,
           },
           {
             name: "valid_to",
             label: "Valid until",
             type: "date",
             value: v.valid_to ?? "",
-            required: v.category === "visitor",
+            required: v.category === "visitor" && !v.access_level,
           },
-        ],
+        ].filter((f) => !v.access_level || !["valid_from", "valid_to"].includes(f.name)),
       });
       if (!a) return;
       const patch = {
@@ -676,8 +671,9 @@ export async function openVehicle(ctx, id, onChange) {
         phone: a.phone.trim(),
         vehicle_type: a.vehicle_type,
         color: a.color.trim() || null,
-        valid_from: a.valid_from || null,
-        valid_to: a.valid_to || null,
+        ...(v.access_level
+          ? {}
+          : { valid_from: a.valid_from || null, valid_to: a.valid_to || null }),
       };
       if (await attempt(() => ctx.sb.from("vehicles").update(patch).eq("id", v.id), "Saved.")) {
         done();
