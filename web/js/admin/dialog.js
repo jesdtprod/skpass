@@ -59,6 +59,7 @@ const ICONS = {
     "M16 2v4",
     "M3 10h18",
   ],
+  search: ["M21 21l-5-5", "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0"],
   close: ["M18 6 6 18", "M6 6l12 12"],
 };
 
@@ -1094,53 +1095,97 @@ export function panel(title, content, { className = "", hideHeader = false } = {
  * Tick any number of options. options: [{ value, label, hint }]. Resolves to an array of the
  * ticked values, or null if cancelled.
  */
-export async function pickMany(
-  { title, intro, options, selected = [], okText = "Save", minSelected = 0, empty },
-) {
+export async function pickMany({
+  title,
+  eyebrow = "Select Options",
+  intro,
+  options,
+  selected = [],
+  okText = "Save",
+  minSelected = 0,
+  searchPlaceholder = "Search options...",
+  empty,
+}) {
   const picked = new Set(selected);
   const countEl = h("span", { class: "pick-count" });
+  const reqHint = minSelected > 0
+    ? h(
+      "span",
+      { class: "pick-req-hint" },
+      `Select at least ${minSelected}`,
+    )
+    : null;
   const checkboxes = [];
-  let saveButton;
+  let toggleAllBtn = null;
+  const saveButton = h(
+    "button",
+    {
+      class: "btn primary",
+      type: "button",
+      disabled: picked.size < minSelected,
+      onclick: () => {
+        if (picked.size >= minSelected) dlg.close("ok");
+      },
+    },
+    okText,
+  );
 
   function syncCount() {
+    const valid = picked.size >= minSelected;
     countEl.textContent = `${picked.size} of ${options.length} selected`;
-    if (saveButton) saveButton.disabled = picked.size < minSelected;
+    countEl.classList.toggle("is-active", picked.size > 0);
+    if (reqHint) reqHint.hidden = valid;
+    if (saveButton) saveButton.disabled = !valid;
+    if (toggleAllBtn) {
+      toggleAllBtn.textContent = picked.size === options.length ? "Clear all" : "Select all";
+    }
   }
+
+  const noMatch = h(
+    "p",
+    { class: "pick-no-match", role: "status", hidden: true },
+    "No matching options found.",
+  );
 
   const list = h(
     "div",
     { class: "pick-list" },
     options.length
-      ? options.map((o) => {
-        const box = h("input", { class: "pick-native", type: "checkbox", value: o.value });
-        box.checked = picked.has(o.value);
-        const row = h(
-          "label",
-          { class: `pick-row ${box.checked ? "is-checked" : ""}`.trim() },
-          box,
-          h("span", { class: "pick-box", "aria-hidden": "true" }, dlgIcon(ICONS.check, "2.6")),
-          h(
-            "span",
-            { class: "pick-copy" },
-            h("strong", {}, o.label),
-            o.hint ? h("small", {}, o.hint) : null,
-          ),
-        );
-        box.addEventListener("change", () => {
-          if (box.checked) picked.add(o.value);
-          else picked.delete(o.value);
-          row.classList.toggle("is-checked", box.checked);
-          syncCount();
-        });
-        checkboxes.push({ box, row, value: o.value });
-        return row;
-      })
+      ? [
+        ...options.map((o) => {
+          const box = h("input", { class: "pick-native", type: "checkbox", value: o.value });
+          box.checked = picked.has(o.value);
+          const row = h(
+            "label",
+            {
+              class: `pick-row ${box.checked ? "is-checked" : ""} ${o.hint ? "has-hint" : ""}`
+                .trim(),
+            },
+            box,
+            h("span", { class: "pick-box", "aria-hidden": "true" }, dlgIcon(ICONS.check, "2.6")),
+            h(
+              "span",
+              { class: "pick-copy" },
+              h("strong", {}, o.label),
+              o.hint ? h("small", {}, o.hint) : null,
+            ),
+          );
+          box.addEventListener("change", () => {
+            if (box.checked) picked.add(o.value);
+            else picked.delete(o.value);
+            row.classList.toggle("is-checked", box.checked);
+            syncCount();
+          });
+          checkboxes.push({ box, row, value: o.value });
+          return row;
+        }),
+        noMatch,
+      ]
       : h("p", { class: "muted" }, empty ?? "Nothing to choose from."),
   );
-  syncCount();
 
-  const toggleAllBtn = options.length > 1
-    ? h(
+  if (options.length > 1) {
+    toggleAllBtn = h(
       "button",
       {
         class: "pick-toggle-all",
@@ -1154,38 +1199,40 @@ export async function pickMany(
             else picked.delete(item.value);
           }
           syncCount();
-          toggleAllBtn.textContent = picked.size === options.length ? "Clear all" : "Select all";
         },
       },
-      picked.size === options.length ? "Clear all" : "Select all",
-    )
-    : null;
-
-  for (const item of checkboxes) {
-    item.box.addEventListener("change", () => {
-      if (toggleAllBtn) {
-        toggleAllBtn.textContent = picked.size === options.length ? "Clear all" : "Select all";
-      }
-    });
+      "Select all",
+    );
   }
 
   const search = h("input", {
     type: "search",
-    placeholder: "Search options...",
-    "aria-label": "Search options",
+    placeholder: searchPlaceholder,
+    "aria-label": searchPlaceholder,
   });
   search.addEventListener("input", () => {
     const term = search.value.trim().toLowerCase();
+    let visible = 0;
     for (const item of checkboxes) {
-      item.row.hidden = !item.row.textContent.toLowerCase().includes(term);
+      const hit = item.row.textContent.toLowerCase().includes(term);
+      item.row.hidden = !hit;
+      if (hit) visible++;
     }
+    noMatch.hidden = visible > 0;
   });
+
+  const searchWrap = options.length > 3
+    ? h("div", { class: "pick-search" }, dlgIcon(ICONS.search, "2"), search)
+    : null;
+
+  syncCount();
+
   const dlg = h(
     "dialog",
-    { class: "dlg", tabindex: "-1" },
+    { class: "dlg is-pick", tabindex: "-1" },
     dlgHeader({
       title,
-      eyebrow: "Select Options",
+      eyebrow,
       kind: "pick",
       onClose: () => dlg.close("cancel"),
     }),
@@ -1193,13 +1240,14 @@ export async function pickMany(
       "div",
       { class: "dlg-body" },
       intro ? h("p", { class: "dlg-intro" }, intro) : null,
-      options.length ? h("div", { class: "field" }, search) : null,
+      searchWrap,
       options.length ? h("div", { class: "pick-meta-bar" }, countEl, toggleAllBtn) : null,
       list,
     ),
     h(
       "div",
       { class: "dlg-actions" },
+      reqHint,
       h(
         "div",
         { class: "dlg-actions-end" },
@@ -1208,18 +1256,7 @@ export async function pickMany(
           { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
           "Cancel",
         ),
-        saveButton = h(
-          "button",
-          {
-            class: "btn primary",
-            type: "button",
-            disabled: picked.size < minSelected,
-            onclick: () => {
-              if (picked.size >= minSelected) dlg.close("ok");
-            },
-          },
-          okText,
-        ),
+        saveButton,
       ),
     ),
   );

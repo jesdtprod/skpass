@@ -25,7 +25,8 @@ export async function renderAccessLevels(root, ctx, initial = {}) {
   section.append(body);
   root.append(section);
   const { data: gates, error } = await fetchAllRows(() =>
-    ctx.sb.from("gates").select("id,name,active").is("deleted_at", null).order("name").order("id")
+    ctx.sb.from("gates").select("id,name,location,direction_mode,active").is("deleted_at", null)
+      .order("name").order("id")
   );
   if (error) {
     body.replaceChildren(
@@ -77,13 +78,24 @@ export async function renderAccessLevels(root, ctx, initial = {}) {
                 button.disabled = true;
                 button.setAttribute("aria-busy", "true");
                 try {
+                  const lane = {
+                    both: "Entrance + exit",
+                    in: "Entrance only",
+                    out: "Exit only",
+                  };
                   const selected = await pickMany({
                     title: `${accessLabel(level)} Gate Access`,
+                    eyebrow: "Access Level Policy",
                     intro:
                       "Select allowed gates. Saving updates every QR pass using this access level, including existing passes.",
-                    options: enabled.map((g) => ({ value: g.id, label: g.name })),
+                    options: enabled.map((g) => ({
+                      value: g.id,
+                      label: g.name,
+                      hint: [g.location, lane[g.direction_mode]].filter(Boolean).join(" \u00b7 "),
+                    })),
                     selected: ids.filter((id) => enabled.some((g) => g.id === id)),
                     okText: "Review Changes",
+                    searchPlaceholder: "Search gates...",
                     minSelected: 1,
                   });
                   if (!selected) {
@@ -93,7 +105,7 @@ export async function renderAccessLevels(root, ctx, initial = {}) {
                     toast("Select at least one enabled gate.", "error");
                     return;
                   }
-                  const sure = await confirmBox({
+                  const saved = await confirmBox({
                     title: `Apply to All ${accessLabel(level)} QR Passes?`,
                     eyebrow: "Access Level Policy",
                     subject: accessLabel(level),
@@ -103,19 +115,22 @@ export async function renderAccessLevels(root, ctx, initial = {}) {
                     note:
                       "Existing QR tokens stay unchanged. Offline scanners receive the new permissions after syncing. Blocked and expired passes remain denied.",
                     okText: "Apply to All Passes",
+                    onConfirm: () =>
+                      attempt(() =>
+                        ctx.sb.rpc("set_access_level_gates", {
+                          p_level: level,
+                          p_gate_ids: selected,
+                        })
+                      ),
                   });
-                  if (!sure) {
-                    return;
-                  }
-                  const r = await attempt(() =>
-                    ctx.sb.rpc("set_access_level_gates", { p_level: level, p_gate_ids: selected })
-                  );
-                  if (!r) return;
-                  policies = { ...policies, [level]: { gate_ids: r.data.gate_ids } };
+                  if (!saved) return;
+                  policies = { ...policies, [level]: { gate_ids: saved.data.gate_ids } };
                   paint();
                   toast(
-                    `${accessLabel(level)} gates saved. ${r.data.updated_passes} existing QR pass${
-                      r.data.updated_passes === 1 ? "" : "es"
+                    `${
+                      accessLabel(level)
+                    } gates saved. ${saved.data.updated_passes} existing QR pass${
+                      saved.data.updated_passes === 1 ? "" : "es"
                     } updated.`,
                   );
                 } finally {
