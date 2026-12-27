@@ -592,7 +592,7 @@ function showReadiness() {
   const line = readiness(passList.status(), updatedText);
   $("readiness").textContent = line.text;
   $("readiness").dataset.tone = line.tone;
-  $("readiness").hidden = false;
+  $("readiness").hidden = line.tone === "ok";
 }
 
 async function fetchPassList(since) {
