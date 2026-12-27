@@ -266,59 +266,76 @@ dialog.dlg .field :is(input, select, textarea) {
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-/* Smooth custom dropdown control inside dialogs */
-dialog.dlg .dlg-select-wrap,
-dialog.dlg .dlg-date-wrap {
+/* Smooth custom dropdown & calendar controls shared across admin dialogs and pages */
+:is(dialog.dlg, .admin-home) .dlg-select-wrap,
+:is(dialog.dlg, .admin-home) .dlg-date-wrap {
   position: relative;
+  flex-shrink: 0;
 }
-dialog.dlg .dlg-select-trigger,
-dialog.dlg .dlg-date-trigger {
+:is(dialog.dlg, .admin-home) .dlg-select-wrap.is-full {
+  width: 100%;
+}
+:is(dialog.dlg, .admin-home) .dlg-select-wrap select[hidden],
+:is(dialog.dlg, .admin-home) .dlg-date-wrap input[hidden] {
+  display: none !important;
+}
+:is(dialog.dlg, .admin-home) .dlg-select-trigger,
+:is(dialog.dlg, .admin-home) .dlg-date-trigger {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
+  height: 44px;
   min-height: 44px;
-  padding: 10px 12px 10px 13px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  margin: 0;
+  padding: 0 12px 0 13px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 11px;
   background: rgba(8, 12, 18, 0.78);
   color: #f1f5f9;
-  font: 500 13.5px/1.3 "Plus Jakarta Sans", sans-serif;
+  font: 500 13px/1.2 "Plus Jakarta Sans", sans-serif;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
-dialog.dlg .dlg-select-trigger:hover,
-dialog.dlg .dlg-date-trigger:hover {
+:is(dialog.dlg, .admin-home) .dlg-select-trigger:hover,
+:is(dialog.dlg, .admin-home) .dlg-date-trigger:hover {
   border-color: rgba(148, 163, 184, 0.36);
   background: rgba(12, 18, 26, 0.9);
 }
-dialog.dlg .dlg-select-trigger:focus-visible,
-dialog.dlg .dlg-date-trigger:focus-visible,
-dialog.dlg .dlg-select-trigger[aria-expanded="true"],
-dialog.dlg .dlg-date-trigger[aria-expanded="true"] {
+:is(dialog.dlg, .admin-home) .dlg-select-trigger:focus-visible,
+:is(dialog.dlg, .admin-home) .dlg-date-trigger:focus-visible,
+:is(dialog.dlg, .admin-home) .dlg-select-trigger[aria-expanded="true"],
+:is(dialog.dlg, .admin-home) .dlg-date-trigger[aria-expanded="true"] {
   border-color: #a3e635;
   background: rgba(8, 12, 18, 0.94);
   outline: none;
   box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.14);
 }
-dialog.dlg .dlg-select-value,
-dialog.dlg .dlg-date-value {
+:is(dialog.dlg, .admin-home) .dlg-select-value,
+:is(dialog.dlg, .admin-home) .dlg-date-value {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-dialog.dlg .dlg-select-value.is-placeholder,
-dialog.dlg .dlg-date-value.is-placeholder {
+:is(dialog.dlg, .admin-home) .dlg-date-prefix {
+  font: 600 10px/1 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  flex-shrink: 0;
+}
+:is(dialog.dlg, .admin-home) .dlg-select-value.is-placeholder,
+:is(dialog.dlg, .admin-home) .dlg-date-value.is-placeholder {
   color: #64748b;
   font-weight: 400;
 }
-dialog.dlg .dlg-date-icon {
+:is(dialog.dlg, .admin-home) .dlg-date-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -326,15 +343,15 @@ dialog.dlg .dlg-date-icon {
   flex-shrink: 0;
   transition: color 0.15s ease;
 }
-dialog.dlg .dlg-date-trigger:hover .dlg-date-icon,
-dialog.dlg .dlg-date-trigger[aria-expanded="true"] .dlg-date-icon {
+:is(dialog.dlg, .admin-home) .dlg-date-trigger:hover .dlg-date-icon,
+:is(dialog.dlg, .admin-home) .dlg-date-trigger[aria-expanded="true"] .dlg-date-icon {
   color: #a3e635;
 }
-dialog.dlg .dlg-date-icon svg {
-  width: 16px;
-  height: 16px;
+:is(dialog.dlg, .admin-home) .dlg-date-icon svg {
+  width: 15px;
+  height: 15px;
 }
-dialog.dlg .dlg-select-chevron {
+:is(dialog.dlg, .admin-home) .dlg-select-chevron {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,15 +359,15 @@ dialog.dlg .dlg-select-chevron {
   flex-shrink: 0;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
 }
-dialog.dlg .dlg-select-chevron svg {
-  width: 15px;
-  height: 15px;
+:is(dialog.dlg, .admin-home) .dlg-select-chevron svg {
+  width: 14px;
+  height: 14px;
 }
-dialog.dlg [aria-expanded="true"] .dlg-select-chevron {
+:is(dialog.dlg, .admin-home) [aria-expanded="true"] .dlg-select-chevron {
   transform: rotate(180deg);
   color: #a3e635;
 }
-dialog.dlg .dlg-select-menu {
+:is(dialog.dlg, .admin-home) .dlg-select-menu {
   position: fixed;
   z-index: 90;
   box-sizing: border-box;
@@ -368,19 +385,19 @@ dialog.dlg .dlg-select-menu {
   transform-origin: top center;
   transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
-dialog.dlg .dlg-select-menu.is-above {
+:is(dialog.dlg, .admin-home) .dlg-select-menu.is-above {
   transform: translateY(6px) scale(0.985);
   transform-origin: bottom center;
 }
-dialog.dlg .dlg-select-menu.is-open {
+:is(dialog.dlg, .admin-home) .dlg-select-menu.is-open {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
-dialog.dlg .dlg-select-menu[hidden],
-dialog.dlg .dlg-cal-panel[hidden] {
+:is(dialog.dlg, .admin-home) .dlg-select-menu[hidden],
+:is(dialog.dlg, .admin-home) .dlg-cal-panel[hidden] {
   display: none !important;
 }
-dialog.dlg .dlg-select-option {
+:is(dialog.dlg, .admin-home) .dlg-select-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -396,31 +413,31 @@ dialog.dlg .dlg-select-option {
   touch-action: manipulation;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
-dialog.dlg .dlg-select-option:hover,
-dialog.dlg .dlg-select-option:focus-visible {
+:is(dialog.dlg, .admin-home) .dlg-select-option:hover,
+:is(dialog.dlg, .admin-home) .dlg-select-option:focus-visible {
   background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
   outline: none;
 }
-dialog.dlg .dlg-select-option.is-selected {
+:is(dialog.dlg, .admin-home) .dlg-select-option.is-selected {
   background: rgba(163, 230, 53, 0.12);
   border-color: rgba(163, 230, 53, 0.3);
   color: #e9f9c7;
 }
-dialog.dlg .dlg-select-opt-copy {
+:is(dialog.dlg, .admin-home) .dlg-select-opt-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
-dialog.dlg .dlg-select-opt-label {
+:is(dialog.dlg, .admin-home) .dlg-select-opt-label {
   font: 600 13px/1.3 "Plus Jakarta Sans", sans-serif;
 }
-dialog.dlg .dlg-select-opt-desc {
+:is(dialog.dlg, .admin-home) .dlg-select-opt-desc {
   color: #8b9eb0;
   font: 400 11.5px/1.35 "Plus Jakarta Sans", sans-serif;
 }
-dialog.dlg .dlg-select-check {
+:is(dialog.dlg, .admin-home) .dlg-select-check {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -431,16 +448,16 @@ dialog.dlg .dlg-select-check {
   opacity: 0;
   transition: opacity 0.14s ease;
 }
-dialog.dlg .dlg-select-option.is-selected .dlg-select-check {
+:is(dialog.dlg, .admin-home) .dlg-select-option.is-selected .dlg-select-check {
   opacity: 1;
 }
-dialog.dlg .dlg-select-check svg {
+:is(dialog.dlg, .admin-home) .dlg-select-check svg {
   width: 15px;
   height: 15px;
 }
 
-/* Custom obsidian calendar popover inside dialogs */
-dialog.dlg .dlg-cal-panel {
+/* Custom obsidian calendar popover across admin dialogs and pages */
+:is(dialog.dlg, .admin-home) .dlg-cal-panel {
   position: fixed;
   z-index: 95;
   box-sizing: border-box;
@@ -454,32 +471,32 @@ dialog.dlg .dlg-cal-panel {
   transform-origin: top left;
   transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
-dialog.dlg .dlg-cal-panel.is-above {
+:is(dialog.dlg, .admin-home) .dlg-cal-panel.is-above {
   transform: translateY(6px) scale(0.98);
   transform-origin: bottom left;
 }
-dialog.dlg .dlg-cal-panel.is-open {
+:is(dialog.dlg, .admin-home) .dlg-cal-panel.is-open {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
-dialog.dlg .dlg-cal-head {
+:is(dialog.dlg, .admin-home) .dlg-cal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
 }
-dialog.dlg .dlg-cal-title {
+:is(dialog.dlg, .admin-home) .dlg-cal-title {
   color: #f8fafc;
   font: 700 13.5px/1.2 "Space Grotesk", sans-serif;
   letter-spacing: -0.01em;
 }
-dialog.dlg .dlg-cal-navs {
+:is(dialog.dlg, .admin-home) .dlg-cal-navs {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-dialog.dlg .dlg-cal-nav {
+:is(dialog.dlg, .admin-home) .dlg-cal-nav {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -492,31 +509,31 @@ dialog.dlg .dlg-cal-nav {
   cursor: pointer;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
-dialog.dlg .dlg-cal-nav svg {
+:is(dialog.dlg, .admin-home) .dlg-cal-nav svg {
   width: 14px;
   height: 14px;
 }
-dialog.dlg .dlg-cal-nav:hover:not(:disabled) {
+:is(dialog.dlg, .admin-home) .dlg-cal-nav:hover:not(:disabled) {
   background: rgba(163, 230, 53, 0.12);
   border-color: rgba(163, 230, 53, 0.4);
   color: #ffffff;
 }
-dialog.dlg .dlg-cal-nav:disabled {
+:is(dialog.dlg, .admin-home) .dlg-cal-nav:disabled {
   opacity: 0.3;
   cursor: not-allowed;
 }
-dialog.dlg .dlg-cal-grid {
+:is(dialog.dlg, .admin-home) .dlg-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;
 }
-dialog.dlg .dlg-cal-dow {
+:is(dialog.dlg, .admin-home) .dlg-cal-dow {
   text-align: center;
   padding: 4px 0;
   color: #7e92a6;
   font: 600 10.5px/1 "JetBrains Mono", ui-monospace, monospace;
 }
-dialog.dlg .dlg-cal-day {
+:is(dialog.dlg, .admin-home) .dlg-cal-day {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -530,29 +547,29 @@ dialog.dlg .dlg-cal-day {
   touch-action: manipulation;
   transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease;
 }
-dialog.dlg .dlg-cal-day:hover:not(:disabled):not(.is-selected) {
+:is(dialog.dlg, .admin-home) .dlg-cal-day:hover:not(:disabled):not(.is-selected) {
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
 }
-dialog.dlg .dlg-cal-day[aria-current="date"] {
+:is(dialog.dlg, .admin-home) .dlg-cal-day[aria-current="date"] {
   border-color: rgba(163, 230, 53, 0.45);
   color: #d9f99d;
 }
-dialog.dlg .dlg-cal-day.is-selected {
+:is(dialog.dlg, .admin-home) .dlg-cal-day.is-selected {
   background: #a3e635;
   border-color: #a3e635;
   color: #0d1807;
   font-weight: 700;
 }
-dialog.dlg .dlg-cal-day:disabled {
+:is(dialog.dlg, .admin-home) .dlg-cal-day:disabled {
   opacity: 0.25;
   cursor: not-allowed;
 }
-dialog.dlg .dlg-cal-day:focus-visible {
+:is(dialog.dlg, .admin-home) .dlg-cal-day:focus-visible {
   outline: 2px solid #a3e635;
   outline-offset: 1px;
 }
-dialog.dlg .dlg-cal-foot {
+:is(dialog.dlg, .admin-home) .dlg-cal-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -560,7 +577,7 @@ dialog.dlg .dlg-cal-foot {
   padding-top: 9px;
   border-top: 1px solid rgba(148, 163, 184, 0.12);
 }
-dialog.dlg .dlg-cal-action {
+:is(dialog.dlg, .admin-home) .dlg-cal-action {
   padding: 5px 10px;
   border: 0;
   border-radius: 7px;
@@ -570,12 +587,18 @@ dialog.dlg .dlg-cal-action {
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
-dialog.dlg .dlg-cal-action:hover {
+:is(dialog.dlg, .admin-home) .dlg-cal-action:hover {
   background: rgba(255, 255, 255, 0.07);
   color: #ffffff;
 }
-dialog.dlg .dlg-cal-action.is-today {
+:is(dialog.dlg, .admin-home) .dlg-cal-action.is-today {
   color: #bef264;
+}
+@media (max-width: 1100px) {
+  .admin-home .ap-filterbar .dlg-select-wrap,
+  .admin-home .ap-filterbar .dlg-date-wrap {
+    flex: 1 1 160px;
+  }
 }
 dialog.dlg .field :is(input, textarea)::placeholder {
   color: #64748b;

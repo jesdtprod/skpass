@@ -1,5 +1,5 @@
 import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
-import { ask } from "./dialog.js";
+import { ask, enhanceSelect } from "./dialog.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import {
   attempt,
@@ -19,7 +19,6 @@ const ICON_REFRESH =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
 const ICON_PLUS = "M12 5v14M5 12h14";
 const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
-const ICON_CHEVRON = "m6 9 6 6 6-6";
 const ICON_EYE =
   "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
 const ICON_CAR =
@@ -308,7 +307,11 @@ export async function render(root, ctx) {
       ["rejected", "Rejected"],
     ].map(([v, l]) => h("option", { value: v }, l)),
   );
-  const statusWrap = h("div", { class: "vh-select-wrap" }, status, svgIcon(ICON_CHEVRON));
+  const statusWrap = enhanceSelect(status, {
+    label: "Filter by status",
+    ariaLabel: "Filter by status",
+    minWidth: 162,
+  }).node;
 
   const tabCounts = new Map();
   const tabs = h("div", { class: "ap-filter-tabs", "aria-label": "Vehicle categories" });

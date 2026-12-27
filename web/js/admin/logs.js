@@ -1,5 +1,6 @@
 import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 import { movementResult } from "./dashboard-calc.js";
+import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { renderIncidents } from "./incidents.js";
 import { tableSkeleton } from "./skeleton.js";
 import { addDays, downloadText, fmtTime, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
@@ -13,7 +14,6 @@ const ICON_REFRESH =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
 const ICON_DOWNLOAD = "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3";
 const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
-const ICON_CHEVRON = "m6 9 6 6 6-6";
 const ICON_LIST = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
 
 const CATEGORY_LABELS = {
@@ -108,10 +108,10 @@ export async function render(root, ctx) {
   );
   const note = h("p", { class: "lg-export-note", hidden: true });
 
-  const selectWrap = (selectEl) =>
-    h("div", { class: "vh-select-wrap" }, selectEl, svgIcon(ICON_CHEVRON));
+  const selectWrap = (selectEl, label, minWidth = 148) =>
+    enhanceSelect(selectEl, { label, ariaLabel: label, minWidth }).node;
   const dateField = (label, input) =>
-    h("label", { class: "lg-date-field" }, h("span", {}, label), input);
+    enhanceDate(input, { label: `${label} date`, ariaLabel: `${label} date`, prefix: label }).node;
 
   const movements = h("div", { class: "lg-pane" });
   const incidents = h("div", { class: "lg-pane", hidden: true });
@@ -154,9 +154,9 @@ export async function render(root, ctx) {
       searchWrap,
       dateField("From", el.from),
       dateField("To", el.to),
-      selectWrap(el.gate),
-      selectWrap(el.direction),
-      selectWrap(el.result),
+      selectWrap(el.gate, "Filter by gate", 156),
+      selectWrap(el.direction, "Filter by direction", 136),
+      selectWrap(el.result, "Filter by result", 148),
     ),
     note,
     box,

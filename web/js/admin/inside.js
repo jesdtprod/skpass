@@ -1,5 +1,6 @@
 import { paginateTableRows } from "./table-pagination.js";
 import { insideNote } from "./dashboard-calc.js";
+import { enhanceSelect } from "./dialog.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import { fetchAllRows, fmtTime, h, liveRefresh } from "./util.js";
 import { openVehicle } from "./vehicle-detail.js";
@@ -10,7 +11,6 @@ const ICON_REFRESH =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
 const ICON_SCAN = "M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M4 12h16";
 const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
-const ICON_CHEVRON = "m6 9 6 6 6-6";
 const ICON_EYE =
   "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
 const ICON_X = "M6 6l12 12M18 6L6 18";
@@ -120,7 +120,12 @@ export async function render(root, ctx) {
     { class: "vh-select", "aria-label": "Filter by entry gate" },
     h("option", { value: "" }, "All Gates"),
   );
-  const gateWrap = h("div", { class: "vh-select-wrap" }, gateSelect, svgIcon(ICON_CHEVRON));
+  const gateDd = enhanceSelect(gateSelect, {
+    label: "Filter by entry gate",
+    ariaLabel: "Filter by entry gate",
+    minWidth: 162,
+  });
+  const gateWrap = gateDd.node;
 
   let category = "all";
   const tabCounts = new Map();
@@ -194,6 +199,7 @@ export async function render(root, ctx) {
   for (const g of gates ?? []) {
     gateSelect.append(h("option", { value: g.id }, g.name));
   }
+  gateDd.syncOptions();
 
   let rows = [];
   let latest = 0;

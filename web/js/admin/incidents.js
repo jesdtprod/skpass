@@ -1,13 +1,13 @@
 import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 // Offline incidents: what guards decided with no connection that is not a normal movement.
 import { incidentLabel } from "./dashboard-calc.js";
+import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { tableSkeleton } from "./skeleton.js";
 import { addDays, fmtTime, h, liveRefresh, todayLocal } from "./util.js";
 
 const SELECT =
   "id,kind,code,direction,happened_at,vehicles(plate),gates(name),profiles:reported_by(full_name)";
 const HEAD = ["Time", "Plate", "What happened", "Gate", "Direction", "Guard"];
-const ICON_CHEVRON = "m6 9 6 6 6-6";
 const ICON_SHIELD = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
 
 function svgIcon(d) {
@@ -50,7 +50,7 @@ export async function renderIncidents(root, ctx, gates, onCount) {
     ...gates.map((g) => h("option", { value: g.id }, g.name)),
   ]);
   const dateField = (label, input) =>
-    h("label", { class: "lg-date-field" }, h("span", {}, label), input);
+    enhanceDate(input, { label: `${label} date`, ariaLabel: `${label} date`, prefix: label }).node;
   const box = h(
     "div",
     {},
@@ -62,7 +62,8 @@ export async function renderIncidents(root, ctx, gates, onCount) {
       { class: "ap-filterbar lg-filterbar" },
       dateField("From", from),
       dateField("To", to),
-      h("div", { class: "vh-select-wrap" }, gate, svgIcon(ICON_CHEVRON)),
+      enhanceSelect(gate, { label: "Filter by gate", ariaLabel: "Filter by gate", minWidth: 162 })
+        .node,
     ),
     box,
   );

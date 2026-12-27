@@ -222,15 +222,15 @@ body.register-page {
   width: 100%;
   min-height: 48px;
   padding: 12px 44px 12px 14px;
-  background: #10171b;
-  border: 1px solid #37434b;
-  border-radius: 10px;
-  color: #e9eef0;
+  background: rgba(8, 12, 18, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 11px;
+  color: #f1f5f9;
   text-align: left;
-  font: 400 14px/22px "Plus Jakarta Sans", sans-serif;
+  font: 500 14px/22px "Plus Jakarta Sans", sans-serif;
   cursor: pointer;
   position: relative;
-  transition: border-color .18s, background .18s;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 .register-page .dropdown-trigger::after {
   content: "";
@@ -239,20 +239,25 @@ body.register-page {
   top: 18px;
   width: 8px;
   height: 8px;
-  border-right: 1.8px solid #99aeb8;
-  border-bottom: 1.8px solid #99aeb8;
+  border-right: 1.8px solid #8b9eb0;
+  border-bottom: 1.8px solid #8b9eb0;
   transform: rotate(45deg);
-  transition: transform .18s;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease;
 }
+.register-page .dropdown-trigger:focus-visible,
 .register-page .dropdown-trigger[aria-expanded="true"] {
   border-color: #a3e635;
+  background: rgba(8, 12, 18, 0.94);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.14);
 }
 .register-page .dropdown-trigger[aria-expanded="true"]::after {
+  border-color: #a3e635;
   transform: translateY(4px) rotate(225deg);
 }
 .register-page .dropdown-trigger:hover {
-  background: #151e23;
-  border-color: #6c818c;
+  background: rgba(12, 18, 26, 0.9);
+  border-color: rgba(148, 163, 184, 0.38);
 }
 .register-page .dropdown-options {
   position: absolute;
@@ -260,16 +265,19 @@ body.register-page {
   left: 0;
   right: 0;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   padding: 6px;
   max-height: 280px;
   overflow-y: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
-  background: #192126;
-  border: 1px solid #3b484f;
-  border-radius: 12px;
-  box-shadow: 0 16px 40px #0006;
-  animation: dropdown-enter .16s ease-out;
+  background: linear-gradient(180deg, #16202b 0%, #0e151e 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 13px;
+  box-shadow: 0 22px 48px -10px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  animation: dropdown-enter 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .register-page .dropdown-options::-webkit-scrollbar {
   display: none;
@@ -278,35 +286,43 @@ body.register-page {
   display: none;
 }
 .register-page .dropdown-options [role="option"] {
-  padding: 10px 32px 10px 12px;
-  min-height: 44px;
-  border-radius: 7px;
-  font: 400 14px/22px "Plus Jakarta Sans", sans-serif;
-  color: #d4dfe5;
+  display: flex;
+  align-items: center;
+  padding: 9px 34px 9px 12px;
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: 600 13.5px/1.35 "Plus Jakarta Sans", sans-serif;
+  color: #e2e8f0;
   cursor: pointer;
   position: relative;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .register-page .dropdown-options [role="option"]:hover,
 .register-page .dropdown-options .active {
-  background: #ffffff09;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
 }
 .register-page .dropdown-options [aria-selected="true"] {
-  background: #a3e63512;
-  color: #b8ed65;
+  background: rgba(163, 230, 53, 0.12);
+  border-color: rgba(163, 230, 53, 0.3);
+  color: #e9f9c7;
 }
 .register-page .dropdown-options [aria-selected="true"]::after {
   content: "\2713";
   position: absolute;
   right: 12px;
+  color: #a3e635;
+  font-weight: 700;
 }
 @keyframes dropdown-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 @media (max-width: 639px) {

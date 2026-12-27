@@ -1,3 +1,4 @@
+import { enhanceSelect } from "./dialog.js";
 import { bone } from "./skeleton.js";
 import { attempt, h, toast } from "./util.js";
 
@@ -5,7 +6,6 @@ const ICON_RESET =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
 const ICON_SAVE =
   "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2ZM17 21v-8H7v8M7 3v5h8";
-const ICON_CHEVRON = "m6 9 6 6 6-6";
 
 function svgIcon(d) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -199,12 +199,11 @@ export async function render(root, ctx) {
           d.options.map(([v, l]) => h("option", { value: v, selected: cur[d.key] === v }, l)),
         );
         inputs[d.key] = select;
-        control = h(
-          "div",
-          { class: "vh-select-wrap set-select-wrap" },
-          select,
-          svgIcon(ICON_CHEVRON),
-        );
+        control = enhanceSelect(select, {
+          label: d.label,
+          triggerId: `s-${d.key}-trigger`,
+          fullWidth: true,
+        }).node;
       } else {
         const input = h("input", {
           id: `s-${d.key}`,
@@ -227,7 +226,7 @@ export async function render(root, ctx) {
         h(
           "div",
           { class: "set-field" },
-          h("label", { for: `s-${d.key}` }, d.label),
+          h("label", { for: d.kind === "select" ? `s-${d.key}-trigger` : `s-${d.key}` }, d.label),
           control,
           d.hint ? h("p", { class: "set-hint" }, d.hint) : null,
         ),
@@ -257,6 +256,7 @@ export async function render(root, ctx) {
     err.hidden = true;
     for (const d of DEFS) {
       inputs[d.key].value = cur[d.key] ?? "";
+      inputs[d.key].dispatchEvent(new Event("change", { bubbles: true }));
     }
     syncDirty();
   });

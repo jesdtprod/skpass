@@ -110,9 +110,11 @@ function placePopover(trigger, popover, { matchWidth = true, width = 296 } = {})
 }
 
 /** Smooth custom dropdown bound to a hidden native <select> so form values stay standard. */
-function createDlgDropdown(select, field, dlg, onCleanup) {
-  const opts = field.options ?? [];
-  const wrap = h("div", { class: "dlg-select-wrap" });
+function createDlgDropdown(select, field, scopeEl = document, onCleanup = () => {}) {
+  const wrap = h("div", {
+    class: `dlg-select-wrap ${field.fullWidth ? "is-full" : ""}`.trim(),
+    style: field.minWidth ? `min-width:${field.minWidth}px;` : null,
+  });
   select.hidden = true;
   select.tabIndex = -1;
   select.setAttribute("aria-hidden", "true");
@@ -123,7 +125,8 @@ function createDlgDropdown(select, field, dlg, onCleanup) {
     {
       class: "dlg-select-trigger",
       type: "button",
-      id: `f-${field.name}-trigger`,
+      id: field.triggerId ?? (field.name ? `f-${field.name}-trigger` : null),
+      "aria-label": field.ariaLabel ?? null,
       "aria-haspopup": "listbox",
       "aria-expanded": "false",
     },
@@ -134,13 +137,23 @@ function createDlgDropdown(select, field, dlg, onCleanup) {
   const menu = h("div", {
     class: "dlg-select-menu",
     role: "listbox",
-    "aria-label": field.label,
+    "aria-label": field.label ?? field.ariaLabel ?? "Options",
     hidden: true,
   });
 
-  const itemBtns = [];
+  let opts = [];
+  let itemBtns = [];
   let openState = false;
   let activeIdx = 0;
+
+  function readOpts() {
+    if (field.options?.length) return field.options;
+    return [...select.options].map((o) => ({
+      value: o.value,
+      label: o.textContent ?? "",
+      desc: o.dataset?.desc ?? "",
+    }));
+  }
 
   function syncDisplay() {
     const idx = Math.max(
@@ -169,12 +182,10 @@ function createDlgDropdown(select, field, dlg, onCleanup) {
 
   function openMenu() {
     if (openState) return;
-    // Close any other open popover in this dialog first.
-    dlg.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: menu } }));
+    scopeEl.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: menu } }));
     openState = true;
     menu.hidden = false;
     placePopover(trigger, menu, { matchWidth: true });
-    // Re-measure with actual height in case it should flip upward.
     placePopover(trigger, menu, { matchWidth: true });
     requestAnimationFrame(() => menu.classList.add("is-open"));
     trigger.setAttribute("aria-expanded", "true");
@@ -192,56 +203,62 @@ function createDlgDropdown(select, field, dlg, onCleanup) {
     closeMenu(true);
   }
 
-  opts.forEach((o, idx) => {
-    const item = h(
-      "button",
-      {
-        class: "dlg-select-option",
-        type: "button",
-        role: "option",
-        tabindex: "-1",
-        "aria-selected": "false",
-        onclick: () => choose(idx),
-      },
-      h(
-        "span",
-        { class: "dlg-select-opt-copy" },
-        h("span", { class: "dlg-select-opt-label" }, o.label),
-        o.desc ? h("span", { class: "dlg-select-opt-desc" }, o.desc) : null,
-      ),
-      h("span", { class: "dlg-select-check" }, dlgIcon(ICONS.check, "2.2")),
-    );
-    item.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        activeIdx = (idx + 1) % itemBtns.length;
-        itemBtns[activeIdx].focus();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        activeIdx = (idx - 1 + itemBtns.length) % itemBtns.length;
-        itemBtns[activeIdx].focus();
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        activeIdx = 0;
-        itemBtns[activeIdx].focus();
-      } else if (e.key === "End") {
-        e.preventDefault();
-        activeIdx = itemBtns.length - 1;
-        itemBtns[activeIdx].focus();
-      } else if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        choose(idx);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu(true);
-      } else if (e.key === "Tab") {
-        closeMenu(false);
-      }
+  function syncOptions() {
+    opts = readOpts();
+    itemBtns = [];
+    menu.replaceChildren();
+    opts.forEach((o, idx) => {
+      const item = h(
+        "button",
+        {
+          class: "dlg-select-option",
+          type: "button",
+          role: "option",
+          tabindex: "-1",
+          "aria-selected": "false",
+          onclick: () => choose(idx),
+        },
+        h(
+          "span",
+          { class: "dlg-select-opt-copy" },
+          h("span", { class: "dlg-select-opt-label" }, o.label),
+          o.desc ? h("span", { class: "dlg-select-opt-desc" }, o.desc) : null,
+        ),
+        h("span", { class: "dlg-select-check" }, dlgIcon(ICONS.check, "2.2")),
+      );
+      item.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          activeIdx = (idx + 1) % itemBtns.length;
+          itemBtns[activeIdx].focus();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          activeIdx = (idx - 1 + itemBtns.length) % itemBtns.length;
+          itemBtns[activeIdx].focus();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          activeIdx = 0;
+          itemBtns[activeIdx].focus();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          activeIdx = itemBtns.length - 1;
+          itemBtns[activeIdx].focus();
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          choose(idx);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu(true);
+        } else if (e.key === "Tab") {
+          closeMenu(false);
+        }
+      });
+      itemBtns.push(item);
+      menu.append(item);
     });
-    itemBtns.push(item);
-    menu.append(item);
-  });
+    syncDisplay();
+  }
 
   trigger.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -262,22 +279,33 @@ function createDlgDropdown(select, field, dlg, onCleanup) {
     if (openState && !wrap.contains(e.target) && !menu.contains(e.target)) closeMenu(false);
   };
   const onReposition = () => {
-    if (openState) placePopover(trigger, menu, { matchWidth: true });
+    if (openState) {
+      if (!wrap.isConnected) return closeMenu(false);
+      placePopover(trigger, menu, { matchWidth: true });
+    }
   };
-  dlg.addEventListener("dlg:close-popovers", onCloseAll);
-  dlg.addEventListener("click", onDocClick);
+  const onScrollClose = () => {
+    if (openState) closeMenu(false);
+  };
+  scopeEl.addEventListener("dlg:close-popovers", onCloseAll);
+  scopeEl.addEventListener("click", onDocClick);
   window.addEventListener("resize", onReposition);
+  if (scopeEl === document) window.addEventListener("scroll", onScrollClose, { passive: true });
   onCleanup(() => {
+    scopeEl.removeEventListener("dlg:close-popovers", onCloseAll);
+    scopeEl.removeEventListener("click", onDocClick);
     window.removeEventListener("resize", onReposition);
+    if (scopeEl === document) window.removeEventListener("scroll", onScrollClose);
   });
 
-  syncDisplay();
+  select.addEventListener("change", syncDisplay);
+  syncOptions();
   wrap.append(select, trigger, menu);
-  return { node: wrap, focusEl: trigger, close: closeMenu };
+  return { node: wrap, focusEl: trigger, close: closeMenu, syncOptions, syncDisplay };
 }
 
 /** Custom obsidian calendar picker bound to a hidden native <input type="date">. */
-function createDlgCalendar(input, field, dlg, onCleanup) {
+function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {}) {
   const wrap = h("div", { class: "dlg-date-wrap" });
   input.hidden = true;
   input.tabIndex = -1;
@@ -297,11 +325,13 @@ function createDlgCalendar(input, field, dlg, onCleanup) {
     {
       class: "dlg-date-trigger",
       type: "button",
-      id: `f-${field.name}-trigger`,
+      id: field.triggerId ?? (field.name ? `f-${field.name}-trigger` : null),
+      "aria-label": field.ariaLabel ?? null,
       "aria-haspopup": "dialog",
       "aria-expanded": "false",
     },
     h("span", { class: "dlg-date-icon" }, dlgIcon(ICONS.calendar, "1.8")),
+    field.prefix ? h("span", { class: "dlg-date-prefix" }, field.prefix) : null,
     valueText,
     h("span", { class: "dlg-select-chevron" }, dlgIcon(ICONS.chevron, "2")),
   );
@@ -309,7 +339,7 @@ function createDlgCalendar(input, field, dlg, onCleanup) {
   const panelEl = h("div", {
     class: "dlg-cal-panel",
     role: "dialog",
-    "aria-label": `${field.label} calendar`,
+    "aria-label": `${field.label ?? field.prefix ?? "Date"} calendar`,
     hidden: true,
   });
 
@@ -491,7 +521,7 @@ function createDlgCalendar(input, field, dlg, onCleanup) {
 
   function openCal() {
     if (openState) return;
-    dlg.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: panelEl } }));
+    scopeEl.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: panelEl } }));
     const todayIso = toIso(new Date());
     const initial = input.value || (input.min && todayIso < input.min ? input.min : todayIso);
     viewMonth = parseIso(initial);
@@ -518,19 +548,39 @@ function createDlgCalendar(input, field, dlg, onCleanup) {
     if (openState && !wrap.contains(e.target) && !panelEl.contains(e.target)) closeCal(false);
   };
   const onReposition = () => {
-    if (openState) placePopover(trigger, panelEl, { matchWidth: false, width: 296 });
+    if (openState) {
+      if (!wrap.isConnected) return closeCal(false);
+      placePopover(trigger, panelEl, { matchWidth: false, width: 296 });
+    }
   };
-  dlg.addEventListener("dlg:close-popovers", onCloseAll);
-  dlg.addEventListener("click", onDocClick);
+  const onScrollClose = () => {
+    if (openState) closeCal(false);
+  };
+  scopeEl.addEventListener("dlg:close-popovers", onCloseAll);
+  scopeEl.addEventListener("click", onDocClick);
   window.addEventListener("resize", onReposition);
+  if (scopeEl === document) window.addEventListener("scroll", onScrollClose, { passive: true });
   onCleanup(() => {
+    scopeEl.removeEventListener("dlg:close-popovers", onCloseAll);
+    scopeEl.removeEventListener("click", onDocClick);
     window.removeEventListener("resize", onReposition);
+    if (scopeEl === document) window.removeEventListener("scroll", onScrollClose);
   });
 
   input.addEventListener("change", syncDisplay);
   syncDisplay();
   wrap.append(input, trigger, panelEl);
-  return { node: wrap, focusEl: trigger, close: closeCal };
+  return { node: wrap, focusEl: trigger, close: closeCal, syncDisplay };
+}
+
+/** Reuse the smooth obsidian dropdown on any admin page (filter bars, settings, etc.). */
+export function enhanceSelect(select, opts = {}) {
+  return createDlgDropdown(select, opts, document);
+}
+
+/** Reuse the custom obsidian calendar picker on any admin page (Logs, Incidents, etc.). */
+export function enhanceDate(input, opts = {}) {
+  return createDlgCalendar(input, opts, document);
 }
 
 function open(dlg) {
