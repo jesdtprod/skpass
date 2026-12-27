@@ -102,8 +102,8 @@ function renderStatusBadge(status, expired) {
   let isApproved = false;
 
   if (expired) {
-    badgeCls = "bg-slate-800/90 border-slate-700 text-slate-400";
-    dotCls = "bg-slate-400";
+    badgeCls = "bg-rose-950/60 border-rose-500/30 text-rose-400";
+    dotCls = "bg-rose-400";
     label = "Expired";
   } else if (status === "approved") {
     badgeCls = "bg-emerald-950/60 border-emerald-500/30 text-emerald-400";
@@ -430,18 +430,6 @@ function card(rec, view, note) {
       ),
     );
   } else if (s === "approved" && view.token) {
-    if (view.expired) {
-      kids.push(
-        h(
-          "div",
-          {
-            class:
-              "p-3 mb-4 rounded-xl border border-rose-500/30 bg-rose-950/40 text-rose-200 text-xs font-medium",
-          },
-          "This pass has expired.",
-        ),
-      );
-    }
     if (view.not_yet_valid) {
       kids.push(
         h(
