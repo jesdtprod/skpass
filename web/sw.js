@@ -57,6 +57,8 @@ const SHELL = [
   "./js/left-sessions.js",
   "./js/left-sync.js",
   "./js/send-saved.js",
+  "./js/sync-screen.js",
+  "./css/sync-screen.css",
   "./js/alert-sound.js",
   "./js/gate-contact.js",
   "./js/pass-list.js",

@@ -32,6 +32,7 @@ import {
   VIBRATION,
 } from "./scan-ui.js";
 import { callRpc, createSender } from "./send-saved.js";
+import { createSyncScreen, passesLine, scansLine } from "./sync-screen.js";
 
 const $ = (id) => document.getElementById(id);
 const video = $("video");
@@ -61,6 +62,36 @@ const detector = "BarcodeDetector" in globalThis
 const canvas = document.createElement("canvas");
 const g2d = canvas.getContext("2d", { willReadFrequently: true });
 
+// ------------------------------------------------------------------ "Syncing data" screen
+const SYNC_TITLES = {
+  busy: ["Syncing data…", "Getting this phone ready to scan, also without internet."],
+  done: ["Ready to scan", "Everything is up to date."],
+  failed: ["Not everything is updated", "You can scan. It is tried again automatically."],
+};
+const syncScreen = createSyncScreen(({ open, state, canSkip, steps }) => {
+  const box = $("syncscreen");
+  const [title, text] = SYNC_TITLES[state];
+  box.hidden = !open;
+  box.dataset.state = state;
+  $("syncscreen-title").textContent = title;
+  $("syncscreen-text").textContent = text;
+  $("syncscreen-skip").hidden = !canSkip;
+  $("syncscreen-steps").replaceChildren(...steps.map((s) => {
+    const li = document.createElement("li");
+    li.dataset.state = s.state;
+    li.textContent = s.text;
+    return li;
+  }));
+});
+$("syncscreen-skip").addEventListener("click", syncScreen.close);
+const SYNC_STEPS = [
+  { id: "passes", text: "Downloading the pass list…" },
+  { id: "scans", text: "Sending saved scans…" },
+];
+if (navigator.onLine) {
+  syncScreen.open([{ id: "account", text: "Checking your account and gates…" }, ...SYNC_STEPS]);
+}
+
 // ------------------------------------------------------------------ setup
 // allowOffline: a guard must be able to open the scanner with no signal.
 const { user, profile } = await requireStaff(["guard", "admin"], { allowOffline: true });
@@ -79,17 +110,26 @@ function setBanner(msg) {
   banner.hidden = !msg;
 }
 
+let downloading = false; // a change in the pass list is on its way
 function updateNetworkBadge({ pending = 0, isSyncing = false } = {}) {
   const online = navigator.onLine;
   document.body.classList.toggle("is-offline", !online);
   const pill = $("net-status");
   if (!pill) return;
-  const state = !online ? "offline" : isSyncing ? "syncing" : pending > 0 ? "queued" : "online";
+  const state = !online
+    ? "offline"
+    : isSyncing || downloading
+    ? "syncing"
+    : pending > 0
+    ? "queued"
+    : "online";
   pill.dataset.state = state;
   $("net-label").textContent = !online
     ? "Offline Mode"
     : isSyncing
     ? "Syncing Queue"
+    : downloading
+    ? "Updating"
     : pending > 0
     ? `${pending} Queued`
     : "Online";
@@ -99,6 +139,8 @@ function updateNetworkBadge({ pending = 0, isSyncing = false } = {}) {
       : "Local queue active"
     : isSyncing
     ? "Uploading saved scans…"
+    : downloading
+    ? "Downloading pass list…"
     : pending > 0
     ? "Ready to upload"
     : "Live gate verification";
@@ -120,6 +162,7 @@ function cachedGates() {
   }
 }
 
+/** Resolves to whether the server gave the list; if not, the saved one is used. */
 async function loadGates() {
   gateSel.replaceChildren(new Option("Choose a gate…", ""));
   let list = null;
@@ -132,7 +175,8 @@ async function loadGates() {
     list = cachedGates();
     if (!list) {
       $("gate-card")?.classList.remove("is-loading");
-      return setBanner("Could not load gates. Check your connection.");
+      setBanner("Could not load gates. Check your connection.");
+      return false;
     }
   }
   for (const g of list) {
@@ -160,6 +204,7 @@ async function loadGates() {
   }
   $("gate-card")?.classList.remove("is-loading");
   updateStart();
+  return !error;
 }
 function updateStart() {
   startBtn.disabled = starting || !gateSel.value;
@@ -183,7 +228,13 @@ gateSel.addEventListener("change", () => {
     wakeLock?.release?.().catch(() => {});
   }
 });
-await loadGates();
+const gatesLoaded = await loadGates();
+syncScreen.settle(
+  "account",
+  gatesLoaded
+    ? { ok: true, text: "Account and gates checked" }
+    : { ok: false, text: "No answer from the server" },
+);
 enhanceGateSelect(gateSel);
 
 // ------------------------------------------------------------------ feedback
@@ -311,8 +362,7 @@ document.addEventListener("visibilitychange", async () => {
     wakeLock?.release?.().catch(() => {});
   } else {
     if (wantCamera && !started) await startCamera();
-    syncNow("visible");
-    if (navigator.onLine) passSync.refresh();
+    if (navigator.onLine) syncAfterBreak("visible");
   }
 });
 
@@ -357,6 +407,7 @@ async function onCode(text) {
   lastTokenAt = now;
   lastSaved = false;
   busy = true;
+  syncScreen.close();
   if (!isToken(text)) return showResult(describeFailure("notQr"));
   showCheckingSoon();
   try {
@@ -568,6 +619,34 @@ async function syncNow(_reason) {
   if (syncAgain && !stopped) syncNow("again");
 }
 
+/** Saved scans that still go out by themselves, also those of guards who signed out. */
+const savedScans = () =>
+  within(
+    queue.counts(user.id, leftIds()).then((c) => c.pending + c.failed + c.leaving).catch(() => 0),
+    500,
+    0,
+  );
+async function sendSaved(reason) {
+  const before = await savedScans();
+  await syncNow(reason);
+  syncScreen.settle("scans", scansLine(before, await savedScans()));
+}
+async function updatePasses(update) {
+  const { checkedAt } = passList.status();
+  await update();
+  syncScreen.settle("passes", passesLine(checkedAt, passList.status()));
+}
+
+const LONG_BREAK_MS = 10 * 60_000;
+/** The connection is back, or the phone was unlocked. Shown only when there is something to do. */
+async function syncAfterBreak(reason) {
+  const { checkedAt } = passList.status();
+  const due = !(Date.now() - checkedAt < LONG_BREAK_MS) || await savedScans() > 0;
+  if (due && overlay.hidden && !busy) syncScreen.open(SYNC_STEPS);
+  updatePasses(passSync.refresh);
+  sendSaved(reason);
+}
+
 // ------------------------------------------------------------------ pass list for offline use
 function showReadiness() {
   const line = readiness(passList.status(), updatedText);
@@ -584,6 +663,16 @@ async function fetchPassList(since) {
   return { kind: error.message === "forbidden" ? "forbidden" : "failed" };
 }
 
+/** On the badge only: passes change all day, and this must not cover the camera each time. */
+function showDownloading() {
+  downloading = true;
+  refreshBar();
+  setTimeout(() => {
+    downloading = false;
+    refreshBar();
+  }, 1500);
+}
+
 const passSync = createPassSync({
   list: passList,
   fetchList: fetchPassList,
@@ -592,7 +681,10 @@ const passSync = createPassSync({
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "pass_list_version" },
-        onChange,
+        () => {
+          showDownloading();
+          onChange();
+        },
       )
       // Also after a lost connection: changes were missed meanwhile.
       .subscribe((status) => status === "SUBSCRIBED" && onChange());
@@ -607,7 +699,7 @@ async function startPassSync() {
   showReadiness();
   setInterval(showReadiness, 60_000); // the list also gets old with no connection
   navigator.storage?.persist?.().catch(() => {});
-  passSync.start();
+  await updatePasses(passSync.start);
 }
 
 // ------------------------------------------------------------------ gate contact
@@ -727,8 +819,7 @@ $("sync-retry").addEventListener("click", async () => {
 addEventListener("online", () => {
   setBanner("");
   refreshBar();
-  syncNow("online");
-  passSync.refresh();
+  syncAfterBreak("online");
 });
 addEventListener("offline", () => {
   refreshBar();
@@ -773,6 +864,7 @@ let resultVersion = 0;
 let checking = false; // waiting for the server: the screen cannot be dismissed
 let asking = false; // waiting for the guard's choice: only its buttons close the screen
 function showResult(r, fromServer = false) {
+  syncScreen.close();
   const version = ++resultVersion;
   const d = describeResult(r);
   checking = false;
@@ -982,8 +1074,7 @@ document.addEventListener("keydown", unlockFeedbackAudio, { once: true });
 // First paint of the offline status, then flush anything left from an earlier session.
 await refreshBar();
 await refreshHistory();
-retryRefused().then(() => syncNow("start"));
+retryRefused().then(() => sendSaved("start"));
 updateContact();
-const cameraReady = gateSel.value && !document.hidden ? startCamera() : null;
-// The list must not slow the camera down, but a camera question left open must not stop the list.
-Promise.race([cameraReady, new Promise((r) => setTimeout(r, 4000))]).finally(startPassSync);
+if (gateSel.value && !document.hidden) startCamera();
+startPassSync();

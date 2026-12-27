@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="../css/scanner-workspace.css" />
     <link rel="stylesheet" href="../css/modal-system.css" />
     <link rel="stylesheet" href="../css/mobile-intro.css" />
+    <link rel="stylesheet" href="../css/sync-screen.css" />
   </head>
   <body class="site-theme scan-page">
     <div class="scanner-alerts">
@@ -161,6 +162,18 @@
         </div>
       </section>
     </main>
+
+    <div id="syncscreen" class="sync-screen" role="status" aria-live="polite" hidden>
+      <section class="sync-card">
+        <span class="sync-spinner" aria-hidden="true"></span>
+        <strong id="syncscreen-title" class="sync-title"></strong>
+        <p id="syncscreen-text" class="sync-text"></p>
+        <ul id="syncscreen-steps" class="sync-steps"></ul>
+        <button id="syncscreen-skip" class="btn ghost" type="button" hidden>
+          Continue without waiting
+        </button>
+      </section>
+    </div>
 
     <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-dir"
       aria-describedby="ov-msg" hidden>

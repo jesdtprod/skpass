@@ -1,0 +1,113 @@
+/* Scanner: the full-screen notice while data is downloaded and saved scans are sent. */
+.sync-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 95; /* over the page, under a scan result */
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: #0a0f15; /* solid: text showing through made it hard to read */
+}
+.sync-screen[hidden] {
+  display: none;
+}
+.sync-card {
+  width: min(100%, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #e2e8f0;
+}
+.sync-spinner {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 4px solid rgba(163, 230, 53, 0.18);
+  border-top-color: #a3e635;
+  animation: sync-spin 0.9s linear infinite;
+}
+.sync-screen[data-state="done"] .sync-spinner {
+  border-color: #a3e635;
+  animation: none;
+}
+.sync-screen[data-state="failed"] .sync-spinner {
+  border-color: #fbbf24;
+  animation: none;
+}
+.sync-spinner::after {
+  font: 700 26px/1 "Plus Jakarta Sans", sans-serif;
+}
+.sync-screen[data-state="done"] .sync-spinner::after {
+  content: "✓";
+  color: #a3e635;
+}
+.sync-screen[data-state="failed"] .sync-spinner::after {
+  content: "!";
+  color: #fbbf24;
+}
+.sync-title {
+  margin-top: 18px;
+  font: 700 22px/1.25 "Space Grotesk", sans-serif;
+}
+.sync-text {
+  margin: 6px 0 0;
+  color: #9fb3c0;
+  font: 500 14px/1.5 "Plus Jakarta Sans", sans-serif;
+}
+.sync-steps {
+  width: 100%;
+  margin: 20px 0;
+  padding: 6px 16px;
+  list-style: none;
+  text-align: left;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  background: #0f161e;
+  font: 500 14px/1.45 "Plus Jakarta Sans", sans-serif;
+}
+.sync-steps li {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+}
+.sync-steps li + li {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.sync-steps li::before {
+  content: "•";
+  width: 1em;
+  flex: none;
+  text-align: center;
+  font-weight: 700;
+  color: #38bdf8;
+}
+.sync-steps li[data-state="done"]::before {
+  content: "✓";
+  color: #a3e635;
+}
+.sync-steps li[data-state="failed"]::before {
+  content: "!";
+  color: #fbbf24;
+}
+/* Its place is kept, so nothing moves when it appears. */
+.scan-page #syncscreen-skip {
+  min-height: 48px;
+  width: 100%;
+}
+.scan-page #syncscreen-skip[hidden] {
+  display: block;
+  visibility: hidden;
+}
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-spinner {
+    animation-duration: 4s;
+  }
+}

@@ -38,6 +38,10 @@ For the people running the system day to day. Backups and disaster recovery are 
   on the phone).
 - The line under the gate choice says whether the phone is ready, for example **Ready for offline ·
   1,240 passes · updated 1:40 PM**. When it is amber, connect the phone before relying on it.
+- With a connection, a full-screen **Syncing data…** shows what is being downloaded and sent when
+  the scanner is opened, when the phone comes back after 10 minutes or more, and when the connection
+  returns with saved scans to send. It closes by itself, after 12 seconds at the latest. On a slow
+  signal the guard can tap **Continue without waiting**; the rest goes on in the background.
 - While there is a connection, approved, changed and blocked passes reach the phone by themselves,
   usually within seconds. The list holds the plate, owner, category, vehicle type, color, status and
   dates. It holds no phone number, ID number, photo or usable QR code.
