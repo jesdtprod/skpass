@@ -681,7 +681,12 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
           h(
             "div",
             { class: "dlg-cal-time-controls" },
-            stepper(hourInput, () => setHour12(h12 - 1), () => setHour12(h12 + 1), "hour"),
+            stepper(
+              hourInput,
+              () => setHour12((draft.h24 % 12 || 12) - 1),
+              () => setHour12((draft.h24 % 12 || 12) + 1),
+              "hour",
+            ),
             h("span", { class: "dlg-time-colon", "aria-hidden": "true" }, ":"),
             stepper(
               minInput,
