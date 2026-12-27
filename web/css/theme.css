@@ -135,3 +135,104 @@ body.site-theme {
 .site-theme.scan-page .bar .link {
   color: #b2eb65;
 }
+
+/* Shared shimmer skeleton utilities for all public and utility routes. */
+.sk-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.sk-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.02) 20%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.02) 80%,
+    transparent 100%
+  );
+  animation: sk-shimmer-wave 1.6s ease-in-out infinite;
+}
+.sk-shimmer-brand {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(163, 230, 53, 0.15);
+  border: 1px solid rgba(163, 230, 53, 0.25);
+}
+.sk-shimmer-brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(163, 230, 53, 0.05) 20%,
+    rgba(163, 230, 53, 0.25) 50%,
+    rgba(163, 230, 53, 0.05) 80%,
+    transparent 100%
+  );
+  animation: sk-shimmer-wave 1.6s ease-in-out infinite;
+}
+@keyframes sk-shimmer-wave {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-shimmer::after,
+  .sk-shimmer-brand::after {
+    animation: none !important;
+    display: none !important;
+  }
+}
+
+.reset-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reset-skeleton[hidden] {
+  display: none;
+}
+.reset-skeleton-email {
+  width: 210px;
+  max-width: 100%;
+  height: 16px;
+  margin: 0 auto 4px;
+  border-radius: 999px;
+}
+.reset-skeleton-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.reset-skeleton-label {
+  width: 118px;
+  height: 12px;
+  border-radius: 4px;
+}
+.reset-skeleton-input {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+}
+.reset-skeleton-hint {
+  width: 230px;
+  max-width: 100%;
+  height: 12px;
+  border-radius: 4px;
+}
+.reset-skeleton-btn {
+  width: 100%;
+  height: 48px;
+  margin-top: 2px;
+  border-radius: 12px;
+}

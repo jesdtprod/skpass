@@ -639,12 +639,12 @@ body.admin-home {
 }
 
 /* ==========================================================================
-   Admin Shimmer Skeleton Loading System
+   Admin Shimmer Skeleton Loading System (mirrors Dashboard & Approvals cards)
    ========================================================================== */
 .admin-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   width: 100%;
   pointer-events: none;
   user-select: none;
@@ -660,48 +660,71 @@ body.admin-home {
   }
 }
 
-/* Header Skeleton */
+/* Header Skeleton (matches .ap-head / .dash-head obsidian command header) */
 .admin-skeleton-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
-  margin-bottom: 4px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background:
+    radial-gradient(ellipse 52% 130% at 0% 0%, rgba(163, 230, 53, 0.06), transparent 62%),
+    linear-gradient(135deg, #131b24 0%, #0b1017 100%);
+  box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .admin-skeleton-head-info {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-skeleton-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-skeleton-sub {
+  max-width: 100%;
 }
 .admin-skeleton-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
-/* KPI Cards Grid (Approvals 4-columns) */
+/* KPI Cards Grid (4-col default, 5-col on System Health) */
 .admin-skeleton-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 4px;
+  gap: 14px;
 }
-@media (max-width: 1024px) {
-  .admin-skeleton-kpis {
+.admin-skeleton-kpis.is-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 1200px) {
+  .admin-skeleton-kpis.is-five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  .admin-skeleton-kpis,
+  .admin-skeleton-kpis.is-five {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 600px) {
-  .admin-skeleton-kpis {
-    grid-template-columns: 1fr;
-  }
-}
 .admin-skeleton-kpi-card {
-  padding: 16px 20px;
-  background: linear-gradient(145deg, #20272b, #171d21);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  padding: 18px 20px;
+  background: linear-gradient(180deg, #131b24 0%, #0b1017 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -709,8 +732,7 @@ body.admin-home {
 .admin-skeleton-kpi-value-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 /* Dashboard 6 Stats Grid */
@@ -718,22 +740,21 @@ body.admin-home {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 4px;
+}
+@media (min-width: 1700px) {
+  .admin-skeleton-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 @media (max-width: 1024px) {
   .admin-skeleton-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 640px) {
-  .admin-skeleton-stats {
-    grid-template-columns: 1fr;
-  }
-}
 .admin-skeleton-stat-card {
   padding: 20px;
-  background: #1a2227;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, #131b24 0%, #0b1017 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 16px;
   display: flex;
   flex-direction: column;
@@ -745,22 +766,52 @@ body.admin-home {
   justify-content: space-between;
 }
 
+/* Dashboard 5 Quick Actions Strip Skeleton */
+.admin-skeleton-quick {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1180px) {
+  .admin-skeleton-quick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .admin-skeleton-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.admin-skeleton-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: linear-gradient(180deg, #131b24 0%, #0b1017 100%);
+}
+
 /* Dashboard Panels Split Grid (Activity chart + Today by gate) */
 .admin-skeleton-panels {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: 20px;
 }
+.admin-skeleton-panels.is-equal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 @media (max-width: 1024px) {
-  .admin-skeleton-panels {
+  .admin-skeleton-panels,
+  .admin-skeleton-panels.is-equal {
     grid-template-columns: 1fr;
   }
 }
 .admin-skeleton-panel {
-  padding: 24px;
-  background: #1a2227;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  padding: 22px 24px;
+  background: linear-gradient(180deg, #131b24 0%, #0b1017 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -771,35 +822,50 @@ body.admin-home {
   justify-content: space-between;
 }
 
-/* Toolbar Shimmer */
+/* Filter Bar Shimmer (frameless 44px row matching .ap-filterbar) */
 .admin-skeleton-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: 12px;
+}
+.admin-skeleton-input {
+  flex: 1 1 220px;
 }
 
-/* Table Skeleton */
+/* Table Skeleton (matches .tablewrap + .ap-table-bar + .ap-table + .table-pager) */
 .admin-skeleton-tablewrap {
-  background: linear-gradient(145deg, #20272b, #171d21);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  background: linear-gradient(180deg, #131b24 0%, #0b1017 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
+  box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   overflow: hidden;
+}
+.admin-skeleton-tablebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 20px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+.admin-skeleton-table-scroll {
+  width: 100%;
+  overflow-x: auto;
 }
 .admin-skeleton-table {
   width: 100%;
   border-collapse: collapse;
 }
 .admin-skeleton-table th {
-  padding: 14px 16px;
-  background: #151d22;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 11px 18px;
+  background: #0d141d;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
   text-align: left;
 }
 .admin-skeleton-table td {
-  padding: 14px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
 }
 .admin-skeleton-table tr:last-child td {
   border-bottom: none;
@@ -807,15 +873,58 @@ body.admin-home {
 .admin-skeleton-row-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 7px;
 }
 .admin-skeleton-pager {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 12px 18px;
-  background: rgba(0, 0, 0, 0.15);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(8, 12, 18, 0.45);
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+/* Settings & Access Policy Cards Skeleton */
+.admin-skeleton-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.admin-skeleton-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: linear-gradient(180deg, #131b24 0%, #0b1017 100%);
+}
+.admin-skeleton-settings-card.is-wide {
+  grid-column: 1 / -1;
+}
+.admin-skeleton-settings-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 960px) {
+  .admin-skeleton-settings-grid,
+  .admin-skeleton-settings-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 639px) {
+  .admin-skeleton-head {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .admin-skeleton-settings-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
 }
 
 /* Notification Feed Shimmer */

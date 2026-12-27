@@ -19,22 +19,32 @@ export function boneBrand(width, height, radius = 6, extraCls = "") {
   });
 }
 
-/** Standard admin page header skeleton. */
-export function headerSkeleton(titleWidth = "180px", subWidth = "320px", actions = []) {
+/** Standard admin command header skeleton (matches .ap-head / .dash-head). */
+export function headerSkeleton(
+  titleWidth = "180px",
+  subWidth = "340px",
+  actions = [],
+  { pillWidth = "112px" } = {},
+) {
   return h(
     "div",
     { class: "admin-skeleton-head" },
     h(
       "div",
       { class: "admin-skeleton-head-info" },
-      bone(titleWidth, "32px", 8, "admin-skeleton-title"),
-      bone(subWidth, "16px", 6, "admin-skeleton-sub"),
+      h(
+        "div",
+        { class: "admin-skeleton-title-row" },
+        bone(titleWidth, "30px", 8, "admin-skeleton-title"),
+        pillWidth ? bone(pillWidth, "24px", 999) : null,
+      ),
+      bone(subWidth, "15px", 6, "admin-skeleton-sub"),
     ),
     actions.length ? h("div", { class: "admin-skeleton-actions" }, ...actions) : null,
   );
 }
 
-/** 4-KPI cards strip skeleton used on Approvals and overview views. */
+/** 4- or 5-KPI cards strip skeleton used on Approvals, Vehicles, Inside, Logs, Gates, Staff, Health. */
 export function kpiStripSkeleton(count = 4) {
   const cards = [];
   for (let i = 0; i < count; i++) {
@@ -42,18 +52,22 @@ export function kpiStripSkeleton(count = 4) {
       h(
         "div",
         { class: "admin-skeleton-kpi-card" },
-        bone("90px", "13px", 4),
+        bone("96px", "11px", 4),
         h(
           "div",
           { class: "admin-skeleton-kpi-value-row" },
-          bone("55px", "28px", 6),
-          bone("80px", "12px", 4),
+          bone("54px", "32px", 7),
+          bone("88px", "12px", 4),
         ),
-        bone("100%", "4px", 2),
+        bone("100%", "4px", 999),
       ),
     );
   }
-  return h("div", { class: "admin-skeleton-kpis" }, ...cards);
+  return h(
+    "div",
+    { class: `admin-skeleton-kpis ${count === 5 ? "is-five" : ""}`.trim() },
+    ...cards,
+  );
 }
 
 /** 6 stats cards grid skeleton used on Dashboard. */
@@ -67,10 +81,10 @@ export function statsGridSkeleton(count = 6) {
         h(
           "div",
           { class: "admin-skeleton-stat-top" },
-          bone("105px", "14px", 4),
+          bone("105px", "13px", 4),
           bone("36px", "36px", 10),
         ),
-        bone("64px", "32px", 8),
+        bone("64px", "34px", 8),
         bone("130px", "12px", 4),
       ),
     );
@@ -78,42 +92,69 @@ export function statsGridSkeleton(count = 6) {
   return h("div", { class: "admin-skeleton-stats" }, ...cards);
 }
 
-/** Data table skeleton with custom columns and row counts. */
+/** 5 quick action cards skeleton used on Dashboard. */
+export function quickActionsSkeleton(count = 5) {
+  const cards = [];
+  for (let i = 0; i < count; i++) {
+    cards.push(
+      h(
+        "div",
+        { class: "admin-skeleton-quick-card" },
+        bone("36px", "36px", 10),
+        h(
+          "div",
+          { style: "flex:1;display:flex;flex-direction:column;gap:6px;min-width:0" },
+          bone("92px", "13px", 4),
+          bone("124px", "11px", 4),
+        ),
+      ),
+    );
+  }
+  return h("div", { class: "admin-skeleton-quick" }, ...cards);
+}
+
+/** Data table skeleton matching .tablewrap + .ap-table-bar + .ap-table + .table-pager. */
 export function tableSkeleton({
   cols = ["110px", "150px", "90px", "100px", "120px"],
   rows = 6,
+  showBar = true,
   showPager = true,
   actions = 0,
 } = {}) {
   const theadTr = h("tr");
   for (const w of cols) {
-    theadTr.append(h("th", {}, bone(w, "12px", 4)));
+    theadTr.append(h("th", {}, bone(w, "11px", 4)));
   }
   if (actions > 0) {
-    theadTr.append(h("th", {}, bone("70px", "12px", 4)));
+    theadTr.append(h("th", { style: "text-align:right" }, bone("64px", "11px", 4)));
   }
 
   const tbody = h("tbody");
   for (let r = 0; r < rows; r++) {
     const tr = h("tr");
     cols.forEach((w, cIdx) => {
-      // Plate column (first column) looks like a plate badge
       if (cIdx === 0) {
-        tr.append(h("td", {}, bone("84px", "24px", 6)));
-      } else if (cIdx === 1) {
-        // Owner name with phone subline
         tr.append(
           h(
             "td",
             {},
-            bone("130px", "13px", 4),
-            h("div", { style: "height:4px" }),
-            bone("80px", "10px", 4),
+            bone("92px", "15px", 5),
+            h("div", { style: "height:5px" }),
+            bone("68px", "11px", 4),
+          ),
+        );
+      } else if (cIdx === 1) {
+        tr.append(
+          h(
+            "td",
+            {},
+            bone("130px", "14px", 4),
+            h("div", { style: "height:5px" }),
+            bone("86px", "11px", 4),
           ),
         );
       } else if (cIdx === 2) {
-        // Category pill
-        tr.append(h("td", {}, bone("68px", "20px", 999)));
+        tr.append(h("td", {}, bone("74px", "22px", 7)));
       } else {
         tr.append(h("td", {}, bone(w, "13px", 4)));
       }
@@ -121,7 +162,7 @@ export function tableSkeleton({
     if (actions > 0) {
       const actWrap = h("div", { class: "admin-skeleton-row-actions" });
       for (let a = 0; a < actions; a++) {
-        actWrap.append(bone("28px", "28px", 8));
+        actWrap.append(bone("34px", "34px", 10));
       }
       tr.append(h("td", {}, actWrap));
     }
@@ -131,23 +172,35 @@ export function tableSkeleton({
   return h(
     "div",
     { class: "admin-skeleton-tablewrap" },
+    showBar
+      ? h(
+        "div",
+        { class: "admin-skeleton-tablebar" },
+        bone("148px", "14px", 5),
+        bone("132px", "12px", 4),
+      )
+      : null,
     h(
-      "table",
-      { class: "admin-skeleton-table" },
-      h("thead", {}, theadTr),
-      tbody,
+      "div",
+      { class: "admin-skeleton-table-scroll" },
+      h(
+        "table",
+        { class: "admin-skeleton-table" },
+        h("thead", {}, theadTr),
+        tbody,
+      ),
     ),
     showPager
       ? h(
         "div",
         { class: "admin-skeleton-pager" },
-        bone("140px", "13px", 4),
         h(
           "div",
-          { style: "display:flex;gap:8px" },
-          bone("68px", "28px", 8),
-          bone("54px", "28px", 8),
+          { style: "display:flex;align-items:center;gap:10px" },
+          bone("118px", "13px", 4),
+          bone("76px", "22px", 999),
         ),
+        bone("178px", "38px", 11),
       )
       : null,
   );
@@ -285,18 +338,28 @@ export function renderRouteSkeleton(routeId) {
   switch (routeId) {
     case "dashboard": {
       root.append(
-        headerSkeleton("190px", "340px", [
-          bone("80px", "28px", 999),
-          bone("140px", "32px", 10),
-          bone("85px", "32px", 10),
-        ]),
+        headerSkeleton(
+          "185px",
+          "360px",
+          [
+            bone("132px", "36px", 10),
+            bone("96px", "36px", 10),
+          ],
+          { pillWidth: "74px" },
+        ),
         statsGridSkeleton(6),
+        quickActionsSkeleton(5),
         dashboardPanelsSkeleton(),
         h(
           "div",
-          { class: "admin-skeleton-panels" },
-          tableSkeleton({ cols: ["90px", "110px", "80px", "100px"], rows: 4, showPager: false }),
-          tableSkeleton({ cols: ["85px", "120px", "70px"], rows: 4, showPager: false, actions: 1 }),
+          { class: "admin-skeleton-panels is-equal" },
+          tableSkeleton({ cols: ["90px", "120px", "95px", "75px"], rows: 4, showPager: true }),
+          tableSkeleton({
+            cols: ["90px", "130px", "95px"],
+            rows: 4,
+            showPager: true,
+            actions: 1,
+          }),
         ),
       );
       break;
@@ -304,23 +367,24 @@ export function renderRouteSkeleton(routeId) {
 
     case "pending": {
       root.append(
-        headerSkeleton("160px", "300px", [
-          bone("140px", "32px", 999),
-          boneBrand("120px", "36px", 10),
-          bone("36px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "150px",
+          "340px",
+          [
+            bone("128px", "36px", 10),
+            boneBrand("132px", "36px", 10),
+          ],
+          { pillWidth: "152px" },
+        ),
         kpiStripSkeleton(4),
         h(
           "div",
           { class: "admin-skeleton-toolbar" },
-          bone("240px", "40px", 10, "admin-skeleton-input"),
-          bone("50px", "34px", 999),
-          bone("90px", "34px", 999),
-          bone("80px", "34px", 999),
-          bone("80px", "34px", 999),
+          bone("260px", "44px", 11, "admin-skeleton-input"),
+          bone("380px", "44px", 11),
         ),
         tableSkeleton({
-          cols: ["90px", "130px", "75px", "70px", "120px", "100px"],
+          cols: ["95px", "145px", "80px", "78px", "125px", "105px"],
           rows: 6,
           actions: 3,
         }),
@@ -330,10 +394,15 @@ export function renderRouteSkeleton(routeId) {
 
     case "vehicles": {
       root.append(
-        headerSkeleton("140px", "360px", [
-          bone("110px", "36px", 10),
-          boneBrand("115px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "140px",
+          "360px",
+          [
+            bone("110px", "36px", 10),
+            boneBrand("115px", "36px", 10),
+          ],
+          { pillWidth: "118px" },
+        ),
         kpiStripSkeleton(4),
         h(
           "div",
@@ -353,10 +422,15 @@ export function renderRouteSkeleton(routeId) {
 
     case "inside": {
       root.append(
-        headerSkeleton("150px", "360px", [
-          bone("95px", "36px", 10),
-          boneBrand("135px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "150px",
+          "360px",
+          [
+            bone("95px", "36px", 10),
+            boneBrand("135px", "36px", 10),
+          ],
+          { pillWidth: "112px" },
+        ),
         kpiStripSkeleton(4),
         h(
           "div",
@@ -376,11 +450,21 @@ export function renderRouteSkeleton(routeId) {
 
     case "logs": {
       root.append(
-        headerSkeleton("110px", "360px", [
-          bone("95px", "36px", 10),
-          boneBrand("120px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "110px",
+          "360px",
+          [
+            bone("95px", "36px", 10),
+            boneBrand("120px", "36px", 10),
+          ],
+          { pillWidth: "120px" },
+        ),
         kpiStripSkeleton(4),
+        h(
+          "div",
+          { style: "display:flex;align-items:center;gap:10px" },
+          bone("272px", "44px", 11),
+        ),
         h(
           "div",
           { class: "admin-skeleton-toolbar" },
@@ -400,10 +484,15 @@ export function renderRouteSkeleton(routeId) {
 
     case "gates": {
       root.append(
-        headerSkeleton("120px", "360px", [
-          bone("95px", "36px", 10),
-          boneBrand("115px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "120px",
+          "360px",
+          [
+            bone("95px", "36px", 10),
+            boneBrand("115px", "36px", 10),
+          ],
+          { pillWidth: "110px" },
+        ),
         kpiStripSkeleton(4),
         h(
           "div",
@@ -422,10 +511,15 @@ export function renderRouteSkeleton(routeId) {
 
     case "staff": {
       root.append(
-        headerSkeleton("120px", "360px", [
-          bone("95px", "36px", 10),
-          boneBrand("115px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "120px",
+          "360px",
+          [
+            bone("95px", "36px", 10),
+            boneBrand("115px", "36px", 10),
+          ],
+          { pillWidth: "110px" },
+        ),
         kpiStripSkeleton(4),
         h(
           "div",
@@ -444,10 +538,15 @@ export function renderRouteSkeleton(routeId) {
 
     case "health": {
       root.append(
-        headerSkeleton("170px", "360px", [
-          bone("95px", "36px", 10),
-          bone("110px", "36px", 10),
-        ]),
+        headerSkeleton(
+          "170px",
+          "360px",
+          [
+            bone("95px", "36px", 10),
+            bone("110px", "36px", 10),
+          ],
+          { pillWidth: "118px" },
+        ),
         kpiStripSkeleton(5),
         tableSkeleton({
           cols: ["120px", "90px", "260px", "120px"],
@@ -458,20 +557,61 @@ export function renderRouteSkeleton(routeId) {
     }
 
     case "settings": {
-      root.append(
-        headerSkeleton("130px", "360px", [
-          bone("90px", "36px", 10),
-          boneBrand("130px", "36px", 10),
-        ]),
+      const settingsCard = () =>
         h(
           "div",
-          {
-            style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px",
-          },
-          bone("100%", "220px", 18),
-          bone("100%", "220px", 18),
+          { class: "admin-skeleton-settings-card" },
+          bone("160px", "16px", 5),
+          bone("240px", "12px", 4),
+          bone("100%", "44px", 11),
+          bone("100%", "44px", 11),
+        );
+      const wideSettingsCard = () =>
+        h(
+          "div",
+          { class: "admin-skeleton-settings-card is-wide" },
+          bone("210px", "16px", 5),
+          bone("300px", "12px", 4),
+          h(
+            "div",
+            { class: "admin-skeleton-settings-row" },
+            bone("100%", "44px", 11),
+            bone("100%", "44px", 11),
+            bone("100%", "44px", 11),
+          ),
+        );
+      const accessPoliciesCard = () =>
+        h(
+          "div",
+          { class: "admin-skeleton-settings-card is-wide" },
+          bone("230px", "16px", 5),
+          bone("340px", "12px", 4),
+          h(
+            "div",
+            { class: "admin-skeleton-settings-row" },
+            bone("100%", "148px", 14),
+            bone("100%", "148px", 14),
+            bone("100%", "148px", 14),
+          ),
+        );
+      root.append(
+        headerSkeleton(
+          "130px",
+          "360px",
+          [
+            bone("90px", "36px", 10),
+            boneBrand("130px", "36px", 10),
+          ],
+          { pillWidth: "114px" },
         ),
-        bone("100%", "190px", 18),
+        h(
+          "div",
+          { class: "admin-skeleton-settings-grid" },
+          settingsCard(),
+          settingsCard(),
+          wideSettingsCard(),
+          accessPoliciesCard(),
+        ),
       );
       break;
     }

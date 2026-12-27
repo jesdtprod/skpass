@@ -118,13 +118,33 @@ function settingsSkeleton() {
   const card = () =>
     h(
       "div",
-      { class: "set-card" },
+      { class: "admin-skeleton-settings-card" },
       bone("160px", "16px", 5),
-      bone("260px", "12px", 4),
+      bone("240px", "12px", 4),
       bone("100%", "44px", 11),
       bone("100%", "44px", 11),
     );
-  return h("div", { class: "set-grid" }, card(), card());
+  const wideCard = () =>
+    h(
+      "div",
+      { class: "admin-skeleton-settings-card is-wide" },
+      bone("210px", "16px", 5),
+      bone("300px", "12px", 4),
+      h(
+        "div",
+        { class: "admin-skeleton-settings-row" },
+        bone("100%", "44px", 11),
+        bone("100%", "44px", 11),
+        bone("100%", "44px", 11),
+      ),
+    );
+  return h(
+    "div",
+    { class: "admin-skeleton-settings-grid", style: "margin-top:20px" },
+    card(),
+    card(),
+    wideCard(),
+  );
 }
 
 export async function render(root, ctx) {

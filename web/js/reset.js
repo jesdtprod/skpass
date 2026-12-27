@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const form = $("reset-form");
 const alertBox = $("alert");
 const btn = $("submit");
+const skeleton = $("reset-skeleton");
 
 function show(msg, kind = "error") {
   alertBox.textContent = msg;
@@ -27,6 +28,7 @@ const linkError = new URLSearchParams(location.hash.slice(1)).get("error_code");
 
 // supabase-js has parsed #access_token=... by the time getSession resolves.
 const { data: { session } } = await sb.auth.getSession();
+if (skeleton) skeleton.hidden = true;
 // Never leave the one-time token sitting in the address bar / history.
 if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 

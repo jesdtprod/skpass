@@ -1,6 +1,37 @@
 import { confirmBox, pickMany } from "./dialog.js";
 import { accessLabel } from "../access.js";
+import { bone } from "./skeleton.js";
 import { attempt, fetchAllRows, h, toast } from "./util.js";
+
+function accessLevelsSkeleton() {
+  const card = () =>
+    h(
+      "div",
+      { class: "access-policy-card" },
+      h(
+        "div",
+        { class: "access-policy-heading" },
+        bone("84px", "24px", 7),
+        bone("110px", "22px", 7),
+      ),
+      bone("100%", "12px", 4),
+      bone("76%", "12px", 4),
+      h(
+        "div",
+        { class: "access-policy-gates" },
+        bone("108px", "24px", 6),
+        bone("96px", "24px", 6),
+      ),
+      bone("112px", "36px", 10),
+    );
+  return h(
+    "div",
+    { class: "access-policy-grid", role: "status", "aria-label": "Loading gate access policies…" },
+    card(),
+    card(),
+    card(),
+  );
+}
 
 export async function renderAccessLevels(root, ctx, initial = {}) {
   const section = h(
@@ -21,7 +52,7 @@ export async function renderAccessLevels(root, ctx, initial = {}) {
       ),
     ),
   );
-  const body = h("div", {}, h("p", { class: "set-hint", role: "status" }, "Loading gates..."));
+  const body = h("div", {}, accessLevelsSkeleton());
   section.append(body);
   root.append(section);
   const { data: gates, error } = await fetchAllRows(() =>

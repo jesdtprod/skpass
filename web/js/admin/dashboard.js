@@ -1,7 +1,12 @@
 import { fetchDashboardList } from "./dashboard-lists.js";
 import { tablePage, tablePager } from "./table-pagination.js";
 import { dailyChart, gateBars, hourChart } from "./charts.js";
-import { dashboardPanelsSkeleton, statsGridSkeleton } from "./skeleton.js";
+import {
+  dashboardPanelsSkeleton,
+  quickActionsSkeleton,
+  statsGridSkeleton,
+  tableSkeleton,
+} from "./skeleton.js";
 import { confirmBox } from "./dialog.js";
 import {
   attentionItems,
@@ -291,7 +296,17 @@ const catTag = (c) =>
   );
 
 function skeleton() {
-  return [statsGridSkeleton(6), dashboardPanelsSkeleton()];
+  return [
+    statsGridSkeleton(6),
+    quickActionsSkeleton(5),
+    dashboardPanelsSkeleton(),
+    h(
+      "div",
+      { class: "admin-skeleton-panels is-equal" },
+      tableSkeleton({ cols: ["90px", "120px", "95px", "75px"], rows: 4, showPager: true }),
+      tableSkeleton({ cols: ["90px", "130px", "95px"], rows: 4, showPager: true, actions: 1 }),
+    ),
+  ];
 }
 
 // ------------------------------------------------------------------ render
