@@ -2357,7 +2357,7 @@
   color: #94a3b8;
 }
 .admin-home .dashboard-view .seg {
-  padding: 3px;
+  padding: 2px;
   border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.16);
   background: rgba(8, 12, 18, 0.78);
@@ -2639,7 +2639,6 @@
     padding: 16px;
     border-radius: 16px;
   }
-  .admin-home .dashboard-view .seg button,
   .admin-home .dashboard-view .dash-btn,
   .admin-home .dashboard-view .panel-action-btn {
     min-height: 40px;
@@ -2793,7 +2792,7 @@
 .admin-home .dashboard-view .panel-title-wrap .sub-note {
   grid-column: 2;
 }
-.admin-home .dashboard-view :is(.seg button, .dash-btn) {
+.admin-home .dashboard-view .dash-btn {
   min-height: 44px;
 }
 .admin-home .dashboard-view .panel-action-btn {
@@ -2873,7 +2872,7 @@
   .admin-home .dashboard-view .action-chevron {
     display: none;
   }
-  .admin-home .dashboard-view :is(.seg button, .dash-btn) {
+  .admin-home .dashboard-view .dash-btn {
     min-height: 44px;
   }
 }
