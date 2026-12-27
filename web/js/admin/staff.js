@@ -334,12 +334,12 @@ export async function render(root, ctx) {
         .filter(Boolean);
 
     rows = data ?? [];
-    const pageTotal = rows.length;
+    const total = rows.length;
     const activeCount = rows.filter((p) => p.active).length;
     const guards = rows.filter((p) => p.role === "guard" && p.active);
     const assignedGuards = guards.filter((p) => gatesOf(p.id).length > 0).length;
     const admins = rows.filter((p) => p.role === "admin" && p.active).length;
-    const pct = (n) => pageTotal ? Math.round((n / pageTotal) * 100) : 0;
+    const pct = (n) => total ? Math.round((n / total) * 100) : 0;
 
     pill.textContent = `${total} Staff Account${total === 1 ? "" : "s"}`;
     pill.classList.toggle("clear", activeCount > 0 || total === 0);
@@ -349,7 +349,7 @@ export async function render(root, ctx) {
         "",
         "Total staff",
         two(total),
-        `${activeCount} active · ${pageTotal - activeCount} disabled`,
+        `${activeCount} active · ${total - activeCount} disabled`,
         total > 0,
         total ? 100 : 0,
       ),
@@ -357,7 +357,7 @@ export async function render(root, ctx) {
         "",
         "Active accounts",
         two(activeCount),
-        pageTotal ? `${pct(activeCount)}% enabled` : "None",
+        total ? `${pct(activeCount)}% enabled` : "None",
         activeCount > 0,
         pct(activeCount),
       ),
@@ -380,7 +380,7 @@ export async function render(root, ctx) {
     );
     syncTabCounts();
 
-    if (!pageTotal) {
+    if (!total) {
       noMatches.hidden = true;
       return box.replaceChildren(
         h(
