@@ -556,6 +556,13 @@ function paint(d, ctx, days) {
       "Open Scanner",
       "Scan vehicle QR passes",
     ),
+    act("#/logs", "M4 6h16M4 10h16M4 14h16M4 18h10", "View Logs", "Filter logs or export CSV"),
+    act(
+      "#/gates",
+      "M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z",
+      "Manage Gates",
+      `${d.gates.size} configured gate${d.gates.size === 1 ? "" : "s"}`,
+    ),
   );
 
   // Keep every summary metric together before actions and detailed panels.
