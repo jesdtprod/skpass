@@ -93,7 +93,7 @@
     gap: 8px;
   }
   .scan-page .scanner-intro {
-    margin-bottom: 18px;
+    margin-bottom: 0;
   }
   .reset-page .panel {
     display: grid;
@@ -108,5 +108,18 @@
     border: 1px solid #ffffff16;
     border-radius: 20px;
     background: #1a2025;
+  }
+  /* One gap between the page introduction and its next visible section. */
+  body main :is(.flex-col, .panel):has(> .mobile-intro),
+  .portal-page main > div,
+  .register-page .registration-shell .registration-layout {
+    row-gap: 16px;
+  }
+  .register-page .registration-aside {
+    margin-block: 0;
+  }
+  .scan-page .scanner-topbar {
+    gap: 16px;
+    margin-bottom: 16px;
   }
 }
