@@ -93,7 +93,7 @@ function vehicleDetailSkeleton() {
             "div",
             { class: "vd-grid" },
             ...Array.from(
-              { length: 6 },
+              { length: 4 },
               () =>
                 h("div", { class: "vd-field" }, bone("72px", "10px", 4), bone("130px", "15px", 5)),
             ),
@@ -101,9 +101,9 @@ function vehicleDetailSkeleton() {
         ),
         h(
           "div",
-          { class: "vd-timeline" },
-          bone("180px", "13px", 4),
-          bone("150px", "13px", 4),
+          { class: "vd-photo-card" },
+          bone("100px", "10px", 4),
+          bone("100%", "180px", 10),
         ),
       ),
       h(
@@ -115,6 +115,12 @@ function vehicleDetailSkeleton() {
           bone("110px", "11px", 4),
           bone("184px", "184px", 12),
           bone("100%", "38px", 10),
+        ),
+        h(
+          "div",
+          { class: "vd-timeline is-compact" },
+          bone("150px", "12px", 4),
+          bone("135px", "12px", 4),
         ),
       ),
     ),
@@ -342,19 +348,23 @@ export async function openVehicle(ctx, id, onChange) {
   }
   mainCol.append(h("section", { class: "vd-section", "aria-label": "Vehicle details" }, grid));
 
+  const hasQr = Boolean(v.token && (v.status === "approved" || v.status === "blocked"));
+  const hasPhoto = Boolean(v.photo_path);
+  const sideCol = h("aside", { class: "vd-side" });
+
   const timeline = h(
     "div",
-    { class: "vd-timeline" },
+    { class: `vd-timeline ${hasQr && hasPhoto ? "is-compact" : ""}`.trim() },
     h(
       "div",
       { class: "vd-time-item" },
-      h("span", { class: "vd-time-label" }, "Registered"),
       h(
         "span",
-        { class: "vd-time-value" },
-        fmtTime(v.created_at, ctx.tz),
+        { class: "vd-time-head" },
+        h("span", { class: "vd-time-label" }, "Registered"),
         v.registered_via ? h("span", { class: "vd-via-pill" }, v.registered_via) : null,
       ),
+      h("span", { class: "vd-time-value" }, fmtTime(v.created_at, ctx.tz)),
     ),
     v.approved_at
       ? h(
@@ -365,10 +375,8 @@ export async function openVehicle(ctx, id, onChange) {
       )
       : null,
   );
-  mainCol.append(timeline);
 
-  const sideCol = h("aside", { class: "vd-side" });
-  if (v.token && (v.status === "approved" || v.status === "blocked")) {
+  if (hasQr) {
     const c = h("canvas", { "aria-label": `QR for ${v.plate}` });
     drawQr(c, v.token);
     const isSuspended = v.status === "blocked";
@@ -401,23 +409,67 @@ export async function openVehicle(ctx, id, onChange) {
     );
   }
 
-  if (v.photo_path) {
-    const photoWrap = h("div", { class: "vd-photo-card is-loading" });
+  let photoWrap = null;
+  if (hasPhoto) {
+    photoWrap = h("div", { class: `vd-photo-card is-loading ${hasQr ? "is-wide" : ""}`.trim() });
+    const openLink = h(
+      "a",
+      {
+        class: "vd-photo-open",
+        target: "_blank",
+        rel: "noopener noreferrer",
+        hidden: true,
+      },
+      "Full photo",
+      svgIcon([
+        "M15 3h6v6",
+        "M10 14 21 3",
+        "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+      ], "2"),
+    );
     const img = h("img", { class: "photo", alt: `Vehicle photo for ${v.plate}`, hidden: true });
+    const dropPhoto = () => {
+      photoWrap.remove();
+      if (hasQr) {
+        timeline.classList.remove("is-compact");
+        mainCol.append(timeline);
+      } else if (sideCol.childElementCount === 0) {
+        body.classList.add("is-single");
+      }
+    };
     img.onload = () => {
       photoWrap.classList.remove("is-loading");
       img.hidden = false;
     };
-    img.onerror = () => photoWrap.remove();
+    img.onerror = dropPhoto;
     photoWrap.append(
-      h("span", { class: "vd-qr-label" }, "Vehicle Photo"),
+      h(
+        "div",
+        { class: "vd-qr-head" },
+        h("span", { class: "vd-qr-label" }, "Vehicle Photo"),
+        openLink,
+      ),
       h("div", { class: "vd-photo-frame" }, img),
     );
     ctx.sb.storage.from("vehicle-photos").createSignedUrl(v.photo_path, 300).then(({ data }) => {
-      if (data?.signedUrl) img.src = data.signedUrl;
-      else photoWrap.remove();
-    }).catch(() => photoWrap.remove());
-    sideCol.append(photoWrap);
+      if (data?.signedUrl) {
+        img.src = data.signedUrl;
+        openLink.href = data.signedUrl;
+        openLink.hidden = false;
+      } else {
+        dropPhoto();
+      }
+    }).catch(dropPhoto);
+  }
+
+  // Balance both columns: when both QR and photo exist, photo sits below details on the left
+  // and the compact timeline sits below the QR card on the right so neither column leaves a void.
+  if (hasQr && photoWrap) {
+    mainCol.append(photoWrap);
+    sideCol.append(timeline);
+  } else {
+    mainCol.append(timeline);
+    if (photoWrap) sideCol.append(photoWrap);
   }
 
   const primaryGroup = h("div", { class: "vd-actions-primary" });
