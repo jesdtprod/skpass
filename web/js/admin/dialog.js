@@ -59,6 +59,7 @@ const ICONS = {
     "M16 2v4",
     "M3 10h18",
   ],
+  clock: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z", "M12 6v6l4 2"],
   search: ["M21 21l-5-5", "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0"],
   close: ["M18 6 6 18", "M6 6l12 12"],
 };
@@ -318,20 +319,50 @@ function createDlgDropdown(select, field, scopeEl = document, onCleanup = () => 
   return { node: wrap, focusEl: trigger, close: closeMenu, syncOptions, syncDisplay };
 }
 
-/** Custom obsidian calendar picker bound to a hidden native <input type="date">. */
+/** Custom obsidian calendar (+ optional time) picker bound to native date / datetime-local. */
 function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {}) {
+  const includeTime = input.type === "datetime-local" || field.type === "datetime-local";
   const wrap = h("div", { class: "dlg-date-wrap" });
   input.hidden = true;
   input.tabIndex = -1;
   input.setAttribute("aria-hidden", "true");
 
-  const toIso = (d) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${
-      String(d.getDate()).padStart(2, "0")
-    }`;
-  const parseIso = (v) => new Date(`${v}T12:00:00`);
-  const fmtReadable = (v) =>
-    parseIso(v).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const toIso = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const parseIso = (v) => new Date(`${String(v).slice(0, 10)}T12:00:00`);
+  const defaultTime = () => {
+    const nm = String(field.name ?? "").toLowerCase();
+    if (nm.includes("until") || nm.includes("to") || nm.includes("end")) {
+      return { h24: 23, min: 59 };
+    }
+    const now = new Date();
+    return { h24: now.getHours(), min: now.getMinutes() };
+  };
+  const splitValue = (raw) => {
+    const s = String(raw ?? "").trim();
+    if (!s) return { date: "", ...defaultTime() };
+    const [dPart, tPart] = s.split("T");
+    if (!tPart) return { date: dPart.slice(0, 10), ...defaultTime() };
+    const [hh, mm] = tPart.split(":").map((x) => Number(x));
+    return {
+      date: dPart.slice(0, 10),
+      h24: Number.isFinite(hh) ? Math.max(0, Math.min(23, hh)) : 0,
+      min: Number.isFinite(mm) ? Math.max(0, Math.min(59, mm)) : 0,
+    };
+  };
+  const fmtReadable = (raw) => {
+    const { date, h24, min } = splitValue(raw);
+    if (!date) return "";
+    const dateTxt = parseIso(date).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    if (!includeTime) return dateTxt;
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 || 12;
+    return `${dateTxt} · ${h12}:${pad2(min)} ${ampm}`;
+  };
 
   const valueText = h("span", { class: "dlg-date-value" });
   const trigger = h(
@@ -351,7 +382,7 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
   );
 
   const panelEl = h("div", {
-    class: "dlg-cal-panel",
+    class: `dlg-cal-panel ${includeTime ? "has-time" : ""}`.trim(),
     role: "dialog",
     "aria-label": `${field.label ?? field.prefix ?? "Date"} calendar`,
     hidden: true,
@@ -360,19 +391,24 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
   let openState = false;
   let viewMonth = new Date();
   let focusIso = "";
+  let draft = splitValue(input.value);
 
+  const minDatePart = () => (input.min ? String(input.min).slice(0, 10) : "");
+  const maxDatePart = () => (input.max ? String(input.max).slice(0, 10) : "");
   function isAllowed(iso) {
-    const min = input.min || "";
-    const max = input.max || "";
+    const min = minDatePart();
+    const max = maxDatePart();
     return (!min || iso >= min) && (!max || iso <= max);
   }
 
   function syncDisplay() {
+    draft = splitValue(input.value);
     if (input.value) {
       valueText.textContent = fmtReadable(input.value);
       valueText.classList.remove("is-placeholder");
     } else {
-      valueText.textContent = field.placeholder ?? "Select date";
+      valueText.textContent = field.placeholder ??
+        (includeTime ? "Select date & time" : "Select date");
       valueText.classList.add("is-placeholder");
     }
   }
@@ -386,12 +422,19 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
     if (restoreFocus) trigger.focus();
   }
 
-  function pickDate(iso) {
-    input.value = iso;
+  function commitValue(dateIso, h24 = draft.h24, min = draft.min, shouldClose = !includeTime) {
+    if (!dateIso) {
+      input.value = "";
+    } else if (includeTime) {
+      input.value = `${dateIso}T${pad2(h24)}:${pad2(min)}`;
+    } else {
+      input.value = dateIso;
+    }
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
     syncDisplay();
-    closeCal(true);
+    if (shouldClose) closeCal(true);
+    else if (openState) renderCalendar(false);
   }
 
   function renderCalendar(focusDay = false) {
@@ -406,8 +449,9 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
     const makeNav = (offset, label, path) => {
       const nextMonth = new Date(year, monthIdx + offset, 1);
       const endOfNext = toIso(new Date(nextMonth.getFullYear(), nextMonth.getMonth() + 1, 0));
-      const disabled = (input.min && endOfNext < input.min) ||
-        (input.max && toIso(nextMonth) > input.max);
+      const minD = minDatePart();
+      const maxD = maxDatePart();
+      const disabled = (minD && endOfNext < minD) || (maxD && toIso(nextMonth) > maxD);
       return h(
         "button",
         {
@@ -448,11 +492,12 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
     for (let i = 0; i < firstDow; i++) grid.append(h("span", { class: "dlg-cal-blank" }));
 
     const todayIso = toIso(new Date());
+    const selectedDate = draft.date;
     for (let day = 1; day <= daysInMonth; day++) {
       const d = new Date(year, monthIdx, day);
       const iso = toIso(d);
       const allowed = isAllowed(iso);
-      const selected = iso === input.value;
+      const selected = iso === selectedDate;
       const cell = h(
         "button",
         {
@@ -465,7 +510,7 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
           "aria-pressed": selected ? "true" : null,
           onclick: (e) => {
             e.stopPropagation();
-            pickDate(iso);
+            commitValue(iso, draft.h24, draft.min, !includeTime);
           },
         },
         String(day),
@@ -490,6 +535,141 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
     }
     panelEl.append(grid);
 
+    if (includeTime) {
+      const ensureDate = () =>
+        draft.date || (isAllowed(todayIso) ? todayIso : minDatePart() || todayIso);
+      const isPm = draft.h24 >= 12;
+      const h12 = draft.h24 % 12 || 12;
+      const setHour12 = (nextH12) => {
+        const wrapped = ((nextH12 - 1) % 12 + 12) % 12 + 1;
+        const h24 = (wrapped % 12) + (isPm ? 12 : 0);
+        commitValue(ensureDate(), h24, draft.min, false);
+      };
+      const setMinute = (nextMin) => {
+        const wrapped = (nextMin % 60 + 60) % 60;
+        commitValue(ensureDate(), draft.h24, wrapped, false);
+      };
+      const setPeriod = (pm) => {
+        if (pm === isPm && draft.date) return;
+        const h24 = (h12 % 12) + (pm ? 12 : 0);
+        commitValue(ensureDate(), h24, draft.min, false);
+      };
+
+      const hourInput = h("input", {
+        class: "dlg-time-num",
+        type: "text",
+        inputmode: "numeric",
+        maxlength: "2",
+        value: pad2(h12),
+        "aria-label": "Hour",
+      });
+      hourInput.addEventListener("change", () => {
+        const n = Number(hourInput.value.replace(/\D/g, ""));
+        if (n >= 1 && n <= 12) setHour12(n);
+        else hourInput.value = pad2(h12);
+      });
+
+      const minInput = h("input", {
+        class: "dlg-time-num",
+        type: "text",
+        inputmode: "numeric",
+        maxlength: "2",
+        value: pad2(draft.min),
+        "aria-label": "Minute",
+      });
+      minInput.addEventListener("change", () => {
+        const n = Number(minInput.value.replace(/\D/g, ""));
+        if (n >= 0 && n <= 59) setMinute(n);
+        else minInput.value = pad2(draft.min);
+      });
+
+      const stepper = (inputEl, onDec, onInc, label) =>
+        h(
+          "div",
+          { class: "dlg-time-step" },
+          h(
+            "button",
+            {
+              class: "dlg-time-step-btn",
+              type: "button",
+              "aria-label": `Decrease ${label}`,
+              onclick: (e) => {
+                e.stopPropagation();
+                onDec();
+              },
+            },
+            "−",
+          ),
+          inputEl,
+          h(
+            "button",
+            {
+              class: "dlg-time-step-btn",
+              type: "button",
+              "aria-label": `Increase ${label}`,
+              onclick: (e) => {
+                e.stopPropagation();
+                onInc();
+              },
+            },
+            "+",
+          ),
+        );
+
+      panelEl.append(
+        h(
+          "div",
+          { class: "dlg-cal-time" },
+          h(
+            "span",
+            { class: "dlg-cal-time-label" },
+            dlgIcon(ICONS.clock, "1.9"),
+            "Time",
+          ),
+          h(
+            "div",
+            { class: "dlg-cal-time-controls" },
+            stepper(hourInput, () => setHour12(h12 - 1), () => setHour12(h12 + 1), "hour"),
+            h("span", { class: "dlg-time-colon", "aria-hidden": "true" }, ":"),
+            stepper(
+              minInput,
+              () => setMinute(draft.min - 5),
+              () => setMinute(draft.min + 5),
+              "minute",
+            ),
+            h(
+              "div",
+              { class: "dlg-time-ampm", role: "group", "aria-label": "AM or PM" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  "aria-pressed": String(!isPm),
+                  onclick: (e) => {
+                    e.stopPropagation();
+                    setPeriod(false);
+                  },
+                },
+                "AM",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "aria-pressed": String(isPm),
+                  onclick: (e) => {
+                    e.stopPropagation();
+                    setPeriod(true);
+                  },
+                },
+                "PM",
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     const foot = h("div", { class: "dlg-cal-foot" });
     if (!field.required && input.value) {
       foot.append(
@@ -500,7 +680,7 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
             type: "button",
             onclick: (e) => {
               e.stopPropagation();
-              pickDate("");
+              commitValue("", 0, 0, true);
             },
           },
           "Clear",
@@ -509,8 +689,9 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
     } else {
       foot.append(h("span"));
     }
+    const footRight = h("div", { class: "dlg-cal-foot-end" });
     if (isAllowed(todayIso)) {
-      foot.append(
+      footRight.append(
         h(
           "button",
           {
@@ -518,13 +699,36 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
             type: "button",
             onclick: (e) => {
               e.stopPropagation();
-              pickDate(todayIso);
+              const now = new Date();
+              viewMonth = now;
+              commitValue(todayIso, now.getHours(), now.getMinutes(), !includeTime);
             },
           },
-          "Today",
+          includeTime ? "Now" : "Today",
         ),
       );
     }
+    if (includeTime) {
+      footRight.append(
+        h(
+          "button",
+          {
+            class: "dlg-cal-done",
+            type: "button",
+            onclick: (e) => {
+              e.stopPropagation();
+              if (!draft.date && isAllowed(todayIso)) {
+                commitValue(todayIso, draft.h24, draft.min, true);
+              } else {
+                closeCal(true);
+              }
+            },
+          },
+          "Done",
+        ),
+      );
+    }
+    foot.append(footRight);
     panelEl.append(foot);
 
     if (focusDay) {
@@ -536,14 +740,17 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
   function openCal() {
     if (openState) return;
     scopeEl.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: panelEl } }));
+    draft = splitValue(input.value);
     const todayIso = toIso(new Date());
-    const initial = input.value || (input.min && todayIso < input.min ? input.min : todayIso);
+    const minD = minDatePart();
+    const initial = draft.date || (minD && todayIso < minD ? minD : todayIso);
     viewMonth = parseIso(initial);
     focusIso = initial;
     openState = true;
     panelEl.hidden = false;
     renderCalendar(false);
-    placePopover(trigger, panelEl, { matchWidth: false, width: 296 });
+    placePopover(trigger, panelEl, { matchWidth: false, width: includeTime ? 324 : 296 });
+    placePopover(trigger, panelEl, { matchWidth: false, width: includeTime ? 324 : 296 });
     requestAnimationFrame(() => panelEl.classList.add("is-open"));
     trigger.setAttribute("aria-expanded", "true");
     renderCalendar(true);
@@ -564,7 +771,7 @@ function createDlgCalendar(input, field, scopeEl = document, onCleanup = () => {
   const onReposition = () => {
     if (openState) {
       if (!wrap.isConnected) return closeCal(false);
-      placePopover(trigger, panelEl, { matchWidth: false, width: 296 });
+      placePopover(trigger, panelEl, { matchWidth: false, width: includeTime ? 324 : 296 });
     }
   };
   const onScrollClose = () => {
@@ -674,8 +881,8 @@ export async function ask({
       const dd = createDlgDropdown(input, f, dlg, onCleanup);
       controlNode = dd.node;
       focusTarget = dd.focusEl;
-    } else if (f.type === "date") {
-      input = h("input", { name: f.name, id: `f-${f.name}`, type: "date" });
+    } else if (f.type === "date" || f.type === "datetime-local") {
+      input = h("input", { name: f.name, id: `f-${f.name}`, type: f.type });
       if (f.value != null) input.value = f.value;
       if (f.min) input.min = f.min;
       if (f.max) input.max = f.max;
@@ -756,7 +963,7 @@ export async function ask({
       )
       : null;
 
-    const labelFor = f.type === "select" || f.type === "date"
+    const labelFor = f.type === "select" || f.type === "date" || f.type === "datetime-local"
       ? `f-${f.name}-trigger`
       : `f-${f.name}`;
     form.append(
