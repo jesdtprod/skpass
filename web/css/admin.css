@@ -1149,7 +1149,8 @@ dialog.dlg.wide.veh-detail-dlg .vd-plate {
   flex-direction: column;
   gap: 14px;
 }
-.vd-photo-card.is-wide {
+.vd-photo-card.is-wide,
+.vd-side > .vd-photo-card {
   flex: 1;
 }
 .vd-photo-open {
@@ -1422,6 +1423,9 @@ dialog.dlg.wide.veh-detail-dlg .vd-btn.is-busy::before {
   }
   .vd-qr-frame {
     max-width: 220px;
+  }
+  .vd-photo-frame {
+    min-height: 210px;
   }
 }
 @media (max-width: 520px) {
