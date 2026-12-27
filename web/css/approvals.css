@@ -1404,3 +1404,22 @@
     border-radius: 16px;
   }
 }
+
+/* Scanner session badges share the gate status design and stay visually separate. */
+.gates-view .scanner-state-wrap {
+  margin-top: 6px;
+}
+.gates-view .scanner-state {
+  max-width: 100%;
+  line-height: 15px;
+  white-space: normal;
+  text-transform: none;
+}
+.gates-view .scanner-state::before {
+  display: none;
+}
+.gates-view .scanner-state svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}

@@ -439,7 +439,7 @@ export async function render(root, ctx) {
         ),
         h(
           "td",
-          { "data-label": "Status" },
+          { "data-label": "Status", class: "gate-status-cell" },
           h(
             "span",
             { class: `st ${g.active ? "approved" : "off"}` },
@@ -454,7 +454,21 @@ export async function render(root, ctx) {
               : state?.text
               ? `Scanner: ${state.text}`
               : "Scanner Status Unavailable";
-            return h("p", { class: "ap-owner-phone" }, text);
+            const tone = state?.tone === "ok"
+              ? "approved"
+              : state?.tone === "warn"
+              ? "warning"
+              : "off";
+            const icon = state?.tone === "ok"
+              ? "m5 12 4 4L19 6"
+              : state?.tone === "warn"
+              ? "M12 8v5m0 3h.01M12 3 2 21h20L12 3Z"
+              : "M10 8v8m4-8v8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0";
+            return h(
+              "div",
+              { class: "scanner-state-wrap" },
+              h("span", { class: `st scanner-state ${tone}`, title: text }, svgIcon(icon), text),
+            );
           })(),
         ),
         h(
