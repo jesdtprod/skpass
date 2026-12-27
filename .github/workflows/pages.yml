@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -25,8 +26,11 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno task check
+      - run: python -B scripts/wait_for_pages_artifact_test.py
 
   deploy:
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     needs: check
     runs-on: ubuntu-latest
     environment:
@@ -47,5 +51,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Wait for Pages artifact metadata
+        env:
+          PAGES_ARTIFACT_TOKEN: ${{ github.token }}
+        run: python -B scripts/wait_for_pages_artifact.py
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}

@@ -106,49 +106,6 @@ function stat(href, n, key, cls = "", sub = null) {
   );
 }
 
-/** A keyboard-accessible alternative to the visual chart. */
-function chartData(rows, caption) {
-  return h(
-    "details",
-    { class: "chart-data" },
-    h("summary", {}, "View Chart Data"),
-    h(
-      "div",
-      { class: "chart-data-scroll", tabindex: "0", role: "region", "aria-label": caption },
-      h(
-        "table",
-        {},
-        h("caption", {}, caption),
-        h(
-          "thead",
-          {},
-          h(
-            "tr",
-            {},
-            ["Date/Time", "Entries", "Exits", "Total"].map((label) =>
-              h("th", { scope: "col" }, label)
-            ),
-          ),
-        ),
-        h(
-          "tbody",
-          {},
-          rows.map((row) =>
-            h(
-              "tr",
-              {},
-              h("th", { scope: "row" }, row.label),
-              h("td", {}, row.in),
-              h("td", {}, row.out),
-              h("td", {}, row.in + row.out),
-            )
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 const legend = () =>
   h(
     "div",
@@ -293,48 +250,23 @@ const panel = (cls, icon, title, note, linkHref, linkText, ...body) => {
 
 const failed = (what) => h("div", { class: "panel-error" }, `Could not load ${what}.`);
 function emptyInside() {
-  return h(
-    "div",
-    { class: "panel-empty occupancy-empty" },
-    h(
-      "span",
-      { class: "occupancy-empty-icon", "aria-hidden": "true" },
-      svgIcon(statIcons.approved),
-    ),
-    h(
-      "div",
-      { class: "occupancy-empty-copy" },
-      h("h3", {}, "No Vehicles Inside"),
-      h("p", {}, "Recorded entries will appear here until an exit is logged."),
-      h(
-        "a",
-        { class: "btn ghost occupancy-empty-action", href: "#/logs" },
-        "View Gate Logs",
-        h("span", { "aria-hidden": "true" }, svgIcon("M5 12h14m-5-5 5 5-5 5")),
-      ),
-    ),
+  return empty(
+    "No Vehicles Inside",
+    "Recorded entries will appear here until an exit is logged.",
+    "categories",
   );
 }
 
-const empty = (text, icon = "recent") =>
+const empty = (title, detail, icon = "recent") =>
   h(
     "div",
-    { class: "panel-empty" },
-    h(
-      "span",
-      { class: "empty-icon", "aria-hidden": "true" },
-      svgIcon(panelIcons[icon]),
-    ),
-    h("span", {}, text),
+    { class: "dashboard-empty" },
+    h("span", { class: "dashboard-empty-icon", "aria-hidden": "true" }, svgIcon(panelIcons[icon])),
+    h("strong", { class: "dashboard-empty-title" }, title),
+    h("p", { class: "dashboard-empty-description" }, detail),
   );
-const emptyChart = (title, detail) =>
-  h(
-    "div",
-    { class: "chart-empty" },
-    svgIcon("M4 19h16M7 15v-4m5 4V5m5 10v-7"),
-    h("strong", {}, title),
-    h("span", {}, detail),
-  );
+const emptyChart = (title, detail) => empty(title, detail, "activity");
+
 const catTag = (c) =>
   h(
     "span",
@@ -771,10 +703,6 @@ function paint(d, ctx, days) {
       "Entries and exits will appear here after a gate scan.",
     ),
     legend(),
-    chartData(
-      daily.map((row) => ({ ...row, label: row.day })),
-      `Daily Activity \u2014 Last ${days} Days`,
-    ),
   );
   const gatePanel = panel(
     "span-4",
@@ -792,7 +720,11 @@ function paint(d, ctx, days) {
           onClose: row?.state === "no_contact" ? () => closeGate(ctx, row.gate_id, g.gate) : null,
         };
       }))
-      : empty("No gates are configured. Add a gate from Manage Gates to get started.", "gates"),
+      : empty(
+        "No Gates Configured",
+        "Add a gate from Manage Gates to start tracking activity.",
+        "gates",
+      ),
     legend(),
   );
 
@@ -817,10 +749,6 @@ function paint(d, ctx, days) {
       )
       : emptyChart("No Scans Today", "Hourly activity updates as vehicles enter and exit."),
     legend(),
-    chartData(
-      buckets.map((row, hour) => ({ ...row, label: `${String(hour).padStart(2, "0")}:00` })),
-      "Today's Hourly Activity",
-    ),
   );
 
   // ---- category mix
@@ -902,7 +830,11 @@ function paint(d, ctx, days) {
           h("b", {}, String(catTotal)),
         ),
       ]
-      : empty("No Approved Vehicles", "categories"),
+      : empty(
+        "No Approved Vehicles",
+        "Approved vehicle registrations will appear here.",
+        "categories",
+      ),
   );
 
   // ---- recent activity feed
@@ -955,7 +887,7 @@ function paint(d, ctx, days) {
           )
         ),
       )
-      : empty("No Gate Activity"),
+      : empty("No Gate Activity", "Entry and exit records will appear here after a gate scan."),
   );
 
   // ---- longest inside

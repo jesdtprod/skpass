@@ -2087,3 +2087,46 @@
 .dashboard-view .rows .tag {
   text-transform: none;
 }
+
+/* Shared compact empty state for dashboard charts and lists. */
+.admin-home .dashboard-view .dash-grid .dashboard-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 160px;
+  padding: 24px 18px;
+  border: 1px solid #ffffff14;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 15%, #a3e63509, transparent 70%), #0e161b;
+  text-align: center;
+}
+.dashboard-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border: 1px solid #a3e63540;
+  border-radius: 14px;
+  background: #a3e6350c;
+  box-shadow: 0 0 0 6px #a3e63505;
+  color: #a9bbc6;
+}
+.dashboard-empty-icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.admin-home .dashboard-empty-title {
+  color: #edf4f7;
+  font: 600 16px/22px "Space Grotesk", sans-serif;
+}
+.dashboard-empty-description {
+  max-width: 42ch;
+  margin: 0;
+  color: #a9bbc6;
+  font: 400 14px/22px "Plus Jakarta Sans", sans-serif;
+}
