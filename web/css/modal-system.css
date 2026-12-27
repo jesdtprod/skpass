@@ -1412,3 +1412,60 @@ dialog.dlg.is-pick .dlg-actions {
     padding: 16px 18px;
   }
 }
+
+/* Full datetime panels stay inside the visible viewport, including with a mobile keyboard. */
+:is(dialog.dlg, .admin-home) .dlg-cal-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+:is(dialog.dlg, .admin-home) .dlg-cal-time {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+:is(dialog.dlg, .admin-home) .dlg-cal-time-controls {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto;
+  gap: 6px;
+}
+:is(dialog.dlg, .admin-home) .dlg-time-step {
+  height: 36px;
+  min-width: 0;
+  justify-content: space-between;
+}
+:is(dialog.dlg, .admin-home) .dlg-time-step-btn {
+  width: 28px;
+  flex: 0 0 28px;
+}
+:is(dialog.dlg, .admin-home) .dlg-time-step input.dlg-time-num {
+  min-width: 0;
+  width: 30px;
+  font-size: 13px;
+}
+:is(dialog.dlg, .admin-home) .dlg-time-ampm {
+  align-items: stretch;
+}
+:is(dialog.dlg, .admin-home) .dlg-time-ampm button {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+}
+:is(dialog.dlg, .admin-home) .dlg-cal-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-bottom: 6px;
+  background: #101923;
+}
+:is(dialog.dlg, .admin-home) :is(.dlg-cal-action, .dlg-cal-done) {
+  min-height: 34px;
+}
+
+@media (max-width:480px) {
+  :is(dialog.dlg, .admin-home) .dlg-time-step input.dlg-time-num {
+    font-size: 16px;
+  }
+}

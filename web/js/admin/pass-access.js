@@ -68,6 +68,7 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
         name: "from",
         label: `Valid From (${tz})`,
         type: "datetime-local",
+        timeZone: tz,
         required: visitor,
         value: local(first.access_valid_from) ||
           (first.valid_from ? `${first.valid_from}T00:00` : ""),
@@ -76,6 +77,7 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
         name: "until",
         label: `Valid Until (${tz})`,
         type: "datetime-local",
+        timeZone: tz,
         required: visitor,
         value: local(first.access_valid_until) || (first.valid_to ? `${first.valid_to}T23:59` : ""),
       },
