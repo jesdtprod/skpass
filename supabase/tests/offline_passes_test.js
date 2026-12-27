@@ -89,6 +89,7 @@ dbTest("the list holds approved and blocked passes and only the agreed fields", 
   assertEquals(
     Object.keys(r).sort(),
     [
+      "access_level_policies",
       "access_version",
       "enabled_gate_ids",
       "full",

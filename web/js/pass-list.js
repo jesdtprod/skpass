@@ -99,6 +99,14 @@ function isComplete(a) {
     !Array.isArray(a.passes) || !Array.isArray(a.removed) || !Array.isArray(a.enabled_gate_ids) ||
     !a.enabled_gate_ids.every((id) => typeof id === "string")
   ) return false;
+  if (
+    a.access_level_policies &&
+    (typeof a.access_level_policies !== "object" ||
+      !Object.entries(a.access_level_policies).every(([level, p]) =>
+        ["regular", "vip"].includes(level) && Array.isArray(p?.gate_ids) &&
+        p.gate_ids.every((id) => typeof id === "string")
+      ))
+  ) return false;
   if (!(a.max_age_hours > 0) || Number.isNaN(Date.parse(a.server_time))) return false;
   if (
     !a.passes.every((p) =>
@@ -177,6 +185,7 @@ export function createPassList(store, { userId, now = () => Date.now() }) {
       use({
         access_version: answer.access_version,
         enabled_gate_ids: answer.enabled_gate_ids,
+        access_level_policies: answer.access_level_policies || {},
         user_id: userId,
         version: answer.version,
         timezone: answer.timezone,
@@ -225,7 +234,9 @@ export function createPassList(store, { userId, now = () => Date.now() }) {
         ? "expired"
         : pass.from && pass.from > today
         ? "not_yet_valid"
-        : pass.access_level && pass.access_level !== "vvip" && !pass.gate_ids?.includes(gateId)
+        : pass.access_level && pass.access_level !== "vvip" &&
+            !(state.access_level_policies?.[pass.access_level]?.gate_ids || pass.gate_ids)
+              ?.includes(gateId)
         ? "wrong_gate"
         : "valid";
       return { state: verdict, pass, checkedAt };

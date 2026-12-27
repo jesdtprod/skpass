@@ -224,3 +224,21 @@ Deno.test("offline validity uses exact instants and refuses a pre-access snapsho
   assertEquals((await list.check(TOKENS.a, "G1")).state, "expired");
   assertEquals(await list.apply(answer([], { access_version: undefined })), false);
 });
+
+Deno.test("central policy changes apply offline after sync even without individual pass updates", async () => {
+  const { list } = await setup({
+    passes: [await pass("a", TOKENS.a, { access_level: "vip", gate_ids: ["G1"] })],
+  });
+  assertEquals((await list.check(TOKENS.a, "G1")).state, "valid");
+  await list.apply(
+    answer([], { version: 6, full: false, access_level_policies: { vip: { gate_ids: ["G2"] } } }),
+  );
+  assertEquals((await list.check(TOKENS.a, "G1")).state, "wrong_gate");
+  assertEquals((await list.check(TOKENS.a, "G2")).state, "valid");
+  assertEquals(
+    await list.apply(
+      answer([], { version: 7, access_level_policies: { vip: { gate_ids: "G1" } } }),
+    ),
+    false,
+  );
+});

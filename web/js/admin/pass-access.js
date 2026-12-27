@@ -1,4 +1,4 @@
-import { ask, confirmBox, pickMany } from "./dialog.js";
+import { ask, confirmBox } from "./dialog.js";
 import { siteLocalInstant } from "./date-range.js";
 import { accessLabel } from "../access.js";
 import { attempt, fetchAllRows, toast } from "./util.js";
@@ -14,7 +14,7 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
         "name",
       )
     ),
-    ctx.sb.from("settings").select("value").eq("key", "regular_gate_defaults").maybeSingle(),
+    ctx.sb.from("settings").select("value").eq("key", "qr_access_policies").maybeSingle(),
     ctx.sb.from("settings").select("value").eq("key", "visitor_max_days").maybeSingle(),
   ]);
   if (error) {
@@ -51,7 +51,7 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
       vehicles.length === 1
         ? first.owner_name
         : `all ${vehicles.length} selected registrations, regardless of filters or page`
-    }. Times use ${tz}. VVIP still follows validity and blocked status.`,
+    }. Times use ${tz}. Gate permissions are managed in Settings > QR Access Level Configuration and apply to every QR using the level. VVIP still follows validity and blocked status.`,
     fields: [
       {
         name: "level",
@@ -94,7 +94,25 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
         if (visitor && from && until && Date.parse(until) - Date.parse(from) > maxDays * 86400000) {
           throw Error(`Visitor passes can last at most ${maxDays} days.`);
         }
-        config = { p_access_level: a.level, p_valid_from: from, p_valid_until: until };
+        const ids = a.level === "vvip" ? [] : setting?.value?.[a.level]?.gate_ids || [];
+        if (a.level !== "vvip" && !ids.length) {
+          throw Error(
+            `Configure ${
+              accessLabel(a.level)
+            } gates in Settings > QR Access Level Configuration first.`,
+          );
+        }
+        if (ids.some((id) => !gates.some((g) => g.id === id))) {
+          throw Error(
+            "This access level includes an unavailable gate. Update its gate configuration in Settings first.",
+          );
+        }
+        config = {
+          p_access_level: a.level,
+          p_valid_from: from,
+          p_valid_until: until,
+          p_gate_ids: ids,
+        };
         return a;
       } catch (e) {
         toast(e.message, "error");
@@ -103,29 +121,7 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
     },
   });
   if (!chosen) return null;
-  let gateIds = [];
-  if (config.p_access_level !== "vvip") {
-    const defaults = setting?.value || {};
-    const suggested = editing
-      ? first.allowed_gate_ids || []
-      : config.p_access_level === "regular"
-      ? [...new Set(vehicles.flatMap((v) => defaults[v.category] || []))]
-      : [];
-    gateIds = await pickMany({
-      title: "Allowed Gates",
-      intro:
-        "Choose the enabled gates where these QR passes may be used. Regular and VIP require at least one gate.",
-      options: gates.map((g) => ({ value: g.id, label: g.name })),
-      selected: suggested.filter((id) => gates.some((g) => g.id === id)),
-      okText: "Review Access",
-    });
-    if (!gateIds) return null;
-    if (!gateIds.length) {
-      toast("Select at least one allowed gate.", "error");
-      return null;
-    }
-  }
-  config.p_gate_ids = gateIds;
+  const gateIds = config.p_gate_ids;
   const sure = await confirmBox({
     title: editing ? "Save QR Access?" : "Approve & Issue QR?",
     eyebrow: "Review Access Policy",
@@ -139,7 +135,7 @@ export async function choosePassAccess(ctx, vehicles, editing = false) {
       }.`,
     note: `${chosen.from || "No start limit"} to ${
       chosen.until || "No expiry"
-    } (${tz}). Offline scanners receive changes after syncing.`,
+    } (${tz}). Gate policy changes apply to every QR with this level. Offline scanners receive changes after syncing.`,
     okText: editing ? "Save Access" : "Approve & Issue QR",
   });
   return sure ? config : null;
@@ -164,42 +160,4 @@ export async function editPassAccess(ctx, v) {
     () => ctx.sb.rpc("set_vehicle_access", { p_vehicle_id: v.id, ...config }),
     "QR access updated. The existing QR remains valid.",
   );
-}
-export async function configureRegularDefaults(ctx) {
-  const a = await ask({
-    title: "Default Regular Gate Access",
-    intro:
-      "Defaults are suggested for new approvals. Existing passes are unchanged. Admins can override gates per QR.",
-    fields: [{
-      name: "category",
-      label: "Registration Category",
-      type: "select",
-      options: [
-        { value: "employee", label: "Employee" },
-        { value: "official", label: "Official" },
-        { value: "visitor", label: "Visitor" },
-      ],
-    }],
-  });
-  if (!a) return;
-  const [{ data: gates, error }, { data: setting }] = await Promise.all([
-    fetchAllRows(() =>
-      ctx.sb.from("gates").select("id,name").eq("active", true).is("deleted_at", null).order("name")
-    ),
-    ctx.sb.from("settings").select("value").eq("key", "regular_gate_defaults").maybeSingle(),
-  ]);
-  if (error) return toast("Could not load gates.", "error");
-  const ids = await pickMany({
-    title: `Regular Gates - ${a.category}`,
-    intro: "Select the default restricted gates for this registration category.",
-    options: gates.map((g) => ({ value: g.id, label: g.name })),
-    selected: setting?.value?.[a.category] || [],
-    okText: "Save Defaults",
-  });
-  if (ids) {
-    await attempt(
-      () => ctx.sb.rpc("set_regular_gate_defaults", { p_category: a.category, p_gate_ids: ids }),
-      "Default Regular gates saved.",
-    );
-  }
 }

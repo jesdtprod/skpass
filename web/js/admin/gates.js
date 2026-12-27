@@ -1,4 +1,3 @@
-import { configureRegularDefaults } from "./pass-access.js";
 import { gateState } from "./dashboard-calc.js";
 import { paginateTableRows } from "./table-pagination.js";
 import { ask, confirmBox } from "./dialog.js";
@@ -167,8 +166,10 @@ export async function render(root, ctx) {
         h("button", {
           class: "ap-btn",
           type: "button",
-          onclick: () => configureRegularDefaults(ctx),
-        }, "Regular Access Defaults"),
+          onclick: () => {
+            location.hash = "#/settings?access=1";
+          },
+        }, "Access Level Configuration"),
         addBtn,
       ),
     ),

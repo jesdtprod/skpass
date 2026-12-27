@@ -1094,13 +1094,17 @@ export function panel(title, content, { className = "", hideHeader = false } = {
  * Tick any number of options. options: [{ value, label, hint }]. Resolves to an array of the
  * ticked values, or null if cancelled.
  */
-export async function pickMany({ title, intro, options, selected = [], okText = "Save", empty }) {
+export async function pickMany(
+  { title, intro, options, selected = [], okText = "Save", minSelected = 0, empty },
+) {
   const picked = new Set(selected);
   const countEl = h("span", { class: "pick-count" });
   const checkboxes = [];
+  let saveButton;
 
   function syncCount() {
     countEl.textContent = `${picked.size} of ${options.length} selected`;
+    if (saveButton) saveButton.disabled = picked.size < minSelected;
   }
 
   const list = h(
@@ -1204,9 +1208,16 @@ export async function pickMany({ title, intro, options, selected = [], okText = 
           { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
           "Cancel",
         ),
-        h(
+        saveButton = h(
           "button",
-          { class: "btn primary", type: "button", onclick: () => dlg.close("ok") },
+          {
+            class: "btn primary",
+            type: "button",
+            disabled: picked.size < minSelected,
+            onclick: () => {
+              if (picked.size >= minSelected) dlg.close("ok");
+            },
+          },
           okText,
         ),
       ),

@@ -5,10 +5,11 @@ QR access level.
 
 - VVIP can use all enabled gates, including newly added gates. Staff still need their own gate
   assignments.
-- VIP uses individually assigned gates.
-- Regular uses category defaults suggested at approval, with an explicit per-pass override.
-- Regular and VIP require one or more enabled gates. Gate defaults can be configured under Gates >
-  Regular Access Defaults. Defaults affect suggestions for new approvals, not existing passes.
+- VIP uses the gates configured centrally for the VIP access level.
+- Regular uses the gates configured centrally for the Regular access level.
+- Configure Regular and VIP under Settings > QR Access Level Configuration (also linked from Gates).
+  Saving a level applies to all existing and future QR passes with that level. VVIP always uses all
+  enabled gates. Both assigned levels require at least one enabled gate.
 - Visitors supply host and purpose, not validity dates. Admin approval requires a start and expiry
   date/time in the configured site timezone (Asia/Manila by default), within the configured visitor
   maximum.
@@ -16,8 +17,9 @@ QR access level.
   apply to VVIP.
 - Approve All Pending applies the reviewed policy to the entire batch in one transaction. A failure
   leaves the batch unchanged.
-- Vehicle Details > Access Settings changes permissions and validity without replacing the QR token.
-  Registration details are edited separately.
+- Vehicle Details > Access Settings changes the QR access level and validity without replacing its
+  token. Individual gate overrides are no longer offered: gate permissions follow the central level
+  policy. Registration details are edited separately.
 
 ## Compatibility and offline scanning
 
@@ -33,10 +35,19 @@ decisions during disconnection remains intact.
 
 ## Release
 
-Apply migration 20261227000021 only to the verified SK Pass backend, deploy register-vehicle /
-my-status / find-my-qr, then publish the updated web shell. GitHub Pages deployment does not deploy
-database migrations or Edge Functions.
+Apply migrations 20261227000021 and 20261227000022 only to the verified SK Pass backend, deploy
+register-vehicle / my-status / find-my-qr, then publish the updated web shell. GitHub Pages
+deployment does not deploy database migrations or Edge Functions.
 
 Verification covers isolated PostgreSQL access rules and rollback-only hosted probes, public
 registration validation, atomic batch approval, browser timezone conversion, expiry boundaries,
 permissions refresh, and responsive approval dialogs.
+
+## Central policy changes
+
+Migration 22 introduces qr_access_policies and the admin-only set_access_level_gates RPC. It updates
+matching issued QR records atomically while preserving tokens, status, and validity, and advances
+the offline version. Online scanning resolves the current level policy; the reduced offline list
+includes the central policies and uses them after sync. Existing NULL-level passes are not
+reclassified automatically. The previous category-based Regular defaults are retained only for
+backend compatibility and are no longer used by the approval UI.

@@ -1,3 +1,4 @@
+import { renderAccessLevels } from "./access-levels.js";
 import { enhanceSelect } from "./dialog.js";
 import { bone } from "./skeleton.js";
 import { attempt, h, toast } from "./util.js";
@@ -266,6 +267,9 @@ export async function render(root, ctx) {
   form.append(err, grid);
   body.replaceChildren(form);
   syncDirty();
+  void renderAccessLevels(body, ctx, cur.qr_access_policies).catch(() =>
+    toast("Could not load access level configuration.", "error")
+  );
 
   resetBtn.addEventListener("click", () => {
     err.hidden = true;

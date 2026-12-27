@@ -1423,3 +1423,52 @@
   height: 13px;
   flex: 0 0 13px;
 }
+
+.settings-view .access-policy-panel {
+  margin-top: 16px;
+}
+.settings-view .access-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 16px;
+}
+.settings-view .access-policy-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(148,163,184,.16);
+  border-radius: 12px;
+  background: rgba(8,12,18,.45);
+}
+.settings-view .access-policy-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-view .access-policy-gates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  align-content: start;
+}
+.settings-view .access-policy-gates .st-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings-view .access-policy-gates .is-unavailable {
+  color: #fde68a;
+  border-color: #fbbf2440;
+}
+.settings-view .access-policy-card .ap-btn {
+  min-height: 44px;
+  align-self: start;
+}
+@media (max-width:1100px) {
+  .settings-view .access-policy-grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+}

@@ -66,7 +66,7 @@ begin
   set local role authenticated;
   perform pg_temp.chk('admin: sees 4 vehicles', 'select count(*)::text from public.vehicles', '4');
   perform pg_temp.chk('admin: sees 2 gates', 'select count(*)::text from public.gates', '2');
-  perform pg_temp.chk('admin: sees all 8 settings', 'select count(*)::text from public.settings', '8');
+  perform pg_temp.chk('admin: sees all 9 settings', 'select count(*)::text from public.settings', '9');
   perform pg_temp.chk('admin: sees audit rows', 'select (count(*) >= 7)::text from public.audit_logs', 'true');
   perform pg_temp.chk('admin: audit has no token or claim_hash', 'select count(*)::text from public.audit_logs where after ? ''token'' or after ? ''claim_hash''', '0');
   perform pg_temp.chk('admin: approve pending issues token', format('select (public.approve_vehicle(%L) ->> ''token'') is not null', veh_pending), 'true');

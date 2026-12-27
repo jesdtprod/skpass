@@ -100,6 +100,7 @@ const SHELL = [
   "./js/admin/dialog.js",
   "./js/admin/date-range.js",
   "./js/admin/pass-access.js",
+  "./js/admin/access-levels.js",
   "./js/access.js",
   "./js/admin/gates.js",
   "./js/admin/health.js",
