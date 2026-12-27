@@ -1,16 +1,17 @@
 // Staff authentication (Supabase Auth) + role guard. Requires vendor/supabase.js loaded first.
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config.js";
+import { AUTH_KEY, leaveSession } from "./left-sessions.js";
+import { hasUnsent, openStore } from "./offline-queue.js";
 import { erasePassList } from "./pass-list.js";
 
 export const sb = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: "skpass.auth" },
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_KEY },
 });
 
 // Where each role lands after login.
 export const HOME = { guard: "../scan/", admin: "../admin/" };
 
 const PROFILE_KEY = "skpass.profile";
-const AUTH_KEY = "skpass.auth";
 
 /** A failed fetch (no signal, DNS, timeout), as opposed to the server answering "no". */
 export function isNetworkFailure(err) {
@@ -105,8 +106,7 @@ export async function requireStaff(roles = ["guard", "admin"], { allowOffline = 
   }
 
   if (!profile || !profile.active || !HOME[profile.role]) {
-    await erasePassList();
-    await sb.auth.signOut();
+    await endSession();
     return goLogin("noaccess");
   }
   if (!roles.includes(profile.role)) {
@@ -123,11 +123,28 @@ export function goLogin(reason) {
   return new Promise(() => {}); // never resolves; the page is navigating away
 }
 
-export async function signOut() {
-  await erasePassList(); // unsent scans stay
-  await sb.auth.signOut();
+/** Phone storage and dead connections can hang; signing out does not wait for them. */
+const atMost = (ms, promise, fallback) =>
+  Promise.race([promise.catch(() => fallback), new Promise((r) => setTimeout(r, ms, fallback))]);
+
+/**
+ * End the session on this phone, with or without a connection. Unsent scans stay on the phone and
+ * left-sync.js sends them; it also tells the server when that was not possible here.
+ */
+export async function endSession() {
+  const userId = readJson(AUTH_KEY)?.user?.id;
+  const [unsent] = await Promise.all([
+    userId ? atMost(1000, openStore().then((store) => hasUnsent(store, userId)), true) : false,
+    atMost(1000, erasePassList()),
+  ]);
+  if (!unsent && navigator.onLine) await atMost(3000, sb.auth.signOut());
   try {
+    leaveSession(localStorage); // nothing is left to move when the server was told
     localStorage.removeItem(PROFILE_KEY);
-  } catch { /* ignore */ }
+  } catch { /* storage unavailable */ }
+}
+
+export async function signOut() {
+  await endSession();
   location.replace("../login/");
 }

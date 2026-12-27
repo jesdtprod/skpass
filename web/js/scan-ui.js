@@ -239,6 +239,7 @@ export function syncBarState(
     pending = 0,
     failed = 0,
     others = 0,
+    leaving = 0,
     syncing = false,
     syncedJustNow = 0,
     nearExpiry = false,
@@ -296,6 +297,9 @@ export function syncBarState(
   }
   if (others > 0) {
     parts.push(`${plural(others)} from another user are saved here and sync when they sign in.`);
+  }
+  if (leaving > 0) {
+    parts.push(`${plural(leaving)} from a guard who signed out will be sent automatically.`);
   }
   // Routine offline status and saved counts already appear in the network badge.
   const visible = parts.length > 0 && (online || tone === "error" || others > 0);

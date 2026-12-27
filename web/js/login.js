@@ -1,4 +1,5 @@
-import { HOME, myProfile, sb } from "./auth.js";
+import { endSession, HOME, myProfile, sb } from "./auth.js";
+import { leftSessions } from "./left-sessions.js";
 
 const form = document.getElementById("login-form");
 const alertBox = document.getElementById("alert");
@@ -87,7 +88,7 @@ form.addEventListener("submit", async (e) => {
     }
     const p = await myProfile(data.user.id);
     if (!p || !p.active || !HOME[p.role]) {
-      await sb.auth.signOut();
+      await endSession();
       show("This account does not have access to staff pages.");
       return;
     }
@@ -97,3 +98,16 @@ form.addEventListener("submit", async (e) => {
     btn.textContent = "Sign in";
   }
 });
+
+// A guard who signed out with no connection may have left unsent scans, and the server still has to
+// be told that the session ended. Loaded only then, so that signing in stays fast.
+async function finishLeftSessions() {
+  if (!navigator.onLine || document.hidden || !leftSessions(globalThis.localStorage).length) return;
+  try {
+    const { sendLeftScans } = await import("./left-sync.js");
+    await sendLeftScans();
+  } catch { /* phone storage or the download failed: again in a moment */ }
+}
+finishLeftSessions();
+addEventListener("online", finishLeftSessions);
+setInterval(finishLeftSessions, 20_000);

@@ -1,6 +1,6 @@
 # Offline guard sign-in: design
 
-Status: waiting for approval. No code has been written.
+Status: approved by the owner on 2026-12-27. Stage 1 is built; stages 2 and 3 are not.
 
 ## Why
 

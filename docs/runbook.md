@@ -75,8 +75,13 @@ For the people running the system day to day. Backups and disaster recovery are 
   and is then erased there. The server keeps the scan.
 - Scans keep their real time if they sync within **72 hours** (Settings → _Offline scan age limit_).
   Older ones are recorded with the sync time instead.
-- A guard who signs out with unsent scans is warned. The scans stay on the phone and are sent after
-  the same person signs in again. **Scans are tied to the guard who made them.**
+- Signing out always ends the session on that phone, with or without a connection. A guard with
+  unsent scans is warned; the scans stay on the phone and are **sent automatically** when there is a
+  connection and the scanner or the sign-in page is open, whoever is on duty. **Scans are tied to
+  the guard who made them.**
+- If the server refuses that guard's session (for example, they signed out on another phone, or
+  their password was changed), the scans wait until the same guard signs in on that phone. If their
+  account is switched off, they are tried again every hour.
 - If a phone is lost, its unsent scans are lost with it.
 
 ## What the command center sees when a gate is offline

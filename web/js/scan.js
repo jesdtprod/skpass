@@ -1,7 +1,9 @@
-import { requireStaff, sb, signOut } from "./auth.js";
+import { goLogin, requireStaff, sb, signOut } from "./auth.js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config.js";
 import { createGateContact } from "./gate-contact.js";
 import { enhanceGateSelect } from "./gate-dropdown.js";
+import { AUTH_KEY, leftSessions } from "./left-sessions.js";
+import { createLeftSync } from "./left-sync.js";
 import {
   createQueue,
   isNearExpiry,
@@ -18,9 +20,6 @@ import {
   describeResult,
   directionChoices,
   directionFor,
-  isAuthError,
-  isForbidden,
-  isNetworkError,
   isToken,
   offlineDecided,
   offlineQuestion,
@@ -32,6 +31,7 @@ import {
   updatedText,
   VIBRATION,
 } from "./scan-ui.js";
+import { callRpc, createSender } from "./send-saved.js";
 
 const $ = (id) => document.getElementById(id);
 const video = $("video");
@@ -69,6 +69,7 @@ $("session-card")?.classList.remove("is-loading");
 
 const store = await openStore();
 const queue = createQueue(store);
+const leftSync = createLeftSync({ queue });
 const passList = createPassList(await openPassStore(), { userId: user.id });
 const passListReady = passList.load(); // not awaited: the camera does not need it
 const MAX_AGE_HOURS = 72; // mirrors the offline_max_age_hours setting (server is the authority)
@@ -406,20 +407,7 @@ function showChecking() {
   overlay.hidden = false;
 }
 
-/** One call to the server with a timeout, so a dead connection fails fast instead of hanging. */
-async function callRpc(name, params, ms) {
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), ms);
-  try {
-    return await sb.rpc(name, params).abortSignal(ac.signal);
-  } catch (e) {
-    return { data: null, error: { message: String(e?.message ?? e), code: "" } };
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-const callScan = (params, ms) => callRpc("scan_vehicle", params, ms);
+const callScan = (params, ms) => callRpc(sb, "scan_vehicle", params, ms);
 
 async function scan(token) {
   const key = crypto.randomUUID(); // reused on every retry AND on offline replay: never recorded twice
@@ -509,28 +497,16 @@ let syncedJustNow = 0;
 let syncedTimer = null;
 const reports = [];
 
-/** Send one queued scan. Idempotent: the same key always returns the same answer. */
-async function send(item) {
-  const params = {
-    p_token: item.token,
-    p_gate_id: item.gate_id,
-    p_idempotency_key: item.key,
-    p_scanned_at: item.scanned_at,
-    p_offline: true,
-    p_direction: item.direction,
-  };
-  if (item.decision) params.p_decision = item.decision;
-  let { data, error } = await callScan(params, 10000);
-  if (error && isAuthError(error)) {
-    const { error: refreshErr } = await sb.auth.refreshSession();
-    if (refreshErr) return { kind: isNetworkError(refreshErr) ? "network" : "auth" };
-    ({ data, error } = await callScan(params, 10000));
-  }
-  if (!error) return { kind: "result", data };
-  if (isAuthError(error)) return { kind: "auth" };
-  if (isForbidden(error)) return { kind: "forbidden" };
-  if (isNetworkError(error)) return { kind: "network" };
-  return { kind: "error", message: error.message };
+const send = createSender(sb);
+
+/** Guards who signed out on this phone and whose scans still go out by themselves. */
+const leftIds = () => leftSessions(localStorage).map((l) => l.userId);
+/** Their scans go first: they are older, and the order matters for IN and OUT. */
+async function finishOthers() {
+  if (!leftIds().length) return;
+  await leftSync.run(user.id).catch(() => {}); // storage failed: again at the next run
+  await refreshBar();
+  await refreshHistory();
 }
 
 async function doSync() {
@@ -570,6 +546,11 @@ async function doSync() {
   await refreshHistory();
 }
 
+async function syncAll() {
+  await finishOthers();
+  await doSync();
+}
+
 let syncAgain = false; // a scan was saved while the others were being sent
 /** Run a sync once at a time, even with several tabs open (Web Locks where available). */
 async function syncNow(_reason) {
@@ -581,9 +562,9 @@ async function syncNow(_reason) {
   syncAgain = false;
   if (navigator.locks?.request) {
     await navigator.locks.request("skpass-sync", { ifAvailable: true }, async (lock) => {
-      if (lock) await doSync();
+      if (lock) await syncAll();
     });
-  } else await doSync();
+  } else await syncAll();
   if (syncAgain && !stopped) syncNow("again");
 }
 
@@ -596,7 +577,7 @@ function showReadiness() {
 }
 
 async function fetchPassList(since) {
-  const { data, error } = await callRpc("pass_list", { p_since: since }, 60_000);
+  const { data, error } = await callRpc(sb, "pass_list", { p_since: since }, 60_000);
   if (!error) return { kind: "ok", data };
   // Only the function's own refusal erases the list. "Permission denied" can also mean that the
   // session could not be renewed on a weak signal.
@@ -649,7 +630,7 @@ const contact = createGateContact({
     if (!closed) {
       const { data } = await sb.auth.getSession();
       accessToken = data.session?.access_token ?? null;
-      return callRpc("report_gate_contact", params, 10_000);
+      return callRpc(sb, "report_gate_contact", params, 10_000);
     }
     if (!accessToken) return;
     await fetch(`${SUPABASE_URL}/rest/v1/rpc/report_gate_contact`, {
@@ -678,13 +659,14 @@ addEventListener("pageshow", (event) => event.persisted && updateContact());
 // ---- sync bar + review list
 const bar = $("syncbar");
 async function refreshBar(override = {}) {
-  const c = await queue.counts(user.id);
+  const c = await queue.counts(user.id, leftIds());
   unsent = c.pending + c.failed;
   const s = syncBarState({
     online: navigator.onLine,
     pending: override.pending ?? c.pending,
     failed: c.failed,
     others: c.others,
+    leaving: c.leaving,
     syncing,
     syncedJustNow,
     nearExpiry: isNearExpiry(c.oldest, MAX_AGE_HOURS),
@@ -751,6 +733,10 @@ addEventListener("online", () => {
 addEventListener("offline", () => {
   refreshBar();
 });
+// Signed out in another tab: a scan made here would be recorded under the wrong guard.
+addEventListener("storage", (event) => {
+  if (event.key === AUTH_KEY && !event.newValue) goLogin();
+});
 /** Scans the server refused are tried again by themselves, not only when the guard taps Retry. */
 const RETRY_EVERY_MS = 3600_000;
 let retriedAt = 0;
@@ -767,14 +753,14 @@ setInterval(async () => {
 
 // ---- sign out: do not silently strand saved scans
 $("signout").addEventListener("click", async () => {
-  const c = await queue.counts(user.id);
+  // Phone storage can hang: then use the last count, signing out must always work.
+  const count = queue.counts(user.id).then((c) => c.pending + c.failed);
+  const saved = await within(count.catch(() => unsent), 1000, unsent);
   if (
-    c.pending + c.failed > 0 &&
+    saved > 0 &&
     !confirm(
-      `${
-        c.pending + c.failed
-      } saved scan(s) have not been sent yet. They stay on this device and ` +
-        "are sent after you sign in again. Sign out anyway?",
+      `${saved} saved scan(s) have not been sent yet. They stay on this device and ` +
+        "are sent automatically when there is a connection. Sign out now?",
     )
   ) return;
   passSync.stop(); // or a late answer would save the list again

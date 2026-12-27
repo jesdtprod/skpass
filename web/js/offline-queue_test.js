@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   createQueue,
+  hasUnsent,
   isNearExpiry,
   memoryStore,
   needsAttention,
@@ -122,7 +123,10 @@ Deno.test("items are only replayed by the user who scanned them", async () => {
   await q.add(item("b", 2, { user_id: "u2" }));
   assertEquals((await q.pending("u1")).map((i) => i.key), ["a"]);
   const c = await q.counts("u1");
-  assertEquals([c.pending, c.others], [1, 1]);
+  assertEquals([c.pending, c.others, c.leaving], [1, 1, 0]);
+  await q.add(item("c", 3, { user_id: "u3" }));
+  const d = await q.counts("u1", ["u2", "u1"]); // u2 signed out, and needs no new sign-in
+  assertEquals([d.pending, d.others, d.leaving], [1, 1, 1]);
 });
 
 Deno.test("sync sends strictly in order and removes delivered items", async () => {
@@ -272,4 +276,15 @@ Deno.test("state returned to callers is a copy (callers cannot corrupt the store
   const p = await q.pending("u1");
   p[0].status = "hacked";
   assertEquals((await q.pending("u1")).length, 1);
+});
+
+Deno.test("unsent scans: refused ones count, and storage that cannot be read may hold some", async () => {
+  const store = memoryStore();
+  const q = createQueue(store, { maxAttempts: 1 });
+  assertEquals(await hasUnsent(store, "u1"), false);
+  await q.add(item("a", 1));
+  assertEquals([await hasUnsent(store, "u1"), await hasUnsent(store, "u2")], [true, false]);
+  await q.attempted("a", "refused");
+  assertEquals(await hasUnsent(store, "u1"), true);
+  assertEquals(await hasUnsent({ ...memoryStore(), degraded: true }, "u1"), true);
 });

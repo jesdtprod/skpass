@@ -305,6 +305,9 @@ Deno.test("sync bar: failures, near-expiry, other users and in-memory storage ar
   assert(syncBarState({ online: true, failed: 2 }).canRetry);
   assert(/age limit/.test(syncBarState({ online: true, pending: 1, nearExpiry: true }).text));
   assert(/another user/.test(syncBarState({ online: true, others: 2 }).text));
+  const left = syncBarState({ online: true, leaving: 1 });
+  assert(/1 scan from a guard who signed out .*automatically/.test(left.text) && left.visible);
+  assertEquals(syncBarState({ online: false, leaving: 1 }).visible, false); // routine
   const d = syncBarState({ online: false, degraded: true });
   assert(/cannot save scans offline/.test(d.text) && d.tone === "error");
 });

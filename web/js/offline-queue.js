@@ -84,6 +84,13 @@ export async function openStore() {
   }
 }
 
+/** Whether scans of this guard still have to be sent. Storage that cannot be read may hold some. */
+export async function hasUnsent(store, userId) {
+  if (store.degraded) return true;
+  const { pending, failed } = await createQueue(store).counts(userId);
+  return pending + failed > 0;
+}
+
 export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_ATTEMPTS } = {}) {
   const kept = (h) => !(now().getTime() - Date.parse(h.at) > KEEP_SENT_MS);
   const byTime = (a, b) => (a.scanned_at < b.scanned_at ? -1 : a.scanned_at > b.scanned_at ? 1 : 0);
@@ -128,13 +135,17 @@ export function createQueue(store, { now = () => new Date(), maxAttempts = MAX_A
       return (await this.pending(userId)).some((i) => i.token === hashed || i.token === token);
     },
 
-    async counts(userId) {
+    /** `leftIds`: guards who signed out here and whose scans still go out by themselves. */
+    async counts(userId, leftIds = []) {
       const s = await store.read();
+      const others = s.items.filter((i) => i.user_id !== userId && i.status === "pending");
+      const leaving = others.filter((i) => leftIds.includes(i.user_id)).length;
       const mine = s.items.filter((i) => i.user_id === userId);
       return {
         pending: mine.filter((i) => i.status === "pending").length,
         failed: mine.filter((i) => i.status === "failed").length,
-        others: s.items.filter((i) => i.user_id !== userId && i.status === "pending").length,
+        others: others.length - leaving,
+        leaving,
         oldest: mine.filter((i) => i.status === "pending").sort(byTime)[0]?.scanned_at ?? null,
       };
     },
