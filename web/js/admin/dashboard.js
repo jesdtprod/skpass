@@ -925,7 +925,7 @@ function paint(d, ctx, days, pages, onPage) {
   ];
 }
 
-function listTimestamp(iso, tz, label, relative = null) {
+function listTimestamp(iso, tz, label) {
   const instant = new Date(iso);
   return h(
     "div",
@@ -956,7 +956,6 @@ function listTimestamp(iso, tz, label, relative = null) {
         }),
       ),
     ),
-    relative ? h("span", { class: "timestamp-relative" }, relative) : null,
   );
 }
 
@@ -1008,7 +1007,8 @@ function activityListPanel(d, pages, onPage, tz) {
                 }`,
               ),
             ),
-            listTimestamp(r.scanned_at, tz, "Scan Time", relTime(r.scanned_at, now)),
+            listTimestamp(r.scanned_at, tz, "Scan Time"),
+            h("div", { class: "end" }, relTime(r.scanned_at, now)),
           )
         ),
       )
