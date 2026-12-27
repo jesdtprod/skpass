@@ -185,7 +185,7 @@ export function attentionItems(
         longInside === 1 ? " has" : "s have"
       } been inside for more than 12 hours`,
       href: "#/inside",
-      cta: "See who",
+      cta: "View Vehicles Inside",
     });
   }
   if (warnings > 0) {
@@ -193,7 +193,7 @@ export function attentionItems(
       tone: "info",
       text: `${warnings} gate warning${warnings === 1 ? "" : "s"} today (double entry or exit)`,
       href: "#/logs",
-      cta: "View logs",
+      cta: "View Logs",
     });
   }
   if (blocked > 0) {

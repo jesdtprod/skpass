@@ -21,6 +21,12 @@ const PERIODS = [7, 14, 30];
 const DAY_KEY = "skpass.dash.days";
 const CATEGORY_COLORS = { employee: "#a3e635", official: "#e7c57a", visitor: "#7dd3fc" };
 const CATEGORY_LABEL = { employee: "Employees", official: "Officials", visitor: "Visitors" };
+const WARNING_LABELS = {
+  double_in: "Duplicate Entry",
+  double_out: "Duplicate Exit",
+  no_entry_record: "Missing Entry Record",
+  missing_exit: "Missing Exit Scan",
+};
 const LONG_INSIDE_MS = 12 * 3600_000;
 const AUTO_REFRESH_MS = 30_000;
 const LIVE_REFRESH_MS = 120_000; // with live updates connected the timer is only a safety net
@@ -28,14 +34,31 @@ const LOG_SELECT =
   "id,direction,result,warning,scanned_at,vehicles!inner(plate,category),gates(name),profiles:scanned_by(full_name)";
 
 const statIcons = {
-  "Inside now": "M3 21h18M5 21V3h10v18M9 11h2m6-3 4 4-4 4m-3-4h7",
-  "Scans today": "M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M4 12h16",
-  "Waiting for approval": "M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
-  "Warnings today": "m12 3 10 18H2L12 3Zm0 6v5m0 3h.01",
-  "Approved vehicles":
+  inside: "M3 21h18M5 21V3h10v18M9 11h2m6-3 4 4-4 4m-3-4h7",
+  scans: "M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M4 12h16",
+  pending: "M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+  warnings: "m12 3 10 18H2L12 3Zm0 6v5m0 3h.01",
+  approved:
     "m5 10 2-5h10l2 5M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5H3Zm2 0v3m14-3v3M8 13h.01m8 0h.01",
-  "Blocked vehicles": "m6 6 12 12M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+  blocked: "m6 6 12 12M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
 };
+
+const METRIC_LABELS = {
+  inside: "Vehicles Inside",
+  scans: "Scans Today",
+  pending: "Pending Approvals",
+  warnings: "Warnings Today",
+  approved: "Approved Vehicles",
+  blocked: "Blocked Vehicles",
+};
+
+function durationText(ms) {
+  const units = { min: ["minute", "minutes"], h: ["hour", "hours"], d: ["day", "days"] };
+  return fmtDuration(ms).replace(
+    /(\d+)\s+(min|h|d)\b/g,
+    (_, value, unit) => `${Number(value)} ${units[unit][Number(value) === 1 ? 0 : 1]}`,
+  );
+}
 
 function svgIcon(d, stroke = "1.7") {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -57,12 +80,9 @@ function svgIcon(d, stroke = "1.7") {
 }
 
 /** One metric card. `sub` is the context line shown under the number. */
-function stat(href, n, label, cls = "", sub = null) {
-  const tone = label === "Blocked vehicles" && n
-    ? "critical"
-    : label === "Approved vehicles"
-    ? "positive"
-    : cls;
+function stat(href, n, key, cls = "", sub = null) {
+  const label = METRIC_LABELS[key];
+  const tone = key === "blocked" && n ? "critical" : key === "approved" ? "positive" : cls;
   return h(
     "a",
     { class: `stat metric-card ${tone}`, href },
@@ -70,7 +90,7 @@ function stat(href, n, label, cls = "", sub = null) {
       "div",
       { class: "metric-heading" },
       h("div", { class: "l" }, label),
-      h("span", { class: "metric-icon", "aria-hidden": "true" }, svgIcon(statIcons[label])),
+      h("span", { class: "metric-icon", "aria-hidden": "true" }, svgIcon(statIcons[key])),
     ),
     h("div", { class: "metric-value-row" }, h("div", { class: "n" }, String(n))),
     h(
@@ -91,7 +111,7 @@ function chartData(rows, caption) {
   return h(
     "details",
     { class: "chart-data" },
-    h("summary", {}, "View chart data"),
+    h("summary", {}, "View Chart Data"),
     h(
       "div",
       { class: "chart-data-scroll", tabindex: "0", role: "region", "aria-label": caption },
@@ -105,7 +125,7 @@ function chartData(rows, caption) {
           h(
             "tr",
             {},
-            ["Date / time", "Entries", "Exits", "Total"].map((label) =>
+            ["Date/Time", "Entries", "Exits", "Total"].map((label) =>
               h("th", { scope: "col" }, label)
             ),
           ),
@@ -229,26 +249,21 @@ async function fetchAll(sb, days) {
 
 // ------------------------------------------------------------------ small building blocks
 const panelIcons = {
-  "Activity": "M4 19h16M7 15v-4m5 4V5m5 10v-7",
-  "Today by gate": "M3 21h18M5 21V7l7-4 7 4v14M9 21V10h6v11",
-  "Today by hour": "M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
-  "Approved vehicles": statIcons["Approved vehicles"],
-  "Recent activity": "M3 12h4l3-7 4 14 3-7h4",
-  "Waiting for approval": statIcons["Waiting for approval"],
-  "Longest inside": "M3 21h18M5 21V3h10v18M9 11h2m6-3 4 4-4 4m-3-4h7",
-  "Denied scans": "M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4ZM9 9l6 6m0-6-6 6",
+  activity: "M4 19h16M7 15v-4m5 4V5m5 10v-7",
+  gates: "M3 21h18M5 21V7l7-4 7 4v14M9 21V10h6v11",
+  hourly: "M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+  categories: statIcons.approved,
+  recent: "M3 12h4l3-7 4 14 3-7h4",
+  pending: statIcons.pending,
+  inside: "M3 21h18M5 21V3h10v18M9 11h2m6-3 4 4-4 4m-3-4h7",
+  denied: "M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4ZM9 9l6 6m0-6-6 6",
 };
-function panelIcon(title) {
-  const key = Object.keys(panelIcons).find((key) => title.startsWith(key));
-  return svgIcon(panelIcons[key] ?? "M4 19h16M7 15v-4m5 4V5m5 10v-7");
-}
-
-const panel = (cls, title, note, linkHref, linkText, ...body) => {
+const panel = (cls, icon, title, note, linkHref, linkText, ...body) => {
   const headKids = [
     h(
       "div",
       { class: "panel-title-wrap" },
-      h("span", { class: "panel-heading-icon", "aria-hidden": "true" }, panelIcon(title)),
+      h("span", { class: "panel-heading-icon", "aria-hidden": "true" }, svgIcon(panelIcons[icon])),
       h("h2", { class: "panel-title" }, title),
       note ? h("span", { class: "sub-note" }, note) : null,
     ),
@@ -284,12 +299,12 @@ function emptyInside() {
     h(
       "span",
       { class: "occupancy-empty-icon", "aria-hidden": "true" },
-      svgIcon(statIcons["Approved vehicles"]),
+      svgIcon(statIcons.approved),
     ),
     h(
       "div",
       { class: "occupancy-empty-copy" },
-      h("h3", {}, "No vehicles inside"),
+      h("h3", {}, "No Vehicles Inside"),
       h("p", {}, "Recorded entries will appear here until an exit is logged."),
       h(
         "a",
@@ -301,20 +316,14 @@ function emptyInside() {
   );
 }
 
-const empty = (text) =>
+const empty = (text, icon = "recent") =>
   h(
     "div",
     { class: "panel-empty" },
     h(
       "span",
       { class: "empty-icon", "aria-hidden": "true" },
-      svgIcon(
-        text.includes("denied")
-          ? panelIcons["Denied scans"]
-          : text.includes("inside")
-          ? statIcons["Approved vehicles"]
-          : panelIcons["Recent activity"],
-      ),
+      svgIcon(panelIcons[icon]),
     ),
     h("span", {}, text),
   );
@@ -326,7 +335,12 @@ const emptyChart = (title, detail) =>
     h("strong", {}, title),
     h("span", {}, detail),
   );
-const catTag = (c) => h("span", { class: `tag cat-${c}` }, c);
+const catTag = (c) =>
+  h(
+    "span",
+    { class: `tag cat-${c}` },
+    ({ employee: "Employee", official: "Official", visitor: "Visitor" })[c] ?? c,
+  );
 
 function skeleton() {
   return [statsGridSkeleton(6), dashboardPanelsSkeleton()];
@@ -360,7 +374,7 @@ export async function render(root, ctx) {
   const updatedEl = h("span", { class: "dash-updated" }, "Loading…");
   const refreshBtn = h(
     "button",
-    { class: "dash-btn", type: "button", title: "Refresh now" },
+    { class: "dash-btn", type: "button", title: "Refresh Dashboard" },
     svgIcon(
       "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14",
       "2",
@@ -369,19 +383,19 @@ export async function render(root, ctx) {
   );
   const seg = h(
     "div",
-    { class: "seg", role: "group", "aria-label": "Activity period" },
+    { class: "seg", role: "group", "aria-label": "Activity Period" },
     PERIODS.map((d) =>
       h(
         "button",
         { type: "button", "data-days": d, "aria-pressed": String(d === state.days) },
-        `${d} days`,
+        `${d} Days`,
       )
     ),
   );
   const activityControls = h(
     "div",
     { class: "activity-filter" },
-    h("span", {}, "Activity period"),
+    h("span", {}, "Activity Period"),
     seg,
   );
   const head = h(
@@ -542,7 +556,7 @@ async function closeGate(ctx, gateId, name) {
     message: "Do this only when the phone there will not come back today, for example when it is " +
       "broken or its battery is empty. Scans still saved on it are not known here. If the phone " +
       "connects again, its scans are sent and the gate shows as connected.",
-    okText: "Mark as closed",
+    okText: "Mark as Closed",
   });
   if (!ok) return;
   await attempt(
@@ -565,6 +579,7 @@ function paint(d, ctx, days) {
   const pend = d.pending.data ?? [];
   const oldestPendingMs = pend[0] ? now - new Date(pend[0].created_at).getTime() : 0;
   const daily = s.daily ?? [];
+  const periodMovements = daily.reduce((sum, row) => sum + row.in + row.out, 0);
   const totalVehicles = s.approved + s.pending + s.blocked;
   const note = insideNote(d.states);
   // Gate names are not unique; when two are the same, the one without contact counts.
@@ -585,27 +600,34 @@ function paint(d, ctx, days) {
     );
   const actions = h(
     "nav",
-    { class: "actions", "aria-label": "Quick actions" },
+    { class: "actions", "aria-label": "Quick Actions" },
     act(
       "#/pending",
       "M5 13l4 4L19 7",
-      "Review approvals",
-      s.pending ? `${s.pending} waiting` : "Queue is clear",
+      "Review Approvals",
+      s.pending
+        ? `${s.pending} pending approval${s.pending === 1 ? "" : "s"}`
+        : "No pending approvals",
       s.pending > 0,
     ),
-    act("#/vehicles?add=1", "M12 5v14M5 12h14", "Add a pass", "Visitor, official or employee"),
+    act(
+      "#/vehicles?add=1",
+      "M12 5v14M5 12h14",
+      "Add a Pass",
+      "For visitors, officials, and employees",
+    ),
     act(
       "../scan/",
       "M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M4 12h16",
-      "Open scanner",
-      "Guard camera view",
+      "Open Scanner",
+      "Scan vehicle QR passes",
     ),
-    act("#/logs", "M4 6h16M4 10h16M4 14h16M4 18h10", "Export logs", "CSV for any date range"),
+    act("#/logs", "M4 6h16M4 10h16M4 14h16M4 18h10", "View Logs", "Filter logs or export CSV"),
     act(
       "#/gates",
       "M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z",
-      "Manage gates",
-      `${d.gates.size} gate${d.gates.size === 1 ? "" : "s"}`,
+      "Manage Gates",
+      `${d.gates.size} configured gate${d.gates.size === 1 ? "" : "s"}`,
     ),
   );
 
@@ -618,19 +640,21 @@ function paint(d, ctx, days) {
       h("div", { class: "stats" }, cards),
     );
   const stats = metricSection(
-    "Operations now",
+    "Current Operations",
     "primary-metrics",
     stat(
       "#/pending",
       s.pending,
-      "Waiting for approval",
+      "pending",
       s.pending ? "warn" : "",
-      pend[0] ? ["Oldest waiting ", h("b", {}, fmtDuration(oldestPendingMs))] : "Queue is clear",
+      pend[0]
+        ? ["Oldest request: ", h("b", {}, durationText(oldestPendingMs))]
+        : "No pending approvals",
     ),
     stat(
       "#/inside",
       s.inside,
-      "Inside now",
+      "inside",
       "",
       longest
         ? [
@@ -643,40 +667,46 @@ function paint(d, ctx, days) {
     stat(
       "#/logs",
       s.warnings_today,
-      "Warnings today",
+      "warnings",
       s.warnings_today ? "warn" : "",
-      s.scans_today ? `From ${s.scans_today} scans today` : "No scans yet today",
+      s.scans_today
+        ? `Based on ${s.scans_today} scan${s.scans_today === 1 ? "" : "s"} today`
+        : "No scans recorded today",
     ),
   );
   const secondaryStats = metricSection(
-    "Registration and scan totals",
+    "Registration and Scan Totals",
     "secondary-metrics",
     stat(
       "#/logs",
       s.scans_today,
-      "Scans today",
+      "scans",
       "",
-      `${daily.reduce((sum, row) => sum + row.in + row.out, 0)} movements in the last ${days} days`,
+      `${periodMovements} movement${periodMovements === 1 ? "" : "s"} in the last ${days} days`,
     ),
     stat(
       "#/vehicles",
       s.approved,
-      "Approved vehicles",
+      "approved",
       "",
-      `${totalVehicles} current registrations`,
+      `${totalVehicles} current vehicle registration${totalVehicles === 1 ? "" : "s"}`,
     ),
     stat(
       "#/vehicles",
       s.blocked,
-      "Blocked vehicles",
+      "blocked",
       "",
-      totalVehicles ? `${totalVehicles} current registrations` : "No vehicles registered",
+      totalVehicles
+        ? `${totalVehicles} current vehicle registration${totalVehicles === 1 ? "" : "s"}`
+        : "No vehicles registered",
     ),
   );
 
   // ---- what the command center must know before trusting the numbers
   const alerts = [
-    ...(note ? [{ text: `Inside now: ${note}`, href: "#/inside", cta: "See who" }] : []),
+    ...(note
+      ? [{ text: `Inside now: ${note}`, href: "#/inside", cta: "View Vehicles Inside" }]
+      : []),
     ...attentionItems({ incidents: incidentsToday(d.incidents, s.today, ctx.tz) }),
   ];
   const attention = alerts.length
@@ -691,10 +721,11 @@ function paint(d, ctx, days) {
   const tot = dailyTotals(daily);
   const activityPanel = panel(
     "span-8 activity-panel",
-    `Activity, last ${days} days`,
+    "activity",
+    `Activity \u2014 Last ${days} Days`,
     null,
     "#/logs",
-    "Open logs →",
+    "View Logs",
     h(
       "div",
       { class: "totals" },
@@ -703,7 +734,7 @@ function paint(d, ctx, days) {
         { class: "total-chip total-all" },
         h("span", { class: "total-dot" }),
         h("b", {}, tot.total),
-        h("span", { class: "total-lbl" }, "movements"),
+        h("span", { class: "total-lbl" }, "Movements"),
       ),
       h(
         "div",
@@ -727,30 +758,31 @@ function paint(d, ctx, days) {
         (daily.length ? tot.total / daily.length : 0).toLocaleString("en-PH", {
           maximumFractionDigits: 2,
         })
-      } movements per day${
+      } movement${(daily.length ? tot.total / daily.length : 0) === 1 ? "" : "s"} per day${
         tot.busiest
           ? ` \u00b7 Peak ${shortDay(tot.busiest.day)}: ${
             tot.busiest.in + tot.busiest.out
-          } movements`
+          } movement${tot.busiest.in + tot.busiest.out === 1 ? "" : "s"}`
           : ""
       }`,
     ),
     tot.total ? h("div", { class: "daily-chart-slot" }, dailyChart(daily)) : emptyChart(
-      "No activity in this period",
+      "No Gate Activity",
       "Entries and exits will appear here after a gate scan.",
     ),
     legend(),
     chartData(
       daily.map((row) => ({ ...row, label: row.day })),
-      `Daily activity, last ${days} days`,
+      `Daily Activity \u2014 Last ${days} Days`,
     ),
   );
   const gatePanel = panel(
     "span-4",
-    "Today by gate",
+    "gates",
+    "Gate Activity Today",
     null,
     "#/gates",
-    "Manage →",
+    "Manage Gates",
     s.by_gate_today.length
       ? gateBars(s.by_gate_today.map((g) => {
         const row = stateByName.get(g.gate);
@@ -760,17 +792,21 @@ function paint(d, ctx, days) {
           onClose: row?.state === "no_contact" ? () => closeGate(ctx, row.gate_id, g.gate) : null,
         };
       }))
-      : empty("No gates yet. Add one under Gates."),
+      : empty("No gates are configured. Add a gate from Manage Gates to get started.", "gates"),
     legend(),
   );
 
   // ---- hour chart
   const buckets = hourBuckets(d.hourly.data ?? [], ctx.tz, s.today);
   const peak = peakHour(buckets);
+  const hourlyTotal = buckets.reduce((total, bucket) => total + bucket.in + bucket.out, 0);
   const hourPanel = panel(
     "span-7",
-    `Today by hour (${buckets.reduce((total, b) => total + b.in + b.out, 0)})`,
-    peak ? `Peak ${peak.label} · ${peak.count} movements` : "No movements yet today",
+    "hourly",
+    `Hourly Activity Today (${hourlyTotal} Movement${hourlyTotal === 1 ? "" : "s"})`,
+    peak
+      ? `Peak ${peak.label} · ${peak.count} movement${peak.count === 1 ? "" : "s"}`
+      : "No movements yet today",
     null,
     null,
     d.hourly.error ? failed("hourly activity") : peak
@@ -779,11 +815,11 @@ function paint(d, ctx, days) {
         { class: "hour-chart-slot" },
         hourChart(buckets, { nowHour: localParts(new Date(), ctx.tz).hour, peak }),
       )
-      : emptyChart("No scans today", "Hourly activity updates as vehicles enter and exit."),
+      : emptyChart("No Scans Today", "Hourly activity updates as vehicles enter and exit."),
     legend(),
     chartData(
       buckets.map((row, hour) => ({ ...row, label: `${String(hour).padStart(2, "0")}:00` })),
-      "Today's hourly activity",
+      "Today's Hourly Activity",
     ),
   );
 
@@ -792,10 +828,11 @@ function paint(d, ctx, days) {
   const catTotal = (cats.employee ?? 0) + (cats.official ?? 0) + (cats.visitor ?? 0);
   const catPanel = panel(
     "span-5 category-panel",
-    "Approved vehicles by category",
+    "categories",
+    "Approved Vehicles by Category",
     null,
     "#/vehicles",
-    "All vehicles →",
+    "View All Vehicles",
     catTotal
       ? [
         h(
@@ -819,7 +856,7 @@ function paint(d, ctx, days) {
               h("span", { class: "cat-label" }, CATEGORY_LABEL[k]),
               h("span", { class: "n" }, String(cats[k] ?? 0)),
               h("span", { class: "p" }, `${pct(cats[k] ?? 0, catTotal)}%`),
-              h("span", { class: "cat-detail" }, "Approved vehicles"),
+              h("span", { class: "cat-detail" }, "Approved Vehicles"),
               h("div", {
                 class: "cat-progress",
                 role: "meter",
@@ -828,7 +865,11 @@ function paint(d, ctx, days) {
                 "aria-valuemax": 100,
                 "aria-valuenow": pct(cats[k] ?? 0, catTotal),
               }, h("span", { style: `width:${pct(cats[k] ?? 0, catTotal)}%` })),
-              h("span", { class: "cat-context" }, `Of ${catTotal} total approved`),
+              h(
+                "span",
+                { class: "cat-context" },
+                `Out of ${catTotal} approved vehicle${catTotal === 1 ? "" : "s"}`,
+              ),
             )
           ),
         ),
@@ -838,41 +879,42 @@ function paint(d, ctx, days) {
           h(
             "div",
             {},
-            h("dt", {}, "Approved past 7 days"),
+            h("dt", {}, "Approved in the Last 7 Days"),
             h("dd", {}, d.new7 == null ? "—" : String(d.new7)),
           ),
           h(
             "div",
             { class: "warn" },
-            h("dt", {}, "Pending review"),
+            h("dt", {}, "Pending Approvals"),
             h("dd", {}, String(s.pending)),
           ),
           h(
             "div",
             { class: "blocked" },
-            h("dt", {}, "Blocked vehicles"),
+            h("dt", {}, "Blocked Vehicles"),
             h("dd", {}, String(s.blocked)),
           ),
         ),
         h(
           "div",
           { class: "cattotal" },
-          h("span", {}, "Total approved"),
+          h("span", {}, "Total Approved Vehicles"),
           h("b", {}, String(catTotal)),
         ),
       ]
-      : empty("No approved vehicles yet."),
+      : empty("No Approved Vehicles", "categories"),
   );
 
   // ---- recent activity feed
   const acts = d.activity.data ?? [];
   const activityFeed = panel(
     "span-6",
-    "Recent activity",
+    "recent",
+    "Recent Gate Activity",
     null,
     "#/logs",
-    "View all →",
-    d.activity.error ? failed("recent activity") : acts.length
+    "View All Activity",
+    d.activity.error ? failed("recent gate activity") : acts.length
       ? h(
         "ul",
         { class: "rows" },
@@ -889,7 +931,17 @@ function paint(d, ctx, days) {
                 { class: "t" },
                 h("span", { class: "plate" }, r.vehicles.plate),
                 catTag(r.vehicles.category),
-                r.warning ? h("span", { class: "tag warn" }, r.warning.replaceAll("_", " ")) : null,
+                r.warning
+                  ? h(
+                    "span",
+                    { class: "tag warn" },
+                    WARNING_LABELS[r.warning] ??
+                      r.warning.replaceAll("_", " ").replace(
+                        /\b[a-z]/g,
+                        (letter) => letter.toUpperCase(),
+                      ),
+                  )
+                  : null,
               ),
               h(
                 "div",
@@ -903,18 +955,19 @@ function paint(d, ctx, days) {
           )
         ),
       )
-      : empty("No movements recorded yet."),
+      : empty("No Gate Activity"),
   );
 
   // ---- longest inside
   const lon = inside.slice(0, 5);
   const insidePanel = panel(
     "span-6",
-    "Longest inside",
+    "inside",
+    "Longest Time Inside",
     s.inside ? `${s.inside} vehicle${s.inside === 1 ? "" : "s"} inside now` : null,
     "#/inside",
-    "Inside now →",
-    d.inside.error ? failed("who is inside") : lon.length
+    "View Vehicles Inside",
+    d.inside.error ? failed("vehicles inside") : lon.length
       ? h(
         "ul",
         { class: "rows" },

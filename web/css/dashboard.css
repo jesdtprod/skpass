@@ -2082,3 +2082,8 @@
     text-align: center;
   }
 }
+
+/* Display names use title case; stored category and warning codes are unchanged. */
+.dashboard-view .rows .tag {
+  text-transform: none;
+}

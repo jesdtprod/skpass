@@ -203,7 +203,7 @@ export function gateBars(rows) {
         const close = document.createElement("button");
         close.type = "button";
         close.className = "gate-close";
-        close.textContent = "Mark as closed";
+        close.textContent = "Mark as Closed";
         close.setAttribute("aria-label", `Mark ${r.gate} as closed`);
         close.addEventListener("click", r.onClose);
         state.append(close);

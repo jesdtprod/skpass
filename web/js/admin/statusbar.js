@@ -12,7 +12,7 @@ const formatter = new Intl.DateTimeFormat("en-CA", {
   hour12: true,
 });
 function updateNetwork() {
-  network.textContent = navigator.onLine ? "Network: online" : "Network: offline";
+  network.textContent = navigator.onLine ? "Network: Online" : "Network: Offline";
   dot.classList.toggle("offline", !navigator.onLine);
 }
 function tick() {
@@ -22,7 +22,7 @@ function tick() {
 }
 document.getElementById("statusbar-connection").textContent = location.protocol === "https:"
   ? "Connection: HTTPS"
-  : "Connection: local HTTP";
+  : "Connection: Local HTTP";
 globalThis.addEventListener("online", updateNetwork);
 globalThis.addEventListener("offline", updateNetwork);
 updateNetwork();
