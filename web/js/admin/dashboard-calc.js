@@ -114,12 +114,19 @@ const DENIAL = {
 };
 export const denialLabel = (code) => DENIAL[code] ?? "Not allowed";
 
-/** The Result cell of a movement: its warning, a missing exit scan, both, or "ok". */
+const MOVEMENT_WARNINGS = {
+  double_in: "Duplicate Entry",
+  double_out: "Duplicate Exit",
+  no_entry_record: "Missing Entry Record",
+  missing_exit: "No Exit Scan",
+};
+
+/** The Result cell of a movement: its warning, a missing exit scan, both, or OK. */
 export function movementResult({ warning, missing_exit }) {
   const parts = [];
-  if (warning) parts.push(warning.replaceAll("_", " "));
-  if (missing_exit) parts.push("No exit scan");
-  return parts.length ? { cls: "warning", label: parts.join(", ") } : { cls: "ok", label: "ok" };
+  if (warning) parts.push(MOVEMENT_WARNINGS[warning] ?? warning.replaceAll("_", " "));
+  if (missing_exit) parts.push("No Exit Scan");
+  return parts.length ? { cls: "warning", label: parts.join(", ") } : { cls: "ok", label: "OK" };
 }
 
 /** How a gate_states() row is shown, or null when the states could not be loaded. */

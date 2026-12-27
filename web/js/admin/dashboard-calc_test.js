@@ -20,13 +20,18 @@ import {
 } from "./dashboard-calc.js";
 
 Deno.test("movementResult names warnings and entries without an exit scan", () => {
-  assertEquals(movementResult({ missing_exit: true }), { cls: "warning", label: "No exit scan" });
-  assertEquals(movementResult({ warning: "double_in" }), { cls: "warning", label: "double in" });
+  assertEquals(movementResult({ missing_exit: true }), { cls: "warning", label: "No Exit Scan" });
+  assertEquals(movementResult({ warning: "double_in" }), {
+    cls: "warning",
+    label: "Duplicate Entry",
+  });
+  assertEquals(movementResult({ warning: "double_out" }).label, "Duplicate Exit");
+  assertEquals(movementResult({ warning: "no_entry_record" }).label, "Missing Entry Record");
   assertEquals(
     movementResult({ warning: "double_in", missing_exit: true }).label,
-    "double in, No exit scan",
+    "Duplicate Entry, No Exit Scan",
   );
-  assertEquals(movementResult({}), { cls: "ok", label: "ok" });
+  assertEquals(movementResult({}), { cls: "ok", label: "OK" });
 });
 
 Deno.test("gateState names what the server knows about a gate, and no more", () => {

@@ -1045,6 +1045,102 @@
   width: auto;
   text-align: left;
 }
+
+/* Group related movement details into four readable columns. */
+.logs-view .lg-movements {
+  table-layout: fixed;
+}
+.logs-view .lg-movements th:nth-child(1) {
+  width: 17%;
+}
+.logs-view .lg-movements th:nth-child(2) {
+  width: 33%;
+}
+.logs-view .lg-movements th:nth-child(3) {
+  width: 20%;
+}
+.logs-view .lg-movements th:nth-child(4) {
+  width: 30%;
+}
+.lg-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lg-primary {
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.lg-time {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+.lg-subtext {
+  max-width: 100%;
+  color: #9fb2c2;
+  font: 400 12.5px/20px "Plus Jakarta Sans", sans-serif;
+}
+.lg-vehicle-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+.logs-view .lg-movements .lg-result {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .admin-home .logs-view .lg-movements {
+    display: block;
+  }
+  .admin-home .logs-view .lg-movements thead {
+    display: none;
+  }
+  .admin-home .logs-view .lg-movements tbody {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+  }
+  .admin-home .logs-view .lg-movements tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--ap-border);
+    border-radius: 14px;
+    background: var(--ap-recessed);
+  }
+  .admin-home .logs-view .lg-movements td {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    grid-column: 1 / -1;
+    align-items: start;
+    gap: 10px;
+    width: auto !important;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .admin-home .logs-view .lg-movements td::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--ap-dim);
+    font: 600 10px/20px "JetBrains Mono", ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .admin-home .logs-view .lg-movements tbody tr:hover td {
+    background: transparent;
+  }
+}
 @media (max-width: 760px) {
   .logs-view .lg-date-field {
     flex: 1 1 150px;

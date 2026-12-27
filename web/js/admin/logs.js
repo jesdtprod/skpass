@@ -3,7 +3,7 @@ import { movementResult } from "./dashboard-calc.js";
 import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { renderIncidents } from "./incidents.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
-import { addDays, downloadText, fmtTime, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
+import { addDays, downloadText, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
 
 const EXPORT_PAGE = 1000;
 const EXPORT_MAX = 10000;
@@ -59,6 +59,23 @@ function kpi(tone, label, value, note, noteHl, fill) {
 
 export async function render(root, ctx) {
   root.classList.add("approvals-view", "vehicles-view", "logs-view");
+  const timeFormat = new Intl.DateTimeFormat("en-PH", {
+    timeZone: ctx.tz,
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  const dateFormat = new Intl.DateTimeFormat("en-PH", {
+    timeZone: ctx.tz,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const timestamp = (iso) => {
+    const instant = new Date(iso);
+    return { time: timeFormat.format(instant), date: dateFormat.format(instant) };
+  };
   const today = todayLocal();
   const f = {
     from: addDays(today, -6),
@@ -118,7 +135,7 @@ export async function render(root, ctx) {
     "div",
     {},
     tableSkeleton({
-      cols: ["115px", "95px", "130px", "80px", "65px", "85px", "105px", "105px"],
+      cols: ["115px", "220px", "130px", "200px"],
       rows: 8,
     }),
   );
@@ -182,7 +199,7 @@ export async function render(root, ctx) {
 
   function query(count = false) {
     let q = ctx.sb.from("gate_logs").select(SELECT, count ? { count: "exact" } : undefined)
-      .order("scanned_at", { ascending: false }).order("id");
+      .order("scanned_at", { ascending: false }).order("id", { ascending: false });
     if (f.from) q = q.gte("scanned_at", new Date(`${f.from}T00:00:00`).toISOString());
     if (f.to) q = q.lt("scanned_at", new Date(`${addDays(f.to, 1)}T00:00:00`).toISOString());
     if (f.gate) q = q.eq("gate_id", f.gate);
@@ -296,32 +313,64 @@ export async function render(root, ctx) {
     const tbody = h("tbody");
     for (const r of data) {
       const res = movementResult(r);
+      const when = timestamp(r.scanned_at);
       tbody.append(h(
         "tr",
         {},
-        h("td", { class: "ap-submitted", "data-label": "Time" }, fmtTime(r.scanned_at, ctx.tz)),
-        h("td", { "data-label": "Plate" }, h("span", { class: "ap-plate" }, r.vehicles.plate)),
         h(
           "td",
-          { "data-label": "Owner" },
-          h("div", { class: "ap-owner" }, h("b", {}, r.vehicles.owner_name)),
-        ),
-        h(
-          "td",
-          { "data-label": "Category" },
+          { "data-label": "Time" },
           h(
-            "span",
-            { class: `ap-cat ${r.vehicles.category}` },
-            CATEGORY_LABELS[r.vehicles.category] ?? r.vehicles.category,
+            "div",
+            { class: "lg-cell" },
+            h("time", { class: "lg-primary lg-time", datetime: r.scanned_at }, when.time),
+            h("span", { class: "lg-subtext" }, when.date),
           ),
         ),
-        h("td", { "data-label": "Direction" }, dirPill(r)),
-        h("td", { "data-label": "Result" }, h("span", { class: `st ${res.cls}` }, res.label)),
-        h("td", { "data-label": "Gate" }, h("span", { class: "in-gate" }, gateOf(r))),
         h(
           "td",
-          { "data-label": "Guard" },
-          r.profiles?.full_name ? r.profiles.full_name : h("span", { class: "ap-muted-dash" }, "—"),
+          { "data-label": "Vehicle" },
+          h(
+            "div",
+            { class: "lg-cell" },
+            h(
+              "div",
+              { class: "lg-vehicle-line" },
+              h("strong", { class: "ap-plate" }, r.vehicles.plate),
+              h(
+                "span",
+                { class: `ap-cat ${r.vehicles.category}` },
+                CATEGORY_LABELS[r.vehicles.category] ?? r.vehicles.category,
+              ),
+            ),
+            h("span", { class: "lg-subtext" }, r.vehicles.owner_name),
+          ),
+        ),
+        h(
+          "td",
+          { "data-label": "Movement" },
+          h(
+            "div",
+            { class: "lg-cell" },
+            dirPill(r),
+            h("span", {
+              class: res.cls === "warning" ? "st warning lg-result" : "lg-subtext lg-result",
+            }, res.label),
+          ),
+        ),
+        h(
+          "td",
+          { "data-label": "Checkpoint" },
+          h(
+            "div",
+            { class: "lg-cell" },
+            h("strong", { class: "lg-primary" }, gateOf(r)),
+            h(
+              "span",
+              { class: "lg-subtext" },
+              r.profiles?.full_name ? `Scanned by ${r.profiles.full_name}` : "Guard unavailable",
+            ),
+          ),
         ),
       ));
     }
@@ -342,19 +391,15 @@ export async function render(root, ctx) {
           { class: "ap-table-scroll" },
           h(
             "table",
-            { class: "data ap-table lg-table", "aria-label": "Gate movement logs" },
+            { class: "data ap-table lg-table lg-movements", "aria-label": "Gate movement logs" },
             h(
               "thead",
               {},
               h(
                 "tr",
                 {},
-                ["Time", "Plate", "Owner", "Category", "Direction", "Result", "Gate", "Guard"].map(
-                  (x) =>
-                    h("th", {
-                      scope: "col",
-                      class: x === "Time" ? "ap-submitted" : "",
-                    }, x),
+                ["Time", "Vehicle", "Movement", "Checkpoint"].map((x) =>
+                  h("th", { scope: "col" }, x)
                 ),
               ),
             ),
@@ -401,8 +446,9 @@ export async function render(root, ctx) {
           return toast("Export failed. Please try again.", "error");
         }
         for (const r of data) {
+          const when = timestamp(r.scanned_at);
           rows.push([
-            fmtTime(r.scanned_at, ctx.tz),
+            `${when.date} ${when.time}`,
             r.vehicles.plate,
             r.vehicles.owner_name,
             r.vehicles.category,
