@@ -353,10 +353,22 @@ export function renderRouteSkeleton(routeId) {
 
     case "inside": {
       root.append(
-        headerSkeleton("150px", "280px"),
+        headerSkeleton("150px", "360px", [
+          bone("95px", "36px", 10),
+          boneBrand("135px", "36px", 10),
+        ]),
+        kpiStripSkeleton(4),
+        h(
+          "div",
+          { class: "admin-skeleton-toolbar" },
+          bone("260px", "44px", 11, "admin-skeleton-input"),
+          bone("156px", "44px", 11),
+          bone("340px", "44px", 11),
+        ),
         tableSkeleton({
-          cols: ["90px", "140px", "80px", "120px", "100px", "110px", "70px"],
+          cols: ["100px", "150px", "85px", "110px", "115px", "80px"],
           rows: 6,
+          actions: 1,
         }),
       );
       break;
