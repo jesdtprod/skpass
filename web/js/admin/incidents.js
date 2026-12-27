@@ -3,12 +3,13 @@ import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-paginati
 import { incidentLabel } from "./dashboard-calc.js";
 import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { tableSkeleton } from "./skeleton.js";
-import { addDays, fmtTime, h, liveRefresh, todayLocal } from "./util.js";
+import { addDays, fmtTime, h, liveRefresh, normPlate, todayLocal } from "./util.js";
 
 const SELECT =
   "id,kind,code,direction,happened_at,vehicles(plate),gates(name),profiles:reported_by(full_name)";
 const HEAD = ["Time", "Plate", "What happened", "Gate", "Direction", "Guard"];
 const ICON_SHIELD = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
+const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
 
 function svgIcon(d) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -33,6 +34,11 @@ function svgIcon(d) {
 export async function renderIncidents(root, ctx, gates, onCount) {
   const today = todayLocal();
   let page = 0;
+  const search = h("input", {
+    type: "search",
+    placeholder: "Search by plate number...",
+    "aria-label": "Search offline incidents by plate",
+  });
   const from = h("input", {
     class: "lg-date",
     type: "date",
@@ -60,6 +66,7 @@ export async function renderIncidents(root, ctx, gates, onCount) {
     h(
       "div",
       { class: "ap-filterbar lg-filterbar" },
+      h("div", { class: "ap-search" }, svgIcon(ICON_SEARCH), search),
       dateField("From", from),
       dateField("To", to),
       enhanceSelect(gate, { label: "Filter by gate", ariaLabel: "Filter by gate", minWidth: 162 })
@@ -71,7 +78,9 @@ export async function renderIncidents(root, ctx, gates, onCount) {
   let latest = 0;
   async function load({ quiet = false } = {}) {
     const request = ++latest;
-    let q = ctx.sb.from("gate_incidents").select(SELECT, { count: "exact" })
+    const term = normPlate(search.value);
+    const columns = term ? SELECT.replace("vehicles(plate)", "vehicles!inner(plate)") : SELECT;
+    let q = ctx.sb.from("gate_incidents").select(columns, { count: "exact" })
       .is("deleted_at", null)
       .order("happened_at", { ascending: false }).order("id");
     if (from.value) q = q.gte("happened_at", new Date(`${from.value}T00:00:00`).toISOString());
@@ -79,6 +88,7 @@ export async function renderIncidents(root, ctx, gates, onCount) {
       q = q.lt("happened_at", new Date(`${addDays(to.value, 1)}T00:00:00`).toISOString());
     }
     if (gate.value) q = q.eq("gate_id", gate.value);
+    if (term) q = q.ilike("vehicles.plate_norm", `%${term}%`);
     const { data, count, error } = await q.range(page * PAGE, page * PAGE + PAGE - 1);
     if (request !== latest) return;
     if (error) {
@@ -98,8 +108,18 @@ export async function renderIncidents(root, ctx, gates, onCount) {
           "div",
           { class: "ap-empty-card" },
           h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_SHIELD)),
-          h("strong", {}, "No offline incidents in these dates"),
-          h("p", {}, "Offline guard overrides or refused passes will appear here once synced."),
+          h(
+            "strong",
+            {},
+            term ? "No matching offline incidents" : "No offline incidents in these dates",
+          ),
+          h(
+            "p",
+            {},
+            term
+              ? "Try a different plate number, date range, or gate."
+              : "Offline guard overrides or refused passes will appear here once synced.",
+          ),
         ),
       );
     }
@@ -186,13 +206,26 @@ export async function renderIncidents(root, ctx, gates, onCount) {
     );
   }
 
-  for (const el of [from, to, gate]) {
-    el.addEventListener("change", () => {
-      page = 0;
-      load();
-    });
-  }
+  let searchTimer;
+  const apply = () => {
+    clearTimeout(searchTimer);
+    page = 0;
+    load();
+  };
+  for (const el of [from, to, gate]) el.addEventListener("change", apply);
+  search.addEventListener("input", () => {
+    ++latest;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(apply, 300);
+  });
   const live = liveRefresh(() => load({ quiet: true }));
   await load();
-  return { stop: live.stop, reload: load };
+  return {
+    stop: () => {
+      ++latest;
+      clearTimeout(searchTimer);
+      live.stop();
+    },
+    reload: load,
+  };
 }
