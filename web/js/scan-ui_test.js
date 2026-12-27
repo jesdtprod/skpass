@@ -270,9 +270,23 @@ Deno.test("sync bar: nothing to say when online and empty", () => {
   assertEquals(syncBarState({ online: true }).visible, false);
 });
 
-Deno.test("sync bar: offline with saved scans", () => {
-  const s = syncBarState({ online: false, pending: 3 });
-  assert(s.visible && /Offline\. 3 scans saved/.test(s.text) && s.tone === "warn" && !s.canSync);
+Deno.test("sync bar: routine offline notices are covered by the network badge", () => {
+  for (const pending of [0, 3]) {
+    const s = syncBarState({ online: false, pending });
+    assertEquals(s.visible, false);
+    assertEquals(s.canSync, false);
+  }
+});
+
+Deno.test("sync bar: important offline warnings remain visible", () => {
+  for (
+    const state of [
+      { degraded: true },
+      { failed: 2 },
+      { pending: 1, nearExpiry: true },
+      { others: 2 },
+    ]
+  ) assert(syncBarState({ online: false, ...state }).visible);
 });
 
 Deno.test("sync bar: online with a backlog offers Sync now; singular wording", () => {

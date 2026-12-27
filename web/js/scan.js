@@ -122,7 +122,6 @@ function cachedGates() {
 async function loadGates() {
   gateSel.replaceChildren(new Option("Choose a gate…", ""));
   let list = null;
-  let usedCache = false;
   const { data, error } = await sb.from("gates").select("id, code, name, location, direction_mode")
     .eq("active", true).order("name").retry(!cachedGates()); // a saved list is ready at once
   if (!error) {
@@ -130,7 +129,6 @@ async function loadGates() {
     saveGates(list);
   } else {
     list = cachedGates();
-    usedCache = !!list;
     if (!list) {
       $("gate-card")?.classList.remove("is-loading");
       return setBanner("Could not load gates. Check your connection.");
@@ -158,7 +156,7 @@ async function loadGates() {
   else if (list.length === 1) gateSel.value = list[0].id; // one assigned gate: nothing to choose
   if (list.length === 0) {
     setBanner("No gate is assigned to your account. Ask an administrator to assign one.");
-  } else if (usedCache) setBanner("Offline: using the gate list saved on this device.");
+  }
   $("gate-card")?.classList.remove("is-loading");
   updateStart();
 }
@@ -751,12 +749,8 @@ addEventListener("online", () => {
   passSync.refresh();
 });
 addEventListener("offline", () => {
-  setBanner("You are offline. Scans are saved on this device and sent when you reconnect.");
   refreshBar();
 });
-if (!navigator.onLine) {
-  setBanner("You are offline. Scans are saved on this device and sent when you reconnect.");
-}
 /** Scans the server refused are tried again by themselves, not only when the guard taps Retry. */
 const RETRY_EVERY_MS = 3600_000;
 let retriedAt = 0;

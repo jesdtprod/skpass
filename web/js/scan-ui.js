@@ -297,5 +297,7 @@ export function syncBarState(
   if (others > 0) {
     parts.push(`${plural(others)} from another user are saved here and sync when they sign in.`);
   }
-  return { text: parts.join(" "), tone, canSync, canRetry, visible: parts.length > 0 };
+  // Routine offline status and saved counts already appear in the network badge.
+  const visible = parts.length > 0 && (online || tone === "error" || others > 0);
+  return { text: parts.join(" "), tone, canSync, canRetry, visible };
 }
