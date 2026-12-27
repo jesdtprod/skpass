@@ -96,6 +96,7 @@ const SHELL = [
   "./js/admin/charts.js",
   "./js/admin/dashboard-calc.js",
   "./js/admin/dashboard.js",
+  "./js/admin/dashboard-lists.js",
   "./js/admin/dialog.js",
   "./js/admin/gates.js",
   "./js/admin/health.js",

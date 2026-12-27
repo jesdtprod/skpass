@@ -2883,3 +2883,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* List panels share the standard pager and keep controls aligned at the bottom. */
+.admin-home .dashboard-view .dashboard-list .table-pager {
+  margin-top: auto;
+  padding: 14px 0 0;
+}
+.dashboard-list .table-page-info {
+  flex-direction: column;
+  gap: 4px;
+}
+.dashboard-list[aria-busy="true"] .rows {
+  opacity: 0.65;
+}

@@ -1,3 +1,5 @@
+import { fetchDashboardList } from "./dashboard-lists.js";
+import { tablePage, tablePager } from "./table-pagination.js";
 import { dailyChart, gateBars, hourChart } from "./charts.js";
 import { dashboardPanelsSkeleton, statsGridSkeleton } from "./skeleton.js";
 import { confirmBox } from "./dialog.js";
@@ -30,9 +32,6 @@ const WARNING_LABELS = {
 const LONG_INSIDE_MS = 12 * 3600_000;
 const AUTO_REFRESH_MS = 30_000;
 const LIVE_REFRESH_MS = 120_000; // with live updates connected the timer is only a safety net
-const LOG_SELECT =
-  "id,direction,result,warning,scanned_at,vehicles!inner(plate,category),gates(name),profiles:scanned_by(full_name)";
-
 const statIcons = {
   inside: "M3 21h18M5 21V3h10v18M9 11h2m6-3 4 4-4 4m-3-4h7",
   scans: "M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M4 12h16",
@@ -155,46 +154,60 @@ const shortDay = (day) =>
 const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
 /** Everything the page shows, fetched in parallel. A failing part never blocks the others. */
-async function fetchAll(sb, days) {
+async function fetchAll(sb, days, pages) {
   const approvedIn = (cat) =>
     sb.from("vehicles").select("id", { count: "exact", head: true })
       .is("deleted_at", null).eq("status", "approved").eq("category", cat);
-  const [stats, inside, pending, activity, hourly, e, o, v, new7, gates, states, incidents] =
-    await Promise
-      .all([
-        sb.rpc("admin_stats", { p_days: days }),
-        sb.from("v_vehicles_inside").select(
-          "vehicle_id,plate,owner_name,category,gate_id,entered_at",
-        )
-          .order("entered_at", { ascending: true }).limit(200),
-        sb.from("vehicles").select("id,plate,owner_name,category,created_at,valid_from,valid_to")
-          .is("deleted_at", null).eq("status", "pending")
-          .order("created_at", { ascending: true }).limit(6),
-        sb.from("gate_logs").select(LOG_SELECT).is("deleted_at", null)
-          .order("scanned_at", { ascending: false }).limit(8),
-        fetchAllRows(
-          () =>
-            sb.from("gate_logs").select("scanned_at,direction").is("deleted_at", null)
-              .gte("scanned_at", ago(36 * 3600_000))
-              .order("scanned_at", { ascending: false }).order("id"),
-          { max: 5000 },
-        ),
-        approvedIn("employee"),
-        approvedIn("official"),
-        approvedIn("visitor"),
-        sb.from("vehicles").select("id", { count: "exact", head: true }).is("deleted_at", null)
-          .eq("status", "approved").gte("approved_at", ago(7 * 86400_000)),
-        sb.from("gates").select("id,name").is("deleted_at", null),
-        sb.rpc("gate_states"),
-        // An incident is received after it happened, so this holds everything from today.
-        sb.from("gate_incidents").select("happened_at,created_at").is("deleted_at", null)
-          .gte("created_at", ago(36 * 3600_000)).limit(1000),
-      ]);
+  const [
+    stats,
+    inside,
+    pending,
+    activity,
+    insidePage,
+    hourly,
+    e,
+    o,
+    v,
+    new7,
+    gates,
+    states,
+    incidents,
+  ] = await Promise
+    .all([
+      sb.rpc("admin_stats", { p_days: days }),
+      sb.from("v_vehicles_inside").select(
+        "vehicle_id,plate,owner_name,category,gate_id,entered_at",
+      )
+        .order("entered_at", { ascending: true }).order("vehicle_id").limit(1),
+      sb.from("vehicles").select("id,plate,owner_name,category,created_at,valid_from,valid_to")
+        .is("deleted_at", null).eq("status", "pending")
+        .order("created_at", { ascending: true }).limit(6),
+      fetchDashboardList(sb, "activity", pages.activity),
+      fetchDashboardList(sb, "inside", pages.inside),
+      fetchAllRows(
+        () =>
+          sb.from("gate_logs").select("scanned_at,direction").is("deleted_at", null)
+            .gte("scanned_at", ago(36 * 3600_000))
+            .order("scanned_at", { ascending: false }).order("id"),
+        { max: 5000 },
+      ),
+      approvedIn("employee"),
+      approvedIn("official"),
+      approvedIn("visitor"),
+      sb.from("vehicles").select("id", { count: "exact", head: true }).is("deleted_at", null)
+        .eq("status", "approved").gte("approved_at", ago(7 * 86400_000)),
+      sb.from("gates").select("id,name").is("deleted_at", null),
+      sb.rpc("gate_states"),
+      // An incident is received after it happened, so this holds everything from today.
+      sb.from("gate_incidents").select("happened_at,created_at").is("deleted_at", null)
+        .gte("created_at", ago(36 * 3600_000)).limit(1000),
+    ]);
   return {
     stats,
     inside,
     pending,
     activity,
+    insidePage,
     hourly,
     categories: { employee: e.count, official: o.count, visitor: v.count },
     new7: new7.error ? null : new7.count,
@@ -292,6 +305,7 @@ export async function render(root, ctx) {
     days: PERIODS.includes(saved) ? saved : 14,
     updated: null,
     live: ctx.live ?? "connecting",
+    pages: { activity: 0, inside: 0 },
   };
   const first = (ctx.profile?.full_name ?? "").split(" ")[0] || "there";
 
@@ -393,20 +407,39 @@ export async function render(root, ctx) {
 
   // ---- data + body
   let busy = false;
+  let disposed = false;
+  let shownData;
+  const listRequests = { activity: 0, inside: 0 };
   let chartObserver;
   let shownStates = "";
   async function load() {
-    if (busy) return;
+    if (busy || disposed) return;
     busy = true;
+    ++listRequests.activity;
+    ++listRequests.inside;
+    body.querySelectorAll(".dashboard-list .table-pager button").forEach((button) =>
+      button.disabled = true
+    );
     const restorePeriodFocus = seg.contains(document.activeElement);
     seg.querySelectorAll("button").forEach((button) => button.disabled = true);
     refreshBtn.setAttribute("aria-busy", "true");
     try {
-      const d = await fetchAll(ctx.sb, state.days);
+      const d = await fetchAll(ctx.sb, state.days, state.pages);
+      if (disposed) return;
+      for (const [key, field] of [["activity", "activity"], ["inside", "insidePage"]]) {
+        if (d[field].error) continue;
+        const page = tablePage(state.pages[key], d[field].count ?? d[field].data.length).page;
+        if (page !== state.pages[key]) {
+          state.pages[key] = page;
+          d[field] = await fetchDashboardList(ctx.sb, key, page);
+        }
+      }
+      if (disposed) return;
+      shownData = d;
       state.updated = new Date();
       shownStates = JSON.stringify(d.states);
       chartObserver?.disconnect();
-      body.replaceChildren(...paint(d, ctx, state.days));
+      body.replaceChildren(...paint(d, ctx, state.days, state.pages, changeListPage));
       body.querySelector(".activity-panel .panel-head")?.after(activityControls);
 
       const chartSlot = body.querySelector(".daily-chart-slot");
@@ -442,6 +475,32 @@ export async function render(root, ctx) {
       tick();
     }
   }
+  async function changeListPage(key, page) {
+    if (busy || disposed || !shownData) return;
+    const field = key === "activity" ? "activity" : "insidePage";
+    const request = ++listRequests[key];
+    state.pages[key] = page;
+    const currentPanel = body.querySelector(`[data-dashboard-list="${key}"]`);
+    currentPanel?.setAttribute("aria-busy", "true");
+    currentPanel?.querySelectorAll(".table-pager button").forEach((button) =>
+      button.disabled = true
+    );
+    let result = await fetchDashboardList(ctx.sb, key, page);
+    if (disposed || request !== listRequests[key]) return;
+    if (!result.error) {
+      const clamped = tablePage(page, result.count ?? result.data.length).page;
+      if (clamped !== page) {
+        state.pages[key] = clamped;
+        result = await fetchDashboardList(ctx.sb, key, clamped);
+      }
+    }
+    if (disposed || request !== listRequests[key]) return;
+    shownData[field] = { ...result, count: result.count ?? shownData[field].count };
+    const replacement = key === "activity"
+      ? activityListPanel(shownData, state.pages, changeListPage)
+      : insideListPanel(shownData, state.pages, changeListPage);
+    currentPanel?.replaceWith(replacement);
+  }
   refreshBtn.addEventListener("click", load);
   seg.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-days]");
@@ -473,6 +532,9 @@ export async function render(root, ctx) {
   await load();
 
   return () => {
+    disposed = true;
+    ++listRequests.activity;
+    ++listRequests.inside;
     chartObserver?.disconnect();
     clearInterval(clock);
     clearInterval(auto);
@@ -501,7 +563,7 @@ async function closeGate(ctx, gateId, name) {
   dispatchEvent(new CustomEvent("skpass:refresh"));
 }
 
-function paint(d, ctx, days) {
+function paint(d, ctx, days, pages, onPage) {
   const s = d.stats.data;
   if (d.stats.error || !s) {
     return [
@@ -836,10 +898,29 @@ function paint(d, ctx, days) {
       ),
   );
 
-  // ---- recent activity feed
+  return [
+    ...(attention ? [attention] : []),
+    stats,
+    actions,
+    h(
+      "div",
+      { class: "dash-grid" },
+      activityPanel,
+      gatePanel,
+      hourPanel,
+      catPanel,
+      activityListPanel(d, pages, onPage),
+      insideListPanel(d, pages, onPage),
+    ),
+  ];
+}
+
+function activityListPanel(d, pages, onPage) {
+  const now = Date.now();
+  const total = d.activity.count ?? d.activity.data?.length ?? 0;
   const acts = d.activity.data ?? [];
   const activityFeed = panel(
-    "span-6",
+    "span-6 dashboard-list",
     "recent",
     "Recent Gate Activity",
     null,
@@ -887,18 +968,32 @@ function paint(d, ctx, days) {
         ),
       )
       : empty("No Gate Activity", "Entry and exit records will appear here after a gate scan."),
+    total
+      ? tablePager({
+        page: pages.activity,
+        total,
+        label: "Recent Gate Activity",
+        onPage: (page) => onPage("activity", page),
+      })
+      : null,
   );
 
-  // ---- longest inside
-  const lon = inside.slice(0, 5);
+  activityFeed.dataset.dashboardList = "activity";
+  return activityFeed;
+}
+
+function insideListPanel(d, pages, onPage) {
+  const now = Date.now();
+  const total = d.insidePage.count ?? d.stats.data.inside;
+  const lon = d.insidePage.data ?? [];
   const insidePanel = panel(
-    "span-6",
+    "span-6 dashboard-list",
     "inside",
     "Longest Time Inside",
-    s.inside ? `${s.inside} vehicle${s.inside === 1 ? "" : "s"} inside now` : null,
+    total ? `${total} vehicle${total === 1 ? "" : "s"} inside now` : null,
     "#/inside",
     "View Vehicles Inside",
-    d.inside.error ? failed("vehicles inside") : lon.length
+    d.insidePage.error ? failed("vehicles inside") : lon.length
       ? h(
         "ul",
         { class: "rows" },
@@ -924,21 +1019,16 @@ function paint(d, ctx, days) {
         }),
       )
       : emptyInside(),
+    total
+      ? tablePager({
+        page: pages.inside,
+        total,
+        label: "Longest Time Inside",
+        onPage: (page) => onPage("inside", page),
+      })
+      : null,
   );
 
-  return [
-    ...(attention ? [attention] : []),
-    stats,
-    actions,
-    h(
-      "div",
-      { class: "dash-grid" },
-      activityPanel,
-      gatePanel,
-      hourPanel,
-      catPanel,
-      activityFeed,
-      insidePanel,
-    ),
-  ];
+  insidePanel.dataset.dashboardList = "inside";
+  return insidePanel;
 }
