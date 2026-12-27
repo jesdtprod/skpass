@@ -278,7 +278,7 @@ const catTag = (c) =>
   );
 
 function skeleton() {
-  return [statsGridSkeleton(4), dashboardPanelsSkeleton()];
+  return [statsGridSkeleton(6), dashboardPanelsSkeleton()];
 }
 
 // ------------------------------------------------------------------ render
@@ -514,6 +514,7 @@ function paint(d, ctx, days) {
   const pend = d.pending.data ?? [];
   const oldestPendingMs = pend[0] ? now - new Date(pend[0].created_at).getTime() : 0;
   const daily = s.daily ?? [];
+  const totalVehicles = s.approved + s.pending + s.blocked;
   const note = insideNote(d.states);
   // Gate names are not unique; when two are the same, the one without contact counts.
   const stateByName = new Map();
@@ -557,7 +558,7 @@ function paint(d, ctx, days) {
     ),
   );
 
-  // Operational priorities first; registration totals are secondary context.
+  // Keep every summary metric together before actions and detailed panels.
   const metricSection = (title, cls, ...cards) =>
     h(
       "section",
@@ -566,7 +567,7 @@ function paint(d, ctx, days) {
       h("div", { class: "stats" }, cards),
     );
   const stats = metricSection(
-    "Current Operations",
+    "Key Metrics",
     "primary-metrics",
     stat(
       "#/inside",
@@ -605,6 +606,22 @@ function paint(d, ctx, days) {
       s.scans_today
         ? `Based on ${s.scans_today} scan${s.scans_today === 1 ? "" : "s"} today`
         : "No scans recorded today",
+    ),
+    stat(
+      "#/vehicles",
+      s.approved,
+      "approved",
+      "",
+      `${totalVehicles} current vehicle registration${totalVehicles === 1 ? "" : "s"}`,
+    ),
+    stat(
+      "#/vehicles",
+      s.blocked,
+      "blocked",
+      "",
+      totalVehicles
+        ? `${totalVehicles} current vehicle registration${totalVehicles === 1 ? "" : "s"}`
+        : "No vehicles registered",
     ),
   );
   // ---- what the command center must know before trusting the numbers
@@ -732,24 +749,10 @@ function paint(d, ctx, days) {
   const catPanel = panel(
     "span-5 category-panel",
     "categories",
-    "Registration Overview",
+    "Approved Vehicles by Category",
     null,
     "#/vehicles",
     "View All Vehicles",
-    h(
-      "dl",
-      { class: "cat-overview registration-totals", "aria-label": "Registration totals" },
-      ...[
-        ["Approved Vehicles", s.approved, "#/vehicles", ""],
-        ["Blocked Vehicles", s.blocked, "#/vehicles", s.blocked ? "blocked" : ""],
-        ["Approved in the Last 7 Days", d.new7 ?? "\u2014", "#/vehicles", ""],
-      ].map(([label, count, href, tone]) =>
-        h("div", { class: tone }, h("dt", {}, h("a", { href }, label)), h("dd", {}, String(count)))
-      ),
-    ),
-    catTotal
-      ? h("h3", { class: "category-breakdown-title" }, "Approved Vehicles by Category")
-      : null,
     d.categoriesError ? failed("vehicle categories") : catTotal
       ? [
         h(
@@ -789,6 +792,34 @@ function paint(d, ctx, days) {
               ),
             )
           ),
+        ),
+        h(
+          "dl",
+          { class: "cat-overview", "aria-label": "Registration overview" },
+          h(
+            "div",
+            {},
+            h("dt", {}, "Approved in the Last 7 Days"),
+            h("dd", {}, d.new7 == null ? "—" : String(d.new7)),
+          ),
+          h(
+            "div",
+            { class: "warn" },
+            h("dt", {}, "Pending Approvals"),
+            h("dd", {}, String(s.pending)),
+          ),
+          h(
+            "div",
+            { class: "blocked" },
+            h("dt", {}, "Blocked Vehicles"),
+            h("dd", {}, String(s.blocked)),
+          ),
+        ),
+        h(
+          "div",
+          { class: "cattotal" },
+          h("span", {}, "Total Approved Vehicles"),
+          h("b", {}, String(catTotal)),
         ),
       ]
       : empty(
@@ -895,12 +926,12 @@ function paint(d, ctx, days) {
     h(
       "div",
       { class: "dash-grid" },
-      activityFeed,
-      gatePanel,
       activityPanel,
+      gatePanel,
       hourPanel,
-      insidePanel,
       catPanel,
+      activityFeed,
+      insidePanel,
     ),
   ];
 }

@@ -2767,9 +2767,9 @@
   font: 400 14px/22px "Plus Jakarta Sans", sans-serif;
 }
 
-/* Operations first: compact summaries, live monitoring, then analysis. */
+/* Keep all six summary cards together above actions and detail panels. */
 .admin-home .dashboard-view .primary-metrics .stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .admin-home .dashboard-view .actions {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2782,9 +2782,17 @@
   gap: 12px;
 }
 .admin-home .dashboard-view .panel-title-wrap {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
   flex: 1 1 180px;
   min-width: 0;
-  flex-wrap: wrap;
+}
+.admin-home .dashboard-view .panel-title-wrap .sub-note {
+  grid-column: 2;
+}
+.admin-home .dashboard-view :is(.seg button, .dash-btn) {
+  min-height: 44px;
 }
 .admin-home .dashboard-view .panel-action-btn {
   display: inline-flex;
@@ -2801,24 +2809,7 @@
 .admin-home .dashboard-view .panel-action-btn svg {
   flex: 0 0 16px;
 }
-.admin-home .dashboard-view .registration-totals {
-  margin: 0 0 16px;
-}
-.admin-home .dashboard-view .registration-totals a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.category-breakdown-title {
-  margin: 0 0 14px;
-  color: #dce7ed;
-  font-size: 14px;
-  line-height: 1.5;
-}
-.admin-home .dashboard-view :is(.action, .panel-action-btn, .metric-card, .registration-totals a):focus-visible {
+.admin-home .dashboard-view :is(.action, .panel-action-btn, .metric-card):focus-visible {
   outline: 2px solid #a3e635;
   outline-offset: 3px;
 }
@@ -2828,6 +2819,15 @@
   }
 }
 @media (max-width: 639px) {
+  .admin-home .dashboard-view .dash-head {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .admin-home .dashboard-view .dash-head::before {
+    display: none;
+  }
   .admin-home .dashboard-view .dash,
   .admin-home .dashboard-view .dash-grid {
     gap: 16px;
@@ -2839,7 +2839,8 @@
     padding: 14px;
   }
   .admin-home .dashboard-view .primary-metrics .metric-heading {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    min-height: 36px;
     gap: 8px;
   }
   .admin-home .dashboard-view .primary-metrics .metric-card .n {
