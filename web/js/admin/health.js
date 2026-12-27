@@ -303,16 +303,16 @@ async function renderErrors(box, ctx, state) {
             tbody,
           ),
         ),
+        tablePager({
+          page: state.page,
+          total,
+          label: "App Errors",
+          onPage: (next) => {
+            state.page = next;
+            return load();
+          },
+        }),
       ),
-      tablePager({
-        page: state.page,
-        total,
-        label: "App Errors",
-        onPage: (next) => {
-          state.page = next;
-          return load();
-        },
-      }),
       h(
         "p",
         { class: "hl-footnote" },

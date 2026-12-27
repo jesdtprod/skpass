@@ -543,12 +543,6 @@ table.data strong {
   border-radius: 0;
   background: transparent;
 }
-.admin-home .dashboard-view .dashboard-list .tp-nums {
-  display: none;
-}
-.admin-home .dashboard-view .dashboard-list .tp-compact-ind {
-  display: inline-flex;
-}
 @media (max-width: 760px) {
   .admin-home .approvals-view .tablewrap > .table-pager {
     margin-top: 12px;
@@ -1324,19 +1318,18 @@ dialog.dlg.wide.veh-detail-dlg .vd-dl-btn:hover {
   }
 }
 .vd-photo-frame .photo {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  max-height: 220px;
+  max-height: none;
   object-fit: cover;
   border: 0;
   border-radius: 0;
 }
 .vd-photo-card.is-wide .vd-photo-frame {
   min-height: 196px;
-}
-.vd-photo-card.is-wide .vd-photo-frame .photo {
-  max-height: 240px;
 }
 .vd-footer {
   display: flex;

@@ -2890,8 +2890,9 @@
   padding: 14px 0 0;
 }
 .dashboard-list .table-page-info {
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px 10px;
 }
 .dashboard-list[aria-busy="true"] .rows {
   opacity: 0.65;
