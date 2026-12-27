@@ -731,6 +731,7 @@ function showSaved(recs) {
     return;
   }
   list.replaceChildren();
+  list.hidden = recs.length === 0;
   empty.hidden = recs.length > 0;
   recs.sort((a, b) => (a.vehicle_id === focusId ? -1 : b.vehicle_id === focusId ? 1 : 0));
   // show cached state immediately, then update each from the server
@@ -786,6 +787,9 @@ navigator.serviceWorker?.addEventListener("message", (e) => {
 mountNotifyCard(list, listVehicles);
 render().then(refreshNotifyCard).catch((error) => {
   if (skeleton) skeleton.hidden = true;
-  list?.append(h("p", { role: "alert" }, "Could not open saved passes. Reload or find your QR."));
+  if (list) {
+    list.hidden = false;
+    list.append(h("p", { role: "alert" }, "Could not open saved passes. Reload or find your QR."));
+  }
   console.error("Saved pass display failed", error);
 });
