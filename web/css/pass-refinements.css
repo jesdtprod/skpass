@@ -385,3 +385,8 @@ body.pass-page {
     padding: 4px 8px;
   }
 }
+
+/* An empty list must not add a second flex gap before the empty-state card. */
+.pass-page #list:empty {
+  display: none;
+}
