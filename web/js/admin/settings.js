@@ -129,7 +129,7 @@ function settingsSkeleton() {
 export async function render(root, ctx) {
   root.classList.add("approvals-view", "vehicles-view", "settings-view");
 
-  const pill = h("span", { class: "ap-pill clear" }, "Loading…");
+  const pill = h("span", { class: "ap-pill clear", role: "status" }, "Loading…");
   const resetBtn = h(
     "button",
     { class: "ap-btn", type: "button", disabled: true },
@@ -156,7 +156,7 @@ export async function render(root, ctx) {
         h(
           "p",
           { class: "ap-sub" },
-          "System-wide rules for gate scanning, pass validity, offline sync, and retention. Changes apply immediately.",
+          "System-wide rules for gate scanning, pass validity, offline sync, and retention. Changes take effect after saving.",
         ),
       ),
       h("div", { class: "ap-actions" }, resetBtn, saveBtn),
@@ -187,10 +187,11 @@ export async function render(root, ctx) {
     return false;
   }
 
+  let saving = false;
   function syncDirty() {
     const dirty = isDirty();
-    resetBtn.disabled = !dirty;
-    saveBtn.disabled = !dirty;
+    resetBtn.disabled = saving || !dirty;
+    saveBtn.disabled = saving || !dirty;
     pill.textContent = dirty ? "Unsaved Changes" : "All Changes Saved";
     pill.classList.toggle("clear", !dirty);
   }
@@ -306,6 +307,7 @@ export async function render(root, ctx) {
     }
     if (!changes.length) return toast("Nothing changed.");
 
+    saving = true;
     saveBtn.disabled = true;
     resetBtn.disabled = true;
     saveBtn.setAttribute("aria-busy", "true");
@@ -318,9 +320,14 @@ export async function render(root, ctx) {
       }
       if (ok) {
         toast("Settings saved.");
-        if (changes.some(([k]) => k === "timezone")) ctx.tz = cur.timezone;
+      } else {
+        err.textContent =
+          "Some changes could not be saved. Your unsaved values are still here. Retry Save Settings to save the remaining changes.";
+        err.hidden = false;
       }
+      ctx.tz = cur.timezone;
     } finally {
+      saving = false;
       saveBtn.removeAttribute("aria-busy");
       syncDirty();
     }

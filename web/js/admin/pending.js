@@ -107,7 +107,7 @@ export async function render(root, ctx) {
     "button",
     { class: "ap-btn primary", type: "button", disabled: true },
     svgIcon(ICON_CHECK),
-    "Approve All",
+    "Approve All Pending",
   );
   const kpis = h("div", { class: "ap-kpis" }, ...kpiStripSkeleton(4).children);
   root.append(
@@ -121,7 +121,7 @@ export async function render(root, ctx) {
         h(
           "p",
           { class: "ap-sub" },
-          "New registrations wait here. A QR code is only created and dispatched to the user when you approve.",
+          "Review new registrations before issuing their QR passes. Approve All Pending includes the entire queue, regardless of filters or page.",
         ),
       ),
       h("div", { class: "ap-actions" }, refreshBtn, approveAll),
@@ -221,7 +221,7 @@ export async function render(root, ctx) {
   }
   search.addEventListener("input", () => applyFilters(true));
   let queue = [];
-  let approving = false; // "Approve All" is running
+  let approving = false; // "Approve All Pending" is running
   let latest = 0;
 
   async function paintKpis(pendingCount) {
@@ -300,7 +300,9 @@ export async function render(root, ctx) {
     pill.textContent = data.length ? `${data.length} Pending Verification` : "Queue clear";
     pill.classList.toggle("clear", !data.length);
     approveAll.disabled = approving || !data.length;
-    approveAll.lastChild.textContent = data.length ? `Approve All (${data.length})` : "Approve All";
+    approveAll.lastChild.textContent = data.length
+      ? `Approve All Pending (${data.length})`
+      : "Approve All Pending";
     paintKpis(data.length).catch(() => kpis.replaceChildren());
     if (!data.length) {
       noMatches.hidden = true;
@@ -472,7 +474,7 @@ export async function render(root, ctx) {
       eyebrow: "Bulk Approval",
       subject: `${list.length} Pending ${list.length === 1 ? "Pass" : "Passes"}`,
       message:
-        `Each approved vehicle will immediately receive a digital QR pass and notify its owner.`,
+        `This approves the entire pending queue, including registrations outside the current filters or page. Approved passes become available in My QR; owner notifications depend on notification availability.`,
       note: visitors
         ? `${visitors} visitor pass${
           visitors === 1 ? "" : "es"
@@ -512,7 +514,7 @@ export async function render(root, ctx) {
     ctx.refreshBadge?.();
   });
   await load();
-  // While "Approve All" runs, every approval raises a live event: wait for the loop to finish.
+  // While "Approve All Pending" runs, every approval raises a live event: wait for the loop to finish.
   const live = liveRefresh(() => approving ? null : load({ quiet: true }));
   return live.stop;
 }

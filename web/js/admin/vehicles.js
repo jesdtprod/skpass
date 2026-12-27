@@ -381,21 +381,22 @@ export async function render(root, ctx) {
       }
       return q;
     };
-    const [ap, pe, bl, rj, emp, off, vis] = await Promise.all([
-      countBy({ status: "approved" }),
+    const [ap, pe, bl, rj, emp, off, vis, all] = await Promise.all([
+      filterVehicleStatus(countBy({}), "approved", vehicleToday(ctx.tz)),
       countBy({ status: "pending" }),
       countBy({ status: "blocked" }),
       countBy({ status: "rejected" }),
       ...["employee", "official", "visitor"].map((category) =>
         filterVehicleStatus(countBy({ category }), state.status, vehicleToday(ctx.tz))
       ),
+      countBy({}),
     ]);
     if (req !== statsReq) return;
     const approved = ap.count ?? 0;
     const pending = pe.count ?? 0;
     const blocked = bl.count ?? 0;
     const rejected = rj.count ?? 0;
-    const fleet = approved + pending + blocked + rejected;
+    const fleet = all.count ?? 0;
     const pct = (n) => fleet ? Math.round((n / fleet) * 100) : 0;
 
     kpis.replaceChildren(

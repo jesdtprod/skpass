@@ -1,9 +1,10 @@
+import { siteDayStart, siteToday } from "./date-range.js";
 import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 // Offline incidents: what guards decided with no connection that is not a normal movement.
 import { incidentLabel } from "./dashboard-calc.js";
 import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { tableSkeleton } from "./skeleton.js";
-import { addDays, fmtTime, h, liveRefresh, normPlate, todayLocal } from "./util.js";
+import { addDays, fmtTime, h, liveRefresh, normPlate } from "./util.js";
 
 const SELECT =
   "id,kind,code,direction,happened_at,vehicles(plate),gates(name),profiles:reported_by(full_name)";
@@ -32,7 +33,7 @@ function svgIcon(d) {
 
 /** The "Offline incidents" tab of Logs. Returns `{ stop, reload }`. */
 export async function renderIncidents(root, ctx, gates, onCount) {
-  const today = todayLocal();
+  const today = siteToday(ctx.tz);
   let page = 0;
   const search = h("input", {
     type: "search",
@@ -83,9 +84,9 @@ export async function renderIncidents(root, ctx, gates, onCount) {
     let q = ctx.sb.from("gate_incidents").select(columns, { count: "exact" })
       .is("deleted_at", null)
       .order("happened_at", { ascending: false }).order("id");
-    if (from.value) q = q.gte("happened_at", new Date(`${from.value}T00:00:00`).toISOString());
+    if (from.value) q = q.gte("happened_at", siteDayStart(from.value, ctx.tz));
     if (to.value) {
-      q = q.lt("happened_at", new Date(`${addDays(to.value, 1)}T00:00:00`).toISOString());
+      q = q.lt("happened_at", siteDayStart(addDays(to.value, 1), ctx.tz));
     }
     if (gate.value) q = q.eq("gate_id", gate.value);
     if (term) q = q.ilike("vehicles.plate_norm", `%${term}%`);

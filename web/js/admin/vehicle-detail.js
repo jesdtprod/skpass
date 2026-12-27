@@ -149,7 +149,7 @@ export async function approveVehicle(ctx, v) {
       eyebrow: "Approve Registration",
       subject: `${v.plate} · ${v.owner_name}`,
       message:
-        `${v.owner_name} will immediately receive an active digital QR gate pass and a notification.`,
+        `${v.owner_name} can access the approved pass in My QR. Notifications depend on notification availability.`,
       note: "You can suspend or block this vehicle at any time from Vehicles.",
       okText: "Approve Pass",
     });

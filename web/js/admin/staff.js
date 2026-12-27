@@ -1,6 +1,6 @@
 import { paginateTableRows } from "./table-pagination.js";
 import { SUPABASE_URL } from "../config.js";
-import { ask, pickMany } from "./dialog.js";
+import { ask, confirmBox, pickMany } from "./dialog.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import { attempt, fetchAllRows, fmtTime, h } from "./util.js";
 
@@ -518,6 +518,19 @@ export async function render(root, ctx) {
               ICON_POWER,
               async () => {
                 if (
+                  !await confirmBox({
+                    title: `${p.active ? "Disable" : "Enable"} this account?`,
+                    eyebrow: "Account Access",
+                    subject: p.full_name,
+                    message: p.active
+                      ? `${p.full_name} will lose access to staff tools until the account is enabled again.`
+                      : `${p.full_name} will regain access with the existing ${
+                        p.role === "admin" ? "administrator" : "guard"
+                      } role and gate assignments.`,
+                    okText: p.active ? "Disable Account" : "Enable Account",
+                  })
+                ) return;
+                if (
                   await attempt(
                     () => ctx.sb.from("profiles").update({ active: !p.active }).eq("id", p.id),
                     p.active ? "Account disabled." : "Account enabled.",
@@ -532,6 +545,17 @@ export async function render(root, ctx) {
                 : `Promote ${p.full_name} to Admin`,
               ICON_ROLE,
               async () => {
+                if (
+                  !await confirmBox({
+                    title: `Change role to ${p.role === "admin" ? "Guard" : "Administrator"}?`,
+                    eyebrow: "Account Permissions",
+                    subject: p.full_name,
+                    message: p.role === "admin"
+                      ? `${p.full_name} will lose administrator access and use guard tools for assigned gates.`
+                      : `${p.full_name} will gain administrator access to registrations, staff, gates, and system settings.`,
+                    okText: "Change Role",
+                  })
+                ) return;
                 if (
                   await attempt(
                     () =>
@@ -555,7 +579,7 @@ export async function render(root, ctx) {
           "div",
           { class: "ap-table-bar" },
           h("span", { class: "ap-table-summary" }, ""),
-          h("span", { class: "vh-range-meta" }, "Hover icons for account actions"),
+          h("span", { class: "vh-range-meta" }, "Choose an account action"),
         ),
         h(
           "div",

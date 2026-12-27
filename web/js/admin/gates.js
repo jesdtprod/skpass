@@ -1,7 +1,8 @@
+import { gateState } from "./dashboard-calc.js";
 import { paginateTableRows } from "./table-pagination.js";
 import { ask, confirmBox } from "./dialog.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
-import { attempt, fetchAllRows, h } from "./util.js";
+import { attempt, fetchAllRows, fmtTime, h } from "./util.js";
 
 const MODES = [
   { value: "both", label: "Entrance and exit (auto IN / OUT)" },
@@ -315,13 +316,15 @@ export async function render(root, ctx) {
   }
 
   async function load() {
-    const [{ data, error }, { data: links }] = await Promise.all([
+    const [{ data, error }, { data: links }, { data: states }] = await Promise.all([
       fetchAllRows(() =>
         ctx.sb.from("gates").select("id,code,name,location,active,direction_mode").order("name")
           .order("id")
       ),
       ctx.sb.from("staff_gates").select("gate_id,profiles(full_name)"),
+      ctx.sb.rpc("gate_states"),
     ]);
+    const stateByGate = new Map((states ?? []).map((state) => [state.gate_id, state]));
     const staffByGate = new Map();
     for (const l of links ?? []) {
       const list = staffByGate.get(l.gate_id) ?? [];
@@ -338,7 +341,7 @@ export async function render(root, ctx) {
     const unassigned = rows.filter((g) => g.active && !(staffByGate.get(g.id)?.length)).length;
     const pct = (n) => total ? Math.round((n / total) * 100) : 0;
 
-    pill.textContent = total ? `${active} Active Gate${active === 1 ? "" : "s"}` : "No Gates";
+    pill.textContent = total ? `${active} Enabled Gate${active === 1 ? "" : "s"}` : "No Gates";
     pill.classList.toggle("clear", active > 0 || total === 0);
 
     kpis.replaceChildren(
@@ -352,25 +355,25 @@ export async function render(root, ctx) {
       ),
       kpi(
         "",
-        "Active gates",
+        "Enabled Gates",
         two(active),
-        total ? `${pct(active)}% operational` : "None active",
+        total ? `${pct(active)}% enabled` : "None enabled",
         active > 0,
         pct(active),
       ),
       kpi(
         inactive ? "warn" : "info",
-        "Inactive gates",
+        "Disabled Gates",
         two(inactive),
-        inactive ? "Paused checkpoints" : "All operational",
+        inactive ? "Paused checkpoints" : "All gates enabled",
         false,
         pct(inactive),
       ),
       kpi(
         unassigned ? "warn" : "info",
-        "Unassigned active",
+        "Unassigned Enabled Gates",
         two(unassigned),
-        unassigned ? "Assign guards under Staff" : "All active gates covered",
+        unassigned ? "Assign guards under Staff" : "All enabled gates covered",
         unassigned > 0,
         pct(unassigned),
       ),
@@ -440,8 +443,19 @@ export async function render(root, ctx) {
           h(
             "span",
             { class: `st ${g.active ? "approved" : "off"}` },
-            g.active ? "Active" : "Inactive",
+            g.active ? "Gate Enabled" : "Gate Disabled",
           ),
+          (() => {
+            const state = gateState(stateByGate.get(g.id), (iso) => fmtTime(iso, ctx.tz));
+            const text = state?.text === "Connected"
+              ? "Scanner Connected"
+              : state?.text === "Closed"
+              ? "Scanner Session Closed"
+              : state?.text
+              ? `Scanner: ${state.text}`
+              : "Scanner Status Unavailable";
+            return h("p", { class: "ap-owner-phone" }, text);
+          })(),
         ),
         h(
           "td",
@@ -455,6 +469,17 @@ export async function render(root, ctx) {
               g.active ? `Deactivate ${g.name}` : `Activate ${g.name}`,
               ICON_POWER,
               async () => {
+                if (
+                  g.active && !await confirmBox({
+                    title: "Deactivate this gate?",
+                    eyebrow: "Gate Availability",
+                    subject: g.name,
+                    message:
+                      `${g.name} will be disabled for gate operations. This does not confirm that scanners are disconnected or that vehicles have exited.`,
+                    note: "Enable the gate again when it is ready for use.",
+                    okText: "Deactivate Gate",
+                  })
+                ) return;
                 if (
                   await attempt(
                     () => ctx.sb.from("gates").update({ active: !g.active }).eq("id", g.id),

@@ -1,9 +1,10 @@
+import { siteDayStart, siteToday } from "./date-range.js";
 import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 import { movementResult } from "./dashboard-calc.js";
 import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { renderIncidents } from "./incidents.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
-import { addDays, downloadText, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
+import { addDays, downloadText, h, normPlate, toast, toCsv } from "./util.js";
 
 const EXPORT_PAGE = 1000;
 const EXPORT_MAX = 10000;
@@ -76,7 +77,7 @@ export async function render(root, ctx) {
     const instant = new Date(iso);
     return { time: timeFormat.format(instant), date: dateFormat.format(instant) };
   };
-  const today = todayLocal();
+  const today = siteToday(ctx.tz);
   const f = {
     from: addDays(today, -6),
     to: today,
@@ -171,7 +172,7 @@ export async function render(root, ctx) {
         h(
           "p",
           { class: "ap-sub" },
-          "Gate movements and offline incidents, newest first. Dates use this device's local time.",
+          `Gate movements and offline incidents, newest first. Dates and times use ${ctx.tz}.`,
         ),
       ),
       h("div", { class: "ap-actions" }, refreshBtn, exportBtn),
@@ -200,14 +201,14 @@ export async function render(root, ctx) {
   function query(count = false) {
     let q = ctx.sb.from("gate_logs").select(SELECT, count ? { count: "exact" } : undefined)
       .order("scanned_at", { ascending: false }).order("id", { ascending: false });
-    if (f.from) q = q.gte("scanned_at", new Date(`${f.from}T00:00:00`).toISOString());
-    if (f.to) q = q.lt("scanned_at", new Date(`${addDays(f.to, 1)}T00:00:00`).toISOString());
+    if (f.from) q = q.gte("scanned_at", siteDayStart(f.from, ctx.tz));
+    if (f.to) q = q.lt("scanned_at", siteDayStart(addDays(f.to, 1), ctx.tz));
     if (f.gate) q = q.eq("gate_id", f.gate);
     if (f.direction) q = q.eq("direction", f.direction);
     if (f.result === "missing_exit") q = q.is("missing_exit", true);
     else if (f.result) q = q.eq("result", f.result);
-    const p = safeTerm(f.plate);
-    if (p) q = q.ilike("vehicles.plate", `%${p}%`);
+    const p = normPlate(f.plate);
+    if (p) q = q.ilike("vehicles.plate_norm", `%${p}%`);
     return q;
   }
 
@@ -219,8 +220,8 @@ export async function render(root, ctx) {
     const req = ++kpiReq;
     const base = (extra) => {
       let q = ctx.sb.from("gate_logs").select("id", { count: "exact", head: true });
-      if (f.from) q = q.gte("scanned_at", new Date(`${f.from}T00:00:00`).toISOString());
-      if (f.to) q = q.lt("scanned_at", new Date(`${addDays(f.to, 1)}T00:00:00`).toISOString());
+      if (f.from) q = q.gte("scanned_at", siteDayStart(f.from, ctx.tz));
+      if (f.to) q = q.lt("scanned_at", siteDayStart(addDays(f.to, 1), ctx.tz));
       if (f.gate) q = q.eq("gate_id", f.gate);
       return extra ? extra(q) : q;
     };

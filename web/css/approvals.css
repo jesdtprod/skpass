@@ -911,6 +911,21 @@
 .approvals-view a.ap-btn {
   text-decoration: none;
 }
+.inside-view .ap-filterbar {
+  flex-wrap: wrap;
+}
+.inside-view .ap-filter-tabs {
+  flex-basis: 100%;
+}
+.inside-view .ap-actions {
+  align-items: center;
+}
+@media (max-width: 520px) {
+  .inside-view .ap-actions .vh-range-meta {
+    flex-basis: 100%;
+  }
+}
+
 .inside-view .in-notice {
   display: flex;
   align-items: center;
@@ -1220,6 +1235,9 @@
   font-weight: 500;
   max-width: 460px;
   overflow-wrap: anywhere;
+}
+.health-view .hl-row {
+  cursor: default;
 }
 .health-view .hl-chev {
   display: inline-flex;

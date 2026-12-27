@@ -9,7 +9,6 @@ const ICON_REFRESH =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
 const ICON_LIST = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
 const ICON_SHIELD_OK = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
-const ICON_CHEVRON = "m6 9 6 6 6-6";
 
 function svgIcon(d) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -228,11 +227,11 @@ async function renderErrors(box, ctx, state) {
           "div",
           { class: "ap-empty-card" },
           h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_SHIELD_OK)),
-          h("strong", {}, "No app errors reported"),
+          h("strong", {}, "No browser errors have been reported."),
           h(
             "p",
             {},
-            "All client applications are running cleanly with zero logged browser errors.",
+            "Reported errors will appear here when a client sends them.",
           ),
         ),
       );
@@ -240,19 +239,26 @@ async function renderErrors(box, ctx, state) {
 
     const tbody = h("tbody");
     for (const e of data) {
-      const chev = h("span", { class: "hl-chev", "aria-hidden": "true" }, svgIcon(ICON_CHEVRON));
+      const detailId = `health-error-${e.id}`;
+      const detailsBtn = h("button", {
+        type: "button",
+        class: "ap-btn",
+        "aria-expanded": "false",
+        "aria-controls": detailId,
+        "aria-label": `View details for ${e.app}: ${e.message}`,
+      }, "View Details");
       const row = h(
         "tr",
-        { class: "vh-row hl-row", tabindex: 0, "aria-expanded": "false" },
+        { class: "vh-row hl-row" },
         h("td", { class: "ap-submitted", "data-label": "Time" }, fmtTime(e.created_at, ctx.tz)),
         h("td", { "data-label": "App" }, h("span", { class: "st off" }, e.app)),
         h("td", { class: "hl-msg", "data-label": "Error" }, e.message),
         h("td", { "data-label": "Device" }, shortUa(e.user_agent)),
-        h("td", { "data-label": "Details" }, h("div", { class: "row-actions" }, chev)),
+        h("td", { "data-label": "Details" }, h("div", { class: "row-actions" }, detailsBtn)),
       );
       const detail = h(
         "tr",
-        { class: "hl-detail-row", hidden: true },
+        { id: detailId, class: "hl-detail-row", hidden: true },
         h(
           "td",
           { colspan: 5 },
@@ -266,11 +272,15 @@ async function renderErrors(box, ctx, state) {
       const toggle = () => {
         const open = detail.hidden;
         detail.hidden = !open;
-        row.setAttribute("aria-expanded", String(open));
+        detailsBtn.setAttribute("aria-expanded", String(open));
+        detailsBtn.textContent = open ? "Hide Details" : "View Details";
+        detailsBtn.setAttribute(
+          "aria-label",
+          `${open ? "Hide" : "View"} details for ${e.app}: ${e.message}`,
+        );
         row.classList.toggle("is-open", open);
       };
-      row.addEventListener("click", toggle);
-      row.addEventListener("keydown", (ev) => ev.key === "Enter" && toggle());
+      detailsBtn.addEventListener("click", toggle);
       tbody.append(row, detail);
     }
     box.replaceChildren(
@@ -281,7 +291,7 @@ async function renderErrors(box, ctx, state) {
           "div",
           { class: "ap-table-bar" },
           h("span", { class: "ap-table-summary" }, `Recent app errors (${total})`),
-          h("span", { class: "vh-range-meta" }, "Select a row to inspect stack trace"),
+          h("span", { class: "vh-range-meta" }, "Choose View Details to inspect an error"),
         ),
         h(
           "div",

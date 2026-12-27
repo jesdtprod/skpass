@@ -126,6 +126,18 @@ export async function render(root, ctx) {
     minWidth: 162,
   });
   const gateWrap = gateDd.node;
+  const sortSelect = h(
+    "select",
+    { class: "vh-select", "aria-label": "Sort vehicles inside" },
+    h("option", { value: "oldest" }, "Longest Inside"),
+    h("option", { value: "latest" }, "Latest Entry"),
+  );
+  const sortWrap = enhanceSelect(sortSelect, {
+    label: "Sort vehicles inside",
+    ariaLabel: "Sort vehicles inside",
+    minWidth: 170,
+  }).node;
+  const updated = h("span", { class: "vh-range-meta", role: "status" });
 
   let category = "all";
   const tabCounts = new Map();
@@ -185,11 +197,11 @@ export async function render(root, ctx) {
           "Vehicles that entered today and have not exited yet. The occupancy list resets at midnight.",
         ),
       ),
-      h("div", { class: "ap-actions" }, refreshBtn, scanLink),
+      h("div", { class: "ap-actions" }, updated, refreshBtn, scanLink),
     ),
     kpis,
     note,
-    h("div", { class: "ap-filterbar" }, searchWrap, gateWrap, tabs),
+    h("div", { class: "ap-filterbar" }, searchWrap, gateWrap, sortWrap, tabs),
     box,
     noMatches,
   );
@@ -302,7 +314,7 @@ export async function render(root, ctx) {
     const { data, error } = await fetchAllRows(() =>
       ctx.sb.from("v_vehicles_inside")
         .select("vehicle_id,plate,owner_name,category,vehicle_type,color,gate_id,entered_at")
-        .order("entered_at", { ascending: false }).order("vehicle_id")
+        .order("entered_at", { ascending: sortSelect.value === "oldest" }).order("vehicle_id")
     );
     if (request !== latest) return;
     if (error) {
@@ -310,6 +322,14 @@ export async function render(root, ctx) {
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load the list."));
     }
     rows = data;
+    updated.textContent = `Updated ${
+      new Date().toLocaleTimeString("en-PH", {
+        timeZone: ctx.tz,
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    }`;
     pill.textContent = data.length ? `${data.length} Inside Now` : "Compound Clear";
     pill.classList.toggle("clear", true);
     paintKpis(data);
@@ -458,6 +478,10 @@ export async function render(root, ctx) {
     refreshBtn.setAttribute("aria-busy", "true");
     await load();
     refreshBtn.removeAttribute("aria-busy");
+  });
+  sortSelect.addEventListener("change", () => {
+    pagination.page = 0;
+    load();
   });
   search.addEventListener("input", () => applyFilters(true));
   gateSelect.addEventListener("change", () => {
