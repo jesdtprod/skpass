@@ -923,7 +923,7 @@ function activityListPanel(d, pages, onPage) {
     "span-6 dashboard-list",
     "recent",
     "Recent Gate Activity",
-    null,
+    "Latest entry and exit scans.",
     "#/logs",
     "View All Activity",
     d.activity.error ? failed("recent gate activity") : acts.length
@@ -990,7 +990,7 @@ function insideListPanel(d, pages, onPage) {
     "span-6 dashboard-list",
     "inside",
     "Longest Time Inside",
-    total ? `${total} vehicle${total === 1 ? "" : "s"} inside now` : null,
+    `${total} inside \u00b7 Longest first.`,
     "#/inside",
     "View Vehicles Inside",
     d.insidePage.error ? failed("vehicles inside") : lon.length

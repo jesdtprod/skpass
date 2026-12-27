@@ -2897,3 +2897,40 @@
 .dashboard-list[aria-busy="true"] .rows {
   opacity: 0.65;
 }
+
+/* Matching title and subtext rows keep the two list headers aligned. */
+.admin-home .dashboard-view .dashboard-list .panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px;
+  align-items: start;
+}
+.admin-home .dashboard-view .dashboard-list .panel-title-wrap {
+  grid-template-rows: 48px 20px;
+  gap: 4px 9px;
+}
+.admin-home .dashboard-view .dashboard-list .panel-title {
+  line-height: 24px;
+}
+.admin-home .dashboard-view .dashboard-list .sub-note {
+  grid-column: 2;
+  margin: 0;
+  font: 400 13px/20px "Plus Jakarta Sans", sans-serif;
+  color: #9fb2c2;
+}
+.admin-home .dashboard-view .dashboard-list .panel-action-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+@media (max-width: 1200px) {
+  .admin-home .dashboard-view .dashboard-list .panel-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-home .dashboard-view .dashboard-list .panel-title-wrap {
+    grid-template-rows: 32px 20px;
+  }
+  .admin-home .dashboard-view .dashboard-list .panel-action-btn {
+    width: auto;
+    margin-top: 0;
+    justify-self: start;
+  }
+}
