@@ -32,7 +32,13 @@ const GROUPS = [
     title: "General & Identity",
     sub: "Organization branding and reference time zone for daily totals.",
     fields: [
-      { key: "org_name", label: "Organisation name", kind: "text", max: 100 },
+      {
+        key: "org_name",
+        label: "Organisation name",
+        kind: "text",
+        max: 100,
+        hint: "Official name of the organisation managing this system. Maximum 100 characters.",
+      },
       {
         key: "timezone",
         label: "Time zone",
@@ -73,6 +79,7 @@ const GROUPS = [
         kind: "int",
         min: 1,
         max: 365,
+        hint: "Maximum visitor pass duration, from 1 to 365 days.",
       },
       {
         key: "offline_max_age_hours",
@@ -220,6 +227,13 @@ export async function render(root, ctx) {
         inputs[d.key] = input;
         control = input;
       }
+      if (d.hint) {
+        const hintId = `s-${d.key}-hint`;
+        inputs[d.key].setAttribute("aria-describedby", hintId);
+        if (d.kind === "select") {
+          control.querySelector(`#s-${d.key}-trigger`)?.setAttribute("aria-describedby", hintId);
+        }
+      }
       inputs[d.key].addEventListener("input", syncDirty);
       inputs[d.key].addEventListener("change", syncDirty);
       fieldsWrap.append(
@@ -228,7 +242,7 @@ export async function render(root, ctx) {
           { class: "set-field" },
           h("label", { for: d.kind === "select" ? `s-${d.key}-trigger` : `s-${d.key}` }, d.label),
           control,
-          d.hint ? h("p", { class: "set-hint" }, d.hint) : null,
+          d.hint ? h("p", { id: `s-${d.key}-hint`, class: "set-hint" }, d.hint) : null,
         ),
       );
     }
