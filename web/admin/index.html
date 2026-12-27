@@ -90,76 +90,67 @@
     <skpass-header admin></skpass-header>
     <script type="module" src="../js/header.js"></script>
     <div
-      class="admin-mobile-toolbar"><button id="menu" type="button" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button><span>SKPass Admin</span><a href="../scan/">Open Scanner &rarr;</a></div>
+      class="admin-mobile-toolbar"><button id="menu" aria-controls="admin-navigation" type="button" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button><span>SKPass Admin</span><a href="../scan/">Open Scanner &rarr;</a></div>
     <!-- END: TopBar -->
 
-    <div class="admin-workspace">
-      <!-- BEGIN: Sidebar -->
-      <aside
-        class="side w-64 bg-[#11171c] border-r border-surface-border flex flex-col justify-between shrink-0 select-none">
-        <div>
-          <!-- App Title / Brand Section -->
-          <div
-            class="sidebar-identity p-4 border-b border-surface-border/80 flex items-center space-x-3">
-            <img alt="SKPass Security" class="h-10 w-10 drop-shadow-md rounded-xl"
-              src="../icons/logo.webp" />
-            <div>
-              <div class="flex items-center space-x-1.5">
-                <span
-                  class="text-base font-extrabold tracking-tight text-white font-mono">SKPass</span>
-                <span
-                  class="text-[10px] font-bold uppercase tracking-wider text-brand-400 bg-brand-950/70 border border-brand-500/30 px-1.5 py-0.2 rounded"
-                >ADMIN</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Gate Access Authority</p>
-            </div>
-          </div>
-
-          <!-- Navigation Menu (Dynamically populated by app.js) -->
-          <nav id="nav" aria-label="Sidebar Navigation" class="p-3 space-y-1"></nav>
-        </div>
-
-        <!-- User Profile & System Status Footer -->
-        <div class="sidebar-account p-3 border-t border-surface-border bg-surface-card/40">
-          <div
-            class="flex items-center space-x-3 p-2 rounded-lg hover:bg-surface-card transition-colors">
-            <div class="relative">
-              <div
-                id="avatar-initials"
-                class="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-600 to-lime-400 flex items-center justify-center font-bold text-xs text-slate-950 font-mono shadow-sm"
-              >
-                AD
-              </div>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden aria-hidden="true"></div>
+    <!-- BEGIN: Sidebar -->
+    <aside id="admin-navigation" aria-label="Administration navigation"
+      class="side w-64 bg-[#11171c] border-r border-surface-border flex flex-col justify-between shrink-0 select-none">
+      <div>
+        <!-- App Title / Brand Section -->
+        <div
+          class="sidebar-identity p-4 border-b border-surface-border/80 flex items-center space-x-3">
+          <img alt="SKPass Security" class="h-10 w-10 drop-shadow-md rounded-xl"
+            src="../icons/logo.webp" />
+          <div>
+            <div class="flex items-center space-x-1.5">
               <span
-                class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-brand-500 rounded-full border-2 border-[#11171c]"></span>
+                class="text-base font-extrabold tracking-tight text-white font-mono">SKPass</span>
+              <span
+                class="text-[10px] font-bold uppercase tracking-wider text-brand-400 bg-brand-950/70 border border-brand-500/30 px-1.5 py-0.2 rounded"
+              >ADMIN</span>
             </div>
-            <div class="overflow-hidden flex-1">
-              <p id="who" class="text-xs font-semibold text-slate-200 truncate">Administrator</p>
-              <p class="text-[10px] text-slate-400 font-mono">Terminal #01 • Online</p>
-            </div>
-            <button id="signout"
-              class="text-slate-500 hover:text-slate-300 cursor-pointer p-1 rounded"
-              title="Sign out" aria-label="Sign out" type="button">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                aria-hidden="true">
-                <path
-                  d="M12 3v9m6.36-6.36a9 9 0 1 1-12.72 0"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </button>
+            <p class="text-[11px] text-slate-400">Gate Access Authority</p>
           </div>
-          <div
-            class="mt-2 text-[10px] text-slate-500 font-mono px-2 flex justify-between items-center">
-            <span>v2.8.4-RELEASE</span>
-            <span class="text-brand-500 font-medium">SSL Encrypted</span>
+          <button id="sidebar-close" class="sidebar-close" type="button"
+            aria-label="Close navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Navigation Menu (Dynamically populated by app.js) -->
+        <nav id="nav" aria-label="Sidebar Navigation" class="p-3 space-y-1"></nav>
+      </div>
+
+      <!-- User Profile & System Status Footer -->
+      <div class="sidebar-account">
+        <div class="sidebar-profile">
+          <div class="sidebar-avatar">
+            <div id="avatar-initials">AD</div>
+            <span id="sidebar-network-dot" aria-hidden="true"></span>
+          </div>
+          <div class="sidebar-profile-copy">
+            <p id="who">Administrator</p>
+            <p id="sidebar-network" role="status">Checking Network</p>
           </div>
         </div>
-      </aside>
-      <!-- END: Sidebar -->
+        <button id="signout" class="sidebar-signout" type="button">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+            viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5H5v14h4m5-12 5 5-5 5m-5-5h10" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+    <!-- END: Sidebar -->
 
+    <div class="admin-workspace">
       <!-- BEGIN: MainContent Area -->
       <main
         id="content"
@@ -242,7 +233,7 @@
     <!-- BEGIN: BottomTelemetryBar -->
     <div class="admin-statusbar" aria-label="System status">
       <div class="statusbar-left">
-        <span><i id="statusbar-network-dot" aria-hidden="true"></i><span id="statusbar-network">Network: checking</span></span>
+        <span><i id="statusbar-network-dot" aria-hidden="true"></i><span id="statusbar-network">Network: Checking</span></span>
         <span class="statusbar-secondary">Database: not checked</span>
         <span class="statusbar-secondary">RFID barrier: not monitored</span>
         <span id="statusbar-connection"></span>

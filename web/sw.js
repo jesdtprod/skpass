@@ -103,6 +103,7 @@ const SHELL = [
   "./js/admin/notify-owner.js",
   "./js/admin/pending.js",
   "./js/admin/settings.js",
+  "./js/admin/sidebar.js",
   "./js/admin/skeleton.js",
   "./js/admin/staff.js",
   "./js/admin/statusbar.js",

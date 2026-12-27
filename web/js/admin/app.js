@@ -1,4 +1,5 @@
 import { requireStaff, sb, signOut } from "../auth.js";
+import { mountSidebar } from "./sidebar.js";
 import { renderRouteSkeleton } from "./skeleton.js";
 import { $, decoratePageIntro, errMsg, h } from "./util.js";
 
@@ -52,7 +53,7 @@ const ROUTES = [
   },
   {
     id: "inside",
-    label: "Inside now",
+    label: "Inside Now",
     icon: makeIcon(
       "M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1",
     ),
@@ -80,7 +81,7 @@ const ROUTES = [
   },
   {
     id: "health",
-    label: "System health",
+    label: "System Health",
     icon: makeIcon("M3 12h4l3-8 4 16 3-8h4"),
     load: () => import("./health.js"),
   },
@@ -94,18 +95,7 @@ const ROUTES = [
   },
 ];
 
-const nav = $("#nav");
-for (const r of ROUTES) {
-  nav.append(
-    h(
-      "a",
-      { href: `#/${r.id}`, "data-route": r.id, class: "nav-item" },
-      h("span", { class: "ic", "aria-hidden": "true" }, r.icon),
-      h("span", {}, r.label),
-      r.badge ? h("span", { class: "pill", id: "pending-pill", hidden: true }, "0") : null,
-    ),
-  );
-}
+const sidebar = mountSidebar(ROUTES);
 
 const who = $("#who");
 if (who) who.textContent = profile.full_name || "Administrator";
@@ -119,17 +109,12 @@ if (avatar && profile.full_name) {
 }
 
 $("#signout")?.addEventListener("click", () => signOut());
-$("#menu")?.addEventListener("click", () => document.body.classList.toggle("nav-open"));
 
 ctx.refreshBadge = async () => {
   const { count } = await sb.from("vehicles").select("id", { count: "exact", head: true })
     .eq("status", "pending");
   ctx.badge.pending = count ?? 0;
-  const pill = $("#pending-pill");
-  if (pill) {
-    pill.textContent = String(ctx.badge.pending);
-    pill.hidden = !ctx.badge.pending;
-  }
+  sidebar.setPending(ctx.badge.pending);
 };
 
 let cleanup = null;
@@ -138,10 +123,7 @@ async function route() {
   const id = (location.hash.match(/^#\/([a-z]+)/) ?? [])[1] ?? "dashboard";
   const r = ROUTES.find((x) => x.id === id) ?? ROUTES[0];
   const mine = ++seq;
-  document.body.classList.remove("nav-open");
-  nav.querySelectorAll(".nav-item").forEach((a) =>
-    a.classList.toggle("active", a.dataset.route === r.id)
-  );
+  sidebar.setCurrent(r.id);
   document.title = `${r.label} · SKPass Admin`;
   cleanup?.();
   cleanup = null;
