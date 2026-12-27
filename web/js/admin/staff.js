@@ -255,33 +255,64 @@ export async function render(root, ctx) {
   }
 
   async function add() {
-    const a = await ask({
+    let createdRole = "guard";
+    let createdName = "";
+    const r = await ask({
       title: "Add staff account",
-      okText: "Create account",
+      eyebrow: "New Staff Account",
+      icon: "plus",
+      size: "wide",
+      columns: 2,
+      okText: "Create Account",
       fields: [
-        { name: "full_name", label: "Full name", required: true, maxlength: 100 },
-        { name: "email", label: "Email", type: "email", required: true, autocomplete: "off" },
+        {
+          name: "full_name",
+          label: "Full name",
+          required: true,
+          maxlength: 100,
+          placeholder: "Full name",
+        },
+        {
+          name: "email",
+          label: "Email address",
+          type: "email",
+          required: true,
+          autocomplete: "off",
+          placeholder: "staff@sultankudarat.gov.ph",
+        },
         {
           name: "role",
           label: "Role",
           type: "select",
+          span: 2,
           value: "guard",
-          options: [{ value: "guard", label: "Guard (scanner only)" }, {
-            value: "admin",
-            label: "Administrator",
-          }],
+          options: [
+            {
+              value: "guard",
+              label: "Guard (scanner only)",
+              desc: "Scans vehicle QR codes at assigned checkpoints",
+            },
+            {
+              value: "admin",
+              label: "Administrator",
+              desc: "Full access to approvals, vehicles, gates, staff, and settings",
+            },
+          ],
         },
-        PASSWORD_FIELD,
+        { ...PASSWORD_FIELD, span: 2 },
       ],
+      onSubmit: async (a) => {
+        createdRole = a.role;
+        createdName = a.full_name;
+        return await attempt(() => callStaff(ctx, { action: "create", ...a }), "Account created.");
+      },
     });
-    if (!a) return;
-    const r = await attempt(() => callStaff(ctx, { action: "create", ...a }), "Account created.");
     if (r) {
       await load();
       // a new guard cannot scan until a gate is assigned, so offer that straight away
       const id = r.data?.id;
-      if (id && a.role === "guard") {
-        await assignGates({ id, full_name: a.full_name, role: "guard" });
+      if (id && createdRole === "guard") {
+        await assignGates({ id, full_name: createdName, role: "guard" });
       }
     }
   }
@@ -463,22 +494,23 @@ export async function render(root, ctx) {
               )
               : null,
             iconBtn("view", `Set password for ${p.full_name}`, ICON_KEY, async () => {
-              const a = await ask({
+              await ask({
                 title: `New password for ${p.full_name}`,
-                okText: "Set password",
+                eyebrow: "Security Credentials",
+                icon: "form",
+                okText: "Set Password",
                 fields: [PASSWORD_FIELD],
+                onSubmit: (a) =>
+                  attempt(
+                    () =>
+                      callStaff(ctx, {
+                        action: "set_password",
+                        user_id: p.id,
+                        password: a.password,
+                      }),
+                    "Password updated.",
+                  ),
               });
-              if (a) {
-                await attempt(
-                  () =>
-                    callStaff(ctx, {
-                      action: "set_password",
-                      user_id: p.id,
-                      password: a.password,
-                    }),
-                  "Password updated.",
-                );
-              }
             }),
             me ? null : iconBtn(
               p.active ? "reject" : "approve",

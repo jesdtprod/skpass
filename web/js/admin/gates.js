@@ -207,83 +207,111 @@ export async function render(root, ctx) {
   }
 
   async function add() {
-    const a = await ask({
+    const saved = await ask({
       title: "Add gate",
-      okText: "Add gate",
+      eyebrow: "New Checkpoint",
+      icon: "plus",
+      size: "wide",
+      columns: 2,
+      okText: "Add Gate",
       fields: [
         {
           name: "name",
-          label: "Name",
+          label: "Gate name",
           required: true,
           maxlength: 60,
-          hint: "Shown to guards, e.g. Main Gate.",
+          placeholder: "e.g. Main Gate",
+          hint: "Shown to guards on the scanner.",
         },
         {
           name: "code",
           label: "Short code",
           required: true,
           maxlength: 12,
-          hint: "Unique, e.g. G3.",
+          uppercase: true,
+          placeholder: "e.g. G3",
+          hint: "Unique checkpoint code.",
         },
         {
           name: "location",
           label: "Location",
           maxlength: 120,
-          hint: "Where this gate is, e.g. North Wing, Capitol Road side.",
+          span: 2,
+          placeholder: "e.g. North Wing, Capitol Road side",
+          hint: "Where this gate is situated.",
         },
         {
           name: "direction_mode",
           label: "Lane type",
           type: "select",
+          span: 2,
           options: MODES,
           value: "both",
         },
       ],
+      onSubmit: (a) =>
+        attempt(
+          () =>
+            ctx.sb.from("gates").insert({
+              name: a.name.trim(),
+              code: a.code.trim(),
+              location: a.location?.trim() || null,
+              direction_mode: a.direction_mode,
+            }),
+          "Gate added.",
+        ),
     });
-    if (!a) return;
-    if (
-      await attempt(() =>
-        ctx.sb.from("gates").insert({
-          name: a.name.trim(),
-          code: a.code.trim(),
-          location: a.location?.trim() || null,
-          direction_mode: a.direction_mode,
-        }), "Gate added.")
-    ) load();
+    if (saved) await load();
   }
 
   async function edit(g) {
-    const a = await ask({
+    const saved = await ask({
       title: `Edit ${g.name}`,
+      eyebrow: "Gate Configuration",
+      icon: "form",
+      size: "wide",
+      columns: 2,
+      okText: "Save Changes",
       fields: [
-        { name: "name", label: "Name", required: true, maxlength: 60, value: g.name },
-        { name: "code", label: "Short code", required: true, maxlength: 12, value: g.code },
+        { name: "name", label: "Gate name", required: true, maxlength: 60, value: g.name },
+        {
+          name: "code",
+          label: "Short code",
+          required: true,
+          maxlength: 12,
+          uppercase: true,
+          value: g.code,
+        },
         {
           name: "location",
           label: "Location",
           maxlength: 120,
-          hint: "Where this gate is, e.g. North Wing, Capitol Road side.",
+          span: 2,
+          placeholder: "e.g. North Wing, Capitol Road side",
           value: g.location ?? "",
         },
         {
           name: "direction_mode",
           label: "Lane type",
           type: "select",
+          span: 2,
           options: MODES,
           value: g.direction_mode,
         },
       ],
+      onSubmit: (a) =>
+        attempt(
+          () =>
+            ctx.sb.from("gates").update({
+              name: a.name.trim(),
+              code: a.code.trim(),
+              location: a.location?.trim() || null,
+              direction_mode: a.direction_mode,
+            }).eq("id", g.id),
+          "Saved.",
+        ),
     });
-    if (!a) return;
-    if (
-      await attempt(() =>
-        ctx.sb.from("gates").update({
-          name: a.name.trim(),
-          code: a.code.trim(),
-          location: a.location?.trim() || null,
-          direction_mode: a.direction_mode,
-        }).eq("id", g.id), "Saved.")
-    ) load();
+    if (saved) await load();
   }
 
   async function load() {

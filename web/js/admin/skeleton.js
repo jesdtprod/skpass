@@ -380,6 +380,7 @@ export function renderRouteSkeleton(routeId) {
           bone("95px", "36px", 10),
           boneBrand("120px", "36px", 10),
         ]),
+        kpiStripSkeleton(4),
         h(
           "div",
           { class: "admin-skeleton-toolbar" },

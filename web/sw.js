@@ -2,7 +2,7 @@
 // Supabase / Turnstile (cross-origin) requests are never cached.
 // Every deploy gets a new name (.github/workflows/pages.yml puts the commit id here), so phones
 // replace all the saved files together instead of mixing an old file with a new one.
-const CACHE = "skpass-shell-v30";
+const CACHE = "skpass-shell-v31";
 // A name the deploy did not replace (a copy served straight from the repository) never changes,
 // so that copy also has to fetch newer files as it goes.
 const UNSTAMPED = /-v\d+$/.test(CACHE);

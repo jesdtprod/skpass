@@ -2,7 +2,7 @@ import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-paginati
 import { movementResult } from "./dashboard-calc.js";
 import { enhanceDate, enhanceSelect } from "./dialog.js";
 import { renderIncidents } from "./incidents.js";
-import { tableSkeleton } from "./skeleton.js";
+import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import { addDays, downloadText, fmtTime, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
 
 const EXPORT_PAGE = 1000;
@@ -39,6 +39,22 @@ function svgIcon(d) {
   path.setAttribute("d", d);
   svg.append(path);
   return svg;
+}
+
+const two = (n) => String(n).padStart(2, "0");
+function kpi(tone, label, value, note, noteHl, fill) {
+  return h(
+    "div",
+    { class: `ap-kpi ${tone}` },
+    h("div", { class: "k" }, label),
+    h(
+      "div",
+      { class: "v" },
+      h("b", {}, value),
+      h("span", { class: noteHl ? "hl" : "" }, note),
+    ),
+    h("div", { class: "bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, fill))}%` })),
+  );
 }
 
 export async function render(root, ctx) {
@@ -125,6 +141,7 @@ export async function render(root, ctx) {
   );
 
   const searchWrap = h("div", { class: "ap-search" }, svgIcon(ICON_SEARCH), el.plate);
+  const kpis = h("div", { class: "ap-kpis" }, ...kpiStripSkeleton(4).children);
 
   root.append(
     h(
@@ -142,6 +159,7 @@ export async function render(root, ctx) {
       ),
       h("div", { class: "ap-actions" }, refreshBtn, exportBtn),
     ),
+    kpis,
     h("div", { class: "lg-tab-row" }, tabs),
     movements,
     incidents,
@@ -179,11 +197,71 @@ export async function render(root, ctx) {
   const gateOf = (r) => r.gates?.name ?? "(removed gate)";
   const dirPill = (r) => h("span", { class: `st ${r.direction}` }, r.direction);
 
+  let kpiReq = 0;
+  async function paintKpis() {
+    const req = ++kpiReq;
+    const base = (extra) => {
+      let q = ctx.sb.from("gate_logs").select("id", { count: "exact", head: true });
+      if (f.from) q = q.gte("scanned_at", new Date(`${f.from}T00:00:00`).toISOString());
+      if (f.to) q = q.lt("scanned_at", new Date(`${addDays(f.to, 1)}T00:00:00`).toISOString());
+      if (f.gate) q = q.eq("gate_id", f.gate);
+      return extra ? extra(q) : q;
+    };
+    const [allR, inR, outR, warnR] = await Promise.all([
+      base(),
+      base((q) => q.eq("direction", "IN")),
+      base((q) => q.eq("direction", "OUT")),
+      base((q) => q.or("result.eq.warning,missing_exit.is.true")),
+    ]);
+    if (req !== kpiReq) return;
+    const all = allR.count ?? 0;
+    const ins = inR.count ?? 0;
+    const outs = outR.count ?? 0;
+    const warns = warnR.count ?? 0;
+    const pct = (n) => all ? Math.round((n / all) * 100) : 0;
+
+    kpis.replaceChildren(
+      kpi(
+        "",
+        "Total movements",
+        two(all),
+        all ? "Selected date range" : "No scans in range",
+        all > 0,
+        all ? 100 : 0,
+      ),
+      kpi(
+        "",
+        "Entries (IN)",
+        two(ins),
+        all ? `${pct(ins)}% of traffic` : "No entries",
+        ins > 0,
+        pct(ins),
+      ),
+      kpi(
+        "info",
+        "Exits (OUT)",
+        two(outs),
+        all ? `${pct(outs)}% of traffic` : "No exits",
+        outs > 0,
+        pct(outs),
+      ),
+      kpi(
+        warns ? "warn" : "info",
+        "Warnings & flags",
+        two(warns),
+        warns ? "Review flagged scans" : "All scans clean",
+        warns > 0,
+        pct(warns),
+      ),
+    );
+  }
+
   let latest = 0;
   let activeTab = "movements";
   let lastCount = 0;
   async function load() {
     const req = ++latest;
+    paintKpis().catch(() => {});
     const { data, count, error } = await query(true).range(f.page * PAGE, f.page * PAGE + PAGE - 1);
     if (req !== latest) return;
     if (error) {
