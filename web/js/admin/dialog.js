@@ -935,24 +935,75 @@ export function panel(title, content, { className = "", hideHeader = false } = {
  */
 export async function pickMany({ title, intro, options, selected = [], okText = "Save", empty }) {
   const picked = new Set(selected);
+  const countEl = h("span", { class: "pick-count" });
+  const checkboxes = [];
+
+  function syncCount() {
+    countEl.textContent = `${picked.size} of ${options.length} selected`;
+  }
+
   const list = h(
     "div",
     { class: "pick-list" },
     options.length
       ? options.map((o) => {
-        const box = h("input", { type: "checkbox", value: o.value });
+        const box = h("input", { class: "pick-native", type: "checkbox", value: o.value });
         box.checked = picked.has(o.value);
-        box.addEventListener("change", () =>
-          box.checked ? picked.add(o.value) : picked.delete(o.value));
-        return h(
+        const row = h(
           "label",
-          { class: "pick-row" },
+          { class: `pick-row ${box.checked ? "is-checked" : ""}`.trim() },
           box,
-          h("span", {}, h("strong", {}, o.label), o.hint ? h("small", {}, o.hint) : null),
+          h("span", { class: "pick-box", "aria-hidden": "true" }, dlgIcon(ICONS.check, "2.6")),
+          h(
+            "span",
+            { class: "pick-copy" },
+            h("strong", {}, o.label),
+            o.hint ? h("small", {}, o.hint) : null,
+          ),
         );
+        box.addEventListener("change", () => {
+          if (box.checked) picked.add(o.value);
+          else picked.delete(o.value);
+          row.classList.toggle("is-checked", box.checked);
+          syncCount();
+        });
+        checkboxes.push({ box, row, value: o.value });
+        return row;
       })
       : h("p", { class: "muted" }, empty ?? "Nothing to choose from."),
   );
+  syncCount();
+
+  const toggleAllBtn = options.length > 1
+    ? h(
+      "button",
+      {
+        class: "pick-toggle-all",
+        type: "button",
+        onclick: () => {
+          const selectAll = picked.size < options.length;
+          for (const item of checkboxes) {
+            item.box.checked = selectAll;
+            item.row.classList.toggle("is-checked", selectAll);
+            if (selectAll) picked.add(item.value);
+            else picked.delete(item.value);
+          }
+          syncCount();
+          toggleAllBtn.textContent = picked.size === options.length ? "Clear all" : "Select all";
+        },
+      },
+      picked.size === options.length ? "Clear all" : "Select all",
+    )
+    : null;
+
+  for (const item of checkboxes) {
+    item.box.addEventListener("change", () => {
+      if (toggleAllBtn) {
+        toggleAllBtn.textContent = picked.size === options.length ? "Clear all" : "Select all";
+      }
+    });
+  }
+
   const dlg = h(
     "dialog",
     { class: "dlg", tabindex: "-1" },
@@ -962,7 +1013,13 @@ export async function pickMany({ title, intro, options, selected = [], okText = 
       kind: "pick",
       onClose: () => dlg.close("cancel"),
     }),
-    h("div", { class: "dlg-body" }, intro ? h("p", { class: "dlg-intro" }, intro) : null, list),
+    h(
+      "div",
+      { class: "dlg-body" },
+      intro ? h("p", { class: "dlg-intro" }, intro) : null,
+      options.length ? h("div", { class: "pick-meta-bar" }, countEl, toggleAllBtn) : null,
+      list,
+    ),
     h(
       "div",
       { class: "dlg-actions" },

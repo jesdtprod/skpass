@@ -619,6 +619,121 @@ dialog.dlg .field-preset:focus-visible {
   outline: 2px solid #fb7185;
   outline-offset: 2px;
 }
+dialog.dlg .pick-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+dialog.dlg .pick-count {
+  font: 600 11px/1.2 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8b9eb0;
+}
+dialog.dlg .pick-toggle-all {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #bef264;
+  font: 600 12px/1 "Plus Jakarta Sans", sans-serif;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+dialog.dlg .pick-toggle-all:hover {
+  background: rgba(163, 230, 53, 0.12);
+  color: #d9f99d;
+}
+dialog.dlg .pick-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  max-height: none;
+  overflow: visible;
+}
+dialog.dlg .pick-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  background: rgba(8, 12, 18, 0.62);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+dialog.dlg .pick-row:hover {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(148, 163, 184, 0.3);
+}
+dialog.dlg .pick-row.is-checked {
+  background: rgba(163, 230, 53, 0.08);
+  border-color: rgba(163, 230, 53, 0.36);
+}
+dialog.dlg .pick-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+dialog.dlg .pick-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1.5px solid rgba(148, 163, 184, 0.36);
+  background: rgba(8, 12, 18, 0.9);
+  color: #0d1807;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform
+    0.14s ease;
+}
+dialog.dlg .pick-box svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  transform: scale(0.65);
+  transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+dialog.dlg .pick-row:hover .pick-box {
+  border-color: rgba(163, 230, 53, 0.6);
+}
+dialog.dlg .pick-row.is-checked .pick-box {
+  background: #a3e635;
+  border-color: #a3e635;
+  box-shadow: 0 4px 12px -3px rgba(163, 230, 53, 0.55);
+}
+dialog.dlg .pick-row.is-checked .pick-box svg {
+  opacity: 1;
+  transform: scale(1);
+}
+dialog.dlg .pick-row:has(.pick-native:focus-visible) .pick-box {
+  outline: 2px solid #a3e635;
+  outline-offset: 2px;
+}
+dialog.dlg .pick-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+dialog.dlg .pick-copy strong {
+  color: #f1f5f9;
+  font: 600 13.5px/1.35 "Plus Jakarta Sans", sans-serif;
+}
+dialog.dlg .pick-row.is-checked .pick-copy strong {
+  color: #ffffff;
+}
 dialog.dlg .field p,
 dialog.dlg .field-error,
 dialog.dlg .pick-row small {
