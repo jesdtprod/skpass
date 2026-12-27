@@ -497,8 +497,8 @@ export async function render(root, ctx) {
     if (disposed || request !== listRequests[key]) return;
     shownData[field] = { ...result, count: result.count ?? shownData[field].count };
     const replacement = key === "activity"
-      ? activityListPanel(shownData, state.pages, changeListPage)
-      : insideListPanel(shownData, state.pages, changeListPage);
+      ? activityListPanel(shownData, state.pages, changeListPage, ctx.tz)
+      : insideListPanel(shownData, state.pages, changeListPage, ctx.tz);
     currentPanel?.replaceWith(replacement);
   }
   refreshBtn.addEventListener("click", load);
@@ -919,13 +919,48 @@ function paint(d, ctx, days, pages, onPage) {
       gatePanel,
       hourPanel,
       catPanel,
-      activityListPanel(d, pages, onPage),
-      insideListPanel(d, pages, onPage),
+      activityListPanel(d, pages, onPage, ctx.tz),
+      insideListPanel(d, pages, onPage, ctx.tz),
     ),
   ];
 }
 
-function activityListPanel(d, pages, onPage) {
+function listTimestamp(iso, tz, label, relative = null) {
+  const instant = new Date(iso);
+  return h(
+    "div",
+    { class: "list-timestamp" },
+    h("span", { class: "timestamp-label" }, label),
+    h(
+      "time",
+      { datetime: iso },
+      h(
+        "strong",
+        {},
+        instant.toLocaleTimeString("en-PH", {
+          timeZone: tz,
+          hour: "numeric",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true,
+        }),
+      ),
+      h(
+        "span",
+        {},
+        instant.toLocaleDateString("en-PH", {
+          timeZone: tz,
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }),
+      ),
+    ),
+    relative ? h("span", { class: "timestamp-relative" }, relative) : null,
+  );
+}
+
+function activityListPanel(d, pages, onPage, tz) {
   const now = Date.now();
   const total = d.activity.count ?? d.activity.data?.length ?? 0;
   const acts = d.activity.data ?? [];
@@ -973,7 +1008,7 @@ function activityListPanel(d, pages, onPage) {
                 }`,
               ),
             ),
-            h("div", { class: "end" }, relTime(r.scanned_at, now)),
+            listTimestamp(r.scanned_at, tz, "Scan Time", relTime(r.scanned_at, now)),
           )
         ),
       )
@@ -992,7 +1027,7 @@ function activityListPanel(d, pages, onPage) {
   return activityFeed;
 }
 
-function insideListPanel(d, pages, onPage) {
+function insideListPanel(d, pages, onPage, tz) {
   const now = Date.now();
   const total = d.insidePage.count ?? d.stats.data.inside;
   const lon = d.insidePage.data ?? [];
@@ -1019,6 +1054,7 @@ function insideListPanel(d, pages, onPage) {
               h("div", { class: "t" }, h("span", { class: "plate" }, r.plate), catTag(r.category)),
               h("div", { class: "s" }, `${d.gates.get(r.gate_id) ?? "—"} · ${r.owner_name}`),
             ),
+            listTimestamp(r.entered_at, tz, "Entry Time"),
             h(
               "div",
               { class: "end" },

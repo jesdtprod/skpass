@@ -2941,3 +2941,58 @@
     justify-self: start;
   }
 }
+
+/* Exact site-local timestamps accompany the elapsed time in both feeds. */
+.admin-home .dashboard-view .dashboard-list {
+  container-type: inline-size;
+}
+.admin-home .dashboard-view .dashboard-list .rows .s {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.admin-home .dashboard-view .dashboard-list .list-timestamp {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  text-align: right;
+  color: #9fb2c2;
+  font: 400 12px/18px "Plus Jakarta Sans", sans-serif;
+}
+.list-timestamp time {
+  display: grid;
+}
+.list-timestamp time strong {
+  color: #e6eef5;
+  font-weight: 600;
+}
+.list-timestamp .timestamp-label,
+.list-timestamp .timestamp-relative {
+  font-size: 11px;
+  color: #9fb2c2;
+}
+.admin-home .dashboard-view [data-dashboard-list="activity"] .rows li {
+  grid-template-columns: 40px minmax(0, 1fr) 112px;
+}
+.admin-home .dashboard-view [data-dashboard-list="inside"] .rows li {
+  grid-template-columns: 40px minmax(0, 1fr) 112px 80px;
+}
+@container (max-width: 480px) {
+  .admin-home .dashboard-view .dashboard-list .rows li {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .admin-home .dashboard-view .dashboard-list .list-timestamp {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .admin-home .dashboard-view .dashboard-list .list-timestamp time {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .admin-home .dashboard-view .dashboard-list .rows .end {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
