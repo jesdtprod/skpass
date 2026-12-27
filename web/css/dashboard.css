@@ -2954,7 +2954,7 @@
   min-width: 0;
   display: grid;
   gap: 2px;
-  text-align: center;
+  text-align: left;
   color: #9fb2c2;
   font: 400 12px/18px "Plus Jakarta Sans", sans-serif;
 }
@@ -2964,10 +2964,6 @@
 .list-timestamp time strong {
   color: #e6eef5;
   font-weight: 600;
-}
-.list-timestamp .timestamp-label {
-  font-size: 11px;
-  color: #9fb2c2;
 }
 .admin-home .dashboard-view .dashboard-list .rows li {
   grid-template-columns: 40px minmax(0, 1fr) minmax(112px, 1fr) 80px;

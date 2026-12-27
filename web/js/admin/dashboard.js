@@ -925,12 +925,11 @@ function paint(d, ctx, days, pages, onPage) {
   ];
 }
 
-function listTimestamp(iso, tz, label) {
+function listTimestamp(iso, tz) {
   const instant = new Date(iso);
   return h(
     "div",
     { class: "list-timestamp" },
-    h("span", { class: "timestamp-label" }, label),
     h(
       "time",
       { datetime: iso },
@@ -1007,7 +1006,7 @@ function activityListPanel(d, pages, onPage, tz) {
                 }`,
               ),
             ),
-            listTimestamp(r.scanned_at, tz, "Scan Time"),
+            listTimestamp(r.scanned_at, tz),
             h("div", { class: "end" }, relTime(r.scanned_at, now)),
           )
         ),
@@ -1054,7 +1053,7 @@ function insideListPanel(d, pages, onPage, tz) {
               h("div", { class: "t" }, h("span", { class: "plate" }, r.plate), catTag(r.category)),
               h("div", { class: "s" }, `${d.gates.get(r.gate_id) ?? "—"} · ${r.owner_name}`),
             ),
-            listTimestamp(r.entered_at, tz, "Entry Time"),
+            listTimestamp(r.entered_at, tz),
             h(
               "div",
               { class: "end" },
