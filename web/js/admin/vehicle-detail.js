@@ -394,7 +394,24 @@ export async function openVehicle(ctx, id, onChange) {
             isSuspended ? "Suspended" : "Active",
           ),
         ),
-        h("div", { class: "vd-qr-frame" }, c),
+        h(
+          "div",
+          { class: "vd-qr-frame" },
+          c,
+          h(
+            "div",
+            { class: "vd-qr-logo-wrap", "aria-hidden": "true" },
+            h(
+              "div",
+              { class: "vd-qr-logo-backing" },
+              h("img", {
+                src: new URL("../../icons/logo.webp", import.meta.url).href,
+                alt: "",
+                draggable: "false",
+              }),
+            ),
+          ),
+        ),
         h(
           "button",
           {

@@ -1034,13 +1034,19 @@ dialog.dlg.wide.veh-detail-dlg .vd-plate {
   color: #fda4af;
 }
 .vd-qr-frame {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  border-radius: 12px;
+  width: 100%;
+  max-width: 224px;
+  margin: 0 auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 20px;
+  overflow: hidden;
   background: #ffffff;
-  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.65);
 }
 .vd-qr-card.is-suspended .vd-qr-frame {
   opacity: 0.78;
@@ -1048,11 +1054,36 @@ dialog.dlg.wide.veh-detail-dlg .vd-plate {
 .vd-qr-frame canvas {
   display: block;
   width: 100%;
-  max-width: 196px;
   height: auto;
   border: 0;
   padding: 0;
+  border-radius: 20px;
   background: transparent;
+}
+.vd-qr-logo-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+}
+.vd-qr-logo-backing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18%;
+  aspect-ratio: 1;
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.vd-qr-logo-backing img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 dialog.dlg.wide.veh-detail-dlg .vd-dl-btn {
   display: inline-flex;
@@ -1213,8 +1244,8 @@ dialog.dlg.wide.veh-detail-dlg .vd-btn.is-busy::before {
   .vd-body {
     grid-template-columns: 1fr;
   }
-  .vd-qr-frame canvas {
-    max-width: 210px;
+  .vd-qr-frame {
+    max-width: 220px;
   }
 }
 @media (max-width: 520px) {
