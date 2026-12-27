@@ -252,7 +252,7 @@ const panel = (cls, icon, title, note, linkHref, linkText, ...body) => {
           "aria-label": cleanLabel,
         },
         h("span", {}, cleanLabel),
-        svgIcon("M7 17 17 7M7 7h10v10"),
+        svgIcon("M5 12h14m-6-6 6 6-6 6"),
       ),
     );
   }
@@ -719,7 +719,7 @@ function paint(d, ctx, days, pages, onPage) {
     "span-8 activity-panel",
     "activity",
     `Activity Trend \u2014 Last ${days} Days`,
-    null,
+    "Daily entry and exit scans over the selected period.",
     "#/logs",
     "View Logs",
     h(
@@ -772,7 +772,7 @@ function paint(d, ctx, days, pages, onPage) {
     "span-4",
     "gates",
     "Gate Activity Today",
-    null,
+    "Today's entries, exits, and connection status by gate.",
     "#/gates",
     "Manage Gates",
     d.gatesError
@@ -802,11 +802,16 @@ function paint(d, ctx, days, pages, onPage) {
     "span-7",
     "hourly",
     `Hourly Activity Today (${hourlyTotal} Movement${hourlyTotal === 1 ? "" : "s"})`,
+    "Entry and exit scans by hour throughout today.",
+    null,
+    null,
     peak
-      ? `Peak ${peak.label} · ${peak.count} movement${peak.count === 1 ? "" : "s"}`
-      : "No movements yet today",
-    null,
-    null,
+      ? h(
+        "p",
+        { class: "activity-context" },
+        `Peak ${peak.label} · ${peak.count} movement${peak.count === 1 ? "" : "s"}`,
+      )
+      : null,
     d.hourly.error ? failed("hourly activity") : peak
       ? h(
         "div",
@@ -824,7 +829,7 @@ function paint(d, ctx, days, pages, onPage) {
     "span-5 category-panel",
     "categories",
     "Approved Vehicles by Category",
-    null,
+    "Approved registrations grouped by pass category.",
     "#/vehicles",
     "View All Vehicles",
     d.categoriesError ? failed("vehicle categories") : catTotal

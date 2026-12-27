@@ -2803,8 +2803,13 @@
   width: auto;
   height: auto;
   min-height: 44px;
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(163, 230, 53, 0.24);
+  border-radius: 10px;
+  background: rgba(163, 230, 53, 0.06);
+  color: #d9edbe;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .admin-home .dashboard-view .panel-action-btn svg {
@@ -2897,37 +2902,40 @@
   opacity: 0.65;
 }
 
-/* Matching title and subtext rows keep the two list headers aligned. */
-.admin-home .dashboard-view .dashboard-list .panel-head {
+/* Shared compact headers and actions across dashboard panels. */
+.admin-home .dashboard-view .panel-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 170px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
 }
-.admin-home .dashboard-view .dashboard-list .panel-title-wrap {
+.admin-home .dashboard-view .panel-head:has(.panel-action-btn) {
+  grid-template-columns: minmax(0, 1fr) 170px;
+}
+.admin-home .dashboard-view .panel-title-wrap {
   grid-template-rows: auto auto;
   gap: 2px 9px;
 }
-.admin-home .dashboard-view .dashboard-list .panel-heading-icon {
+.admin-home .dashboard-view .panel-heading-icon {
   grid-row: 1 / span 2;
 }
-.admin-home .dashboard-view .dashboard-list .panel-title {
+.admin-home .dashboard-view .panel-title {
   line-height: 24px;
 }
-.admin-home .dashboard-view .dashboard-list .sub-note {
+.admin-home .dashboard-view .panel-head .sub-note {
   grid-column: 2;
   margin: 0;
   font: 400 13px/20px "Plus Jakarta Sans", sans-serif;
   color: #9fb2c2;
 }
-.admin-home .dashboard-view .dashboard-list .panel-action-btn {
+.admin-home .dashboard-view .panel-action-btn {
   width: 100%;
   margin-top: 0;
 }
 @media (max-width: 1200px) {
-  .admin-home .dashboard-view .dashboard-list .panel-head {
+  .admin-home .dashboard-view .panel-head:has(.panel-action-btn) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .admin-home .dashboard-view .dashboard-list .panel-action-btn {
+  .admin-home .dashboard-view .panel-action-btn {
     width: auto;
     margin-top: 0;
     justify-self: start;
