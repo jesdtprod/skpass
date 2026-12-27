@@ -277,6 +277,30 @@ const panel = (cls, title, note, linkHref, linkText, ...body) => {
 };
 
 const failed = (what) => h("div", { class: "panel-error" }, `Could not load ${what}.`);
+function emptyInside() {
+  return h(
+    "div",
+    { class: "panel-empty occupancy-empty" },
+    h(
+      "span",
+      { class: "occupancy-empty-icon", "aria-hidden": "true" },
+      svgIcon(statIcons["Approved vehicles"]),
+    ),
+    h(
+      "div",
+      { class: "occupancy-empty-copy" },
+      h("h3", {}, "No vehicles inside"),
+      h("p", {}, "Recorded entries will appear here until an exit is logged."),
+      h(
+        "a",
+        { class: "btn ghost occupancy-empty-action", href: "#/logs" },
+        "View Gate Logs",
+        h("span", { "aria-hidden": "true" }, svgIcon("M5 12h14m-5-5 5 5-5 5")),
+      ),
+    ),
+  );
+}
+
 const empty = (text) =>
   h(
     "div",
@@ -915,7 +939,7 @@ function paint(d, ctx, days) {
           );
         }),
       )
-      : empty("No vehicles are inside right now."),
+      : emptyInside(),
   );
 
   return [

@@ -2014,3 +2014,71 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Occupancy empty state: explain what will populate the list and offer history. */
+.admin-home .dashboard-view .dash-grid .panel-empty.occupancy-empty {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  justify-items: stretch;
+  gap: 18px;
+  min-height: 190px;
+  padding: 24px;
+  border: 1px solid #36434b;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #a3e63508, transparent 65%), #11191f;
+  text-align: left;
+}
+.occupancy-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid #a3e63540;
+  border-radius: 16px;
+  background: #a3e6350c;
+  color: #b2eb65;
+}
+.occupancy-empty-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.occupancy-empty-copy {
+  min-width: 0;
+}
+.admin-home .occupancy-empty-copy h3 {
+  margin: 0 0 8px;
+  color: #edf4f7;
+  font: 600 18px/25px "Space Grotesk", sans-serif;
+}
+.occupancy-empty-copy p {
+  max-width: 42ch;
+  margin: 0;
+  color: #b4c4cd;
+  font: 400 14px/22px "Plus Jakarta Sans", sans-serif;
+}
+.admin-home .occupancy-empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 18px;
+  padding: 10px 14px;
+  font: 600 14px/20px "Plus Jakarta Sans", sans-serif;
+  text-decoration: none;
+}
+.occupancy-empty-action svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 639px) {
+  .admin-home .dashboard-view .dash-grid .panel-empty.occupancy-empty {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 16px;
+    padding: 24px 18px;
+    text-align: center;
+  }
+}
