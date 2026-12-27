@@ -283,16 +283,42 @@ form.addEventListener("submit", async (e) => {
       form.hidden = true;
       alertBox.hidden = true;
       const success = document.getElementById("registration-success");
-      document.getElementById("success-reference").textContent = `Plate: ${
-        fd.get("plate").toString().toUpperCase()
-      } · Reference: ${data.vehicle_id}`;
+      const plateText = fd.get("plate").toString().toUpperCase();
+      document.getElementById("success-reference").textContent =
+        `Plate: ${plateText} · Reference: ${data.vehicle_id}`;
+      const plateEl = document.getElementById("success-plate");
+      const refEl = document.getElementById("success-ref-id");
+      const statusPill = document.getElementById("success-status-pill");
+      const badgeText = document.getElementById("success-badge-text");
+      if (plateEl) plateEl.textContent = plateText;
+      if (refEl) refEl.textContent = data.vehicle_id;
+      const copyBtn = document.getElementById("copy-reference");
+      if (copyBtn) {
+        copyBtn.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(String(data.vehicle_id));
+            const label = copyBtn.querySelector("span");
+            if (label) label.textContent = "Copied";
+            copyBtn.classList.add("is-copied");
+            setTimeout(() => {
+              if (label) label.textContent = "Copy";
+              copyBtn.classList.remove("is-copied");
+            }, 2000);
+          } catch { /* clipboard unavailable */ }
+        };
+      }
       document.getElementById("open-registered-pass").href = `../my-qr/?v=${
         encodeURIComponent(data.vehicle_id)
       }&new=1`;
       if (data.status === "approved") {
         document.getElementById("success-title").textContent = "Your pass is approved";
         document.getElementById("success-description").textContent =
-          "Open My QR to view your gate pass.";
+          "Open My QR to view and present your active gate pass.";
+        if (badgeText) badgeText.textContent = "Pass approved";
+        if (statusPill) {
+          statusPill.textContent = "Approved";
+          statusPill.classList.add("is-approved");
+        }
       }
       success.hidden = false;
       success.focus();

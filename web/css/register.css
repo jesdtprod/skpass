@@ -691,8 +691,71 @@ body.register-page {
   background: #b3ee53;
 }
 .registration-secondary[hidden],
-.registration-success[hidden] {
+.registration-success[hidden],
+.photo-remove-btn[hidden] {
   display: none;
+}
+.photo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 10px;
+}
+.register-page .photo-footer #photo-hint {
+  margin: 0;
+  font: 400 12.5px/1.5 "Plus Jakarta Sans", sans-serif;
+  color: #8b9eb0;
+  flex: 1;
+  min-width: 0;
+}
+.photo-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid rgba(251, 113, 133, 0.28);
+  border-radius: 10px;
+  background: rgba(244, 63, 94, 0.08);
+  color: #fda4af;
+  font: 600 12.5px/1 "Plus Jakarta Sans", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.14s ease;
+}
+.photo-remove-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.photo-remove-btn:hover {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(251, 113, 133, 0.52);
+  color: #ffe4e6;
+  box-shadow: 0 6px 18px -8px rgba(244, 63, 94, 0.45);
+}
+.photo-remove-btn:active {
+  transform: scale(0.97);
+}
+@media (max-width: 480px) {
+  .photo-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .photo-remove-btn {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 .registration-privacy {
   color: #a9bbc5;
@@ -709,23 +772,222 @@ body.register-page {
   margin-top: 8px;
 }
 .registration-success {
-  display: grid;
-  gap: 16px;
-  padding: 8px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 6px 2px 2px;
   color: #e9eef0;
+  outline: none;
+}
+.success-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.success-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(163, 230, 53, 0.16) 0%, rgba(16, 185, 129, 0.14) 100%);
+  border: 1px solid rgba(163, 230, 53, 0.34);
+  color: #a3e635;
+  box-shadow: 0 0 26px -6px rgba(163, 230, 53, 0.35);
+}
+.success-emblem svg {
+  width: 24px;
+  height: 24px;
+}
+.confirmation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(163, 230, 53, 0.1);
+  border: 1px solid rgba(163, 230, 53, 0.28);
+  color: #bef264;
+  font: 700 11px/1 "JetBrains Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.confirmation-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a3e635;
+  box-shadow: 0 0 8px #a3e635;
+}
+.success-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .registration-success h2 {
-  font: 700 28px/1.2 "Space Grotesk", sans-serif;
+  font: 700 28px/1.18 "Space Grotesk", sans-serif;
+  letter-spacing: -0.025em;
+  color: #f8fafc;
   margin: 0;
 }
 .registration-success p {
-  line-height: 1.6;
+  color: #9fb2c2;
+  font: 400 14.5px/1.6 "Plus Jakarta Sans", sans-serif;
   margin: 0;
 }
-.confirmation-badge {
-  color: #b2eb65;
-  font-size: 14px;
-  font-weight: 600;
+.success-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(13, 19, 27, 0.92) 0%, rgba(9, 13, 19, 0.95) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.receipt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.receipt-label {
+  font: 600 10px/1.2 "JetBrains Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #7e92a6;
+}
+.receipt-plate {
+  font: 700 20px/1.2 "JetBrains Mono", monospace;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+.receipt-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: #fde68a;
+  font: 700 10.5px/1.2 "JetBrains Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.receipt-status.is-approved {
+  background: rgba(163, 230, 53, 0.14);
+  border-color: rgba(163, 230, 53, 0.34);
+  color: #bef264;
+}
+.receipt-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 163, 184, 0.18) 12%,
+    rgba(148, 163, 184, 0.18) 88%,
+    transparent 100%
+  );
+}
+.receipt-ref {
+  font: 500 13px/1.45 "JetBrains Mono", monospace;
+  color: #cbd5e1;
+  overflow-wrap: anywhere;
+}
+.receipt-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.045);
+  color: #cbd5e1;
+  font: 600 12px/1 "Plus Jakarta Sans", sans-serif;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.receipt-copy-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.receipt-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(163, 230, 53, 0.42);
+  color: #ffffff;
+}
+.receipt-copy-btn.is-copied {
+  background: rgba(163, 230, 53, 0.14);
+  border-color: rgba(163, 230, 53, 0.42);
+  color: #bef264;
+}
+.success-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+.success-actions .registration-primary {
+  gap: 9px;
+  min-height: 48px;
+  padding: 12px 18px;
+  font: 700 14.5px/1 "Plus Jakarta Sans", sans-serif;
+  box-shadow: 0 10px 24px -10px rgba(163, 230, 53, 0.5);
+  transition: background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+.success-actions .registration-primary svg {
+  width: 17px;
+  height: 17px;
+}
+.success-actions .registration-primary .btn-arrow {
+  transition: transform 0.16s ease;
+}
+.success-actions .registration-primary:hover .btn-arrow {
+  transform: translateX(3px);
+}
+.success-actions .registration-primary:active {
+  transform: scale(0.985);
+}
+.success-actions .registration-secondary {
+  min-height: 48px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  font-size: 13.5px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.success-actions .registration-secondary:hover {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(163, 230, 53, 0.36);
+  color: #ffffff;
+}
+@media (max-width: 560px) {
+  .registration-success h2 {
+    font-size: 24px;
+  }
+  .success-actions {
+    grid-template-columns: 1fr;
+  }
+  .receipt-copy-btn {
+    width: 100%;
+    min-height: 38px;
+  }
 }
 @media (max-width: 767px) {
   .registration-main {

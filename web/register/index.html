@@ -530,10 +530,22 @@
                     </p>
                     </div>
                   </div>
-                  <p id="photo-hint"
-                    class="field-hint">JPG, PNG or WebP, up to 10 MB. Photos are resized before upload.</p>
-                  <button id="remove-photo" class="registration-secondary" type="button"
-                    hidden>Remove photo</button>
+                  <div class="photo-footer">
+                    <p id="photo-hint" class="field-hint">
+                      JPG, PNG or WebP, up to 10 MB. Photos are resized before upload.
+                    </p>
+                    <button id="remove-photo" class="photo-remove-btn" type="button" hidden>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        <line x1="10" y1="11" x2="10" y2="17" />
+                        <line x1="14" y1="11" x2="14" y2="17" />
+                      </svg>
+                      <span>Remove photo</span>
+                    </button>
+                  </div>
                 </div>
 
                 <section class="registration-review" aria-labelledby="review-heading">
@@ -625,13 +637,65 @@
               </form>
               <section id="registration-success" class="registration-success" hidden tabindex="-1"
                 aria-labelledby="success-title">
-                <span class="confirmation-badge">Request received</span>
-                <h2 id="success-title">Submitted for approval</h2>
-                <p
-                  id="success-description">Your QR becomes available after approval. Open My QR to check your request.</p>
-                <p id="success-reference" class="field-hint"></p>
-                <a id="open-registered-pass" class="registration-primary"
-                  href="../my-qr/">Open My QR</a>
+                <div class="success-head">
+                  <span class="success-emblem" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                  </span>
+                  <span class="confirmation-badge">
+                    <span class="confirmation-dot" aria-hidden="true"></span>
+                    <span id="success-badge-text">Request received</span>
+                  </span>
+                </div>
+                <div class="success-copy">
+                  <h2 id="success-title">Submitted for approval</h2>
+                  <p id="success-description">
+                    Your QR becomes available after approval. Open My QR to check your request.
+                  </p>
+                </div>
+                <div class="success-receipt" aria-label="Registration summary">
+                  <div class="receipt-row">
+                    <div class="receipt-col">
+                      <span class="receipt-label">Plate Number</span>
+                      <strong id="success-plate" class="receipt-plate">—</strong>
+                    </div>
+                    <span id="success-status-pill" class="receipt-status">Pending review</span>
+                  </div>
+                  <div class="receipt-divider" role="separator"></div>
+                  <div class="receipt-row receipt-ref-row">
+                    <div class="receipt-col">
+                      <span class="receipt-label">Reference ID</span>
+                      <code id="success-ref-id" class="receipt-ref">—</code>
+                    </div>
+                    <button id="copy-reference" class="receipt-copy-btn" type="button"
+                      aria-label="Copy reference ID">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                      </svg>
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                </div>
+                <p id="success-reference" class="sr-only"></p>
+                <div class="success-actions">
+                  <a id="open-registered-pass" class="registration-primary" href="../my-qr/">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect width="5" height="5" x="3" y="3" rx="1" />
+                      <rect width="5" height="5" x="16" y="3" rx="1" />
+                      <rect width="5" height="5" x="3" y="16" rx="1" />
+                      <path d="M21 16h-3a2 2 0 0 0-2 2v3m5-3v3m-3 0h3m-9-9h.01M12 7v3m-5 2h2" />
+                    </svg>
+                    <span>Open My QR</span>
+                    <span class="btn-arrow" aria-hidden="true">→</span>
+                  </a>
+                  <a class="registration-secondary" href="./">Register another vehicle</a>
+                </div>
               </section>
               <!-- END: RegistrationForm -->
             </div>

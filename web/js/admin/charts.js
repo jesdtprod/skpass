@@ -89,7 +89,7 @@ export function dailyChart(rows, { width = 560, height = 160 } = {}) {
             width: bw,
             height: hIn,
             fill: COLORS.in,
-            rx: hOut > 0 ? 0 : 3,
+            rx: hOut > 0 ? 1 : 4,
           }),
         );
       }
@@ -101,7 +101,7 @@ export function dailyChart(rows, { width = 560, height = 160 } = {}) {
             width: bw,
             height: hOut,
             fill: COLORS.out,
-            rx: 3,
+            rx: 4,
           }),
         );
       }
@@ -237,7 +237,16 @@ export function hourChart(buckets, { nowHour = null, peak = null, width = 560 } 
   for (let i = 0; i <= 4; i++) {
     const v = Math.round((top / 4) * i);
     const y = padT + plotH - (v / top) * plotH;
-    svg.append(svgEl("line", { x1: padL, x2: W - padR, y1: y, y2: y, stroke: "#ffffff10" }));
+    svg.append(
+      svgEl("line", {
+        x1: padL,
+        x2: W - padR,
+        y1: y,
+        y2: y,
+        stroke: i === 0 ? "rgba(148, 163, 184, 0.16)" : "rgba(148, 163, 184, 0.08)",
+        ...(i > 0 ? { "stroke-dasharray": "3 3" } : {}),
+      }),
+    );
     svg.append(
       svgEl("text", {
         x: padL - 6,

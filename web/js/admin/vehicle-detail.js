@@ -180,6 +180,12 @@ export async function rejectVehicle(ctx, v) {
       type: "textarea",
       required: true,
       maxlength: 200,
+      placeholder: "Describe why this registration is being rejected…",
+      presets: [
+        "Plate not readable in the photo",
+        "Vehicle details do not match photo",
+        "Incomplete or invalid credentials",
+      ],
       hint: "For example: plate not readable in the photo.",
     }],
   });
@@ -467,6 +473,7 @@ export async function openVehicle(ctx, id, onChange) {
       async () => {
         const a = await ask({
           title: `Block ${v.plate}`,
+          intro: "Blocking immediately suspends this vehicle's QR pass at all checkpoints.",
           okText: "Block",
           danger: true,
           fields: [{
@@ -475,6 +482,12 @@ export async function openVehicle(ctx, id, onChange) {
             type: "textarea",
             required: true,
             maxlength: 200,
+            placeholder: "Describe why this vehicle pass is being blocked…",
+            presets: [
+              "Gate security protocol violation",
+              "Expired or revoked credentials",
+              "Owner requested pass suspension",
+            ],
           }],
         });
         if (

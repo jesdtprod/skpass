@@ -330,18 +330,22 @@ export function renderRouteSkeleton(routeId) {
 
     case "vehicles": {
       root.append(
-        headerSkeleton("140px", "360px", [boneBrand("115px", "38px", 10)]),
+        headerSkeleton("140px", "360px", [
+          bone("110px", "36px", 10),
+          boneBrand("115px", "36px", 10),
+        ]),
+        kpiStripSkeleton(4),
         h(
           "div",
           { class: "admin-skeleton-toolbar" },
-          bone("260px", "40px", 10, "admin-skeleton-input"),
-          bone("130px", "40px", 10, "admin-skeleton-input"),
-          bone("130px", "40px", 10, "admin-skeleton-input"),
-          bone("75px", "36px", 9),
+          bone("260px", "44px", 11, "admin-skeleton-input"),
+          bone("156px", "44px", 11),
+          bone("340px", "44px", 11),
         ),
         tableSkeleton({
-          cols: ["90px", "150px", "80px", "85px", "130px", "110px"],
-          rows: 7,
+          cols: ["100px", "160px", "90px", "90px", "120px", "110px"],
+          rows: 6,
+          actions: 1,
         }),
       );
       break;

@@ -11,6 +11,23 @@ const ICON_CHECK = "M5 13l4 4L19 7";
 const ICON_X = "M6 6l12 12M18 6L6 18";
 const ICON_EYE =
   "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
+const ICON_SHIELD_OK = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
+
+const VEHICLE_LABELS = {
+  car: "Car",
+  suv: "SUV / Crossover",
+  van: "Van / MPV",
+  truck: "Truck",
+  motorcycle: "Motorcycle",
+  tricycle: "Tricycle",
+  other: "Other",
+};
+
+const CATEGORY_LABELS = {
+  employee: "Employee",
+  official: "Official",
+  visitor: "Visitor",
+};
 
 /** Icon-only action with an accessible name and a tooltip. */
 function iconBtn(kind, label, path, onclick) {
@@ -125,6 +142,7 @@ export async function render(root, ctx) {
     "aria-label": "Search approvals",
   });
   let category = "all";
+  const tabCounts = new Map();
   const tabs = h("div", { class: "ap-filter-tabs", "aria-label": "Registration categories" });
   for (
     const [value, label] of [["all", "All Categories"], ["employee", "Employees"], [
@@ -132,10 +150,13 @@ export async function render(root, ctx) {
       "VIP / Officials",
     ], ["visitor", "Visitors & Contractors"]]
   ) {
+    const badge = h("span", { class: "ap-tab-count", hidden: true }, "0");
+    tabCounts.set(value, badge);
     const tab = h(
       "button",
       { type: "button", "aria-pressed": value === "all" ? "true" : "false" },
-      label,
+      h("span", {}, label),
+      badge,
     );
     tab.addEventListener("click", () => {
       category = value;
@@ -154,12 +175,24 @@ export async function render(root, ctx) {
   );
   root.append(h("div", { class: "ap-filterbar" }, searchWrap, tabs));
   const noMatches = h(
-    "p",
-    { class: "ap-no-matches", role: "status", hidden: true },
-    "No registrations match your filters.",
+    "div",
+    { class: "ap-empty-card ap-no-matches", role: "status", hidden: true },
+    h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_X)),
+    h("strong", {}, "No matching registrations"),
+    h("p", {}, "Try a different plate number, owner name, phone, or category filter."),
   );
   root.append(box);
   root.append(noMatches);
+  function syncTabCounts() {
+    const counts = { all: queue.length, employee: 0, official: 0, visitor: 0 };
+    for (const item of queue) {
+      if (item.category in counts) counts[item.category]++;
+    }
+    for (const [key, el] of tabCounts) {
+      el.textContent = String(counts[key] ?? 0);
+      el.hidden = queue.length === 0;
+    }
+  }
   function applyFilters() {
     const term = search.value.trim().toLocaleLowerCase();
     let matches = 0;
@@ -168,7 +201,15 @@ export async function render(root, ctx) {
         !row.dataset.search.includes(term);
       if (!row.hidden) matches++;
     }
+    const summaryEl = box.querySelector(".ap-table-summary");
+    if (summaryEl) {
+      summaryEl.textContent = matches === queue.length
+        ? `${queue.length} pending registration${queue.length === 1 ? "" : "s"}`
+        : `Showing ${matches} of ${queue.length} pending`;
+    }
     noMatches.hidden = matches > 0 || !queue.length;
+    const tableWrap = box.querySelector(".tablewrap");
+    if (tableWrap) tableWrap.hidden = matches === 0 && queue.length > 0;
   }
   search.addEventListener("input", applyFilters);
   let queue = [];
@@ -247,18 +288,28 @@ export async function render(root, ctx) {
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load approvals."));
     }
     queue = data;
+    syncTabCounts();
     pill.textContent = data.length ? `${data.length} Pending Verification` : "Queue clear";
     pill.classList.toggle("clear", !data.length);
     approveAll.disabled = approving || !data.length;
     approveAll.lastChild.textContent = data.length ? `Approve All (${data.length})` : "Approve All";
     paintKpis(data.length).catch(() => kpis.replaceChildren());
     if (!data.length) {
+      noMatches.hidden = true;
       return box.replaceChildren(
-        h("div", { class: "panel empty" }, "Nothing is waiting for approval."),
+        h(
+          "div",
+          { class: "ap-empty-card" },
+          h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_SHIELD_OK)),
+          h("strong", {}, "Nothing waiting for approval"),
+          h("p", {}, "New vehicle registrations will appear here for review."),
+        ),
       );
     }
     const tbody = h("tbody");
     for (const v of data) {
+      const colorLabel = v.color?.trim().toLowerCase().replace(/\b\w/g, (letter) =>
+        letter.toUpperCase()) || "";
       tbody.append(h(
         "tr",
         {
@@ -268,47 +319,63 @@ export async function render(root, ctx) {
         },
         h(
           "td",
-          {},
+          { "data-label": "Plate" },
           h(
             "div",
             { class: "ap-vehicle" },
-            h("span", { class: "ap-plate" }, v.plate),
+            h(
+              "button",
+              {
+                class: "ap-plate-btn",
+                type: "button",
+                title: `View ${v.plate}`,
+                onclick: () => openVehicle(ctx, v.id, load),
+              },
+              h("span", { class: "ap-plate" }, v.plate),
+            ),
             h(
               "small",
               { class: "ap-type" },
-              ({
-                car: "Car",
-                suv: "SUV / Crossover",
-                van: "Van / MPV",
-                truck: "Truck",
-                motorcycle: "Motorcycle",
-                tricycle: "Tricycle",
-                other: "Other",
-              })[v.vehicle_type] ?? v.vehicle_type ?? "Type not provided",
+              VEHICLE_LABELS[v.vehicle_type] ?? v.vehicle_type ?? "Type not provided",
             ),
           ),
         ),
         h(
           "td",
-          {},
+          { "data-label": "Owner" },
           h("div", { class: "ap-owner" }, h("b", {}, v.owner_name), h("small", {}, v.phone)),
         ),
-        h("td", {}, h("span", { class: `ap-cat ${v.category}` }, v.category)),
         h(
           "td",
-          { class: "ap-color" },
-          v.color?.trim().toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) ||
-            "Not provided",
+          { "data-label": "Category" },
+          h("span", { class: `ap-cat ${v.category}` }, CATEGORY_LABELS[v.category] ?? v.category),
         ),
         h(
           "td",
-          { class: "ap-visit" },
-          v.category === "visitor" ? `${v.valid_from ?? "?"} to ${v.valid_to ?? "?"}` : "—",
+          { class: "ap-color", "data-label": "Color" },
+          colorLabel
+            ? h("span", { class: "ap-color-val" }, colorLabel)
+            : h("span", { class: "ap-muted-dash" }, "Not provided"),
         ),
-        h("td", { class: "ap-submitted" }, fmtTime(v.created_at, ctx.tz)),
         h(
           "td",
-          {},
+          { class: "ap-visit", "data-label": "Visit dates" },
+          v.category === "visitor"
+            ? h(
+              "span",
+              { class: "ap-visit-dates" },
+              `${v.valid_from ?? "?"} – ${v.valid_to ?? "?"}`,
+            )
+            : h("span", { class: "ap-muted-dash" }, "—"),
+        ),
+        h(
+          "td",
+          { class: "ap-submitted", "data-label": "Submitted" },
+          fmtTime(v.created_at, ctx.tz),
+        ),
+        h(
+          "td",
+          { "data-label": "Actions" },
           h(
             "div",
             { class: "row-actions" },
@@ -334,25 +401,45 @@ export async function render(root, ctx) {
         "div",
         { class: "tablewrap" },
         h(
-          "table",
-          { class: "data ap-table", "aria-label": "Registrations awaiting approval" },
+          "div",
+          { class: "ap-table-bar" },
+          h("span", { class: "ap-table-summary" }, ""),
+        ),
+        h(
+          "div",
+          { class: "ap-table-scroll" },
           h(
-            "thead",
-            {},
+            "table",
+            { class: "data ap-table", "aria-label": "Registrations awaiting approval" },
             h(
-              "tr",
+              "thead",
               {},
-              ["Plate", "Owner", "Category", "Color", "Visit dates", "Submitted", "Actions"].map((
-                t,
-              ) =>
-                h("th", {
-                  scope: "col",
-                  class: t === "Visit dates" ? "ap-visit" : t === "Submitted" ? "ap-submitted" : "",
-                }, t)
+              h(
+                "tr",
+                {},
+                [
+                  "Plate",
+                  "Owner",
+                  "Category",
+                  "Color",
+                  "Visit dates",
+                  "Submitted",
+                  "Actions",
+                ]
+                  .map((t) =>
+                    h("th", {
+                      scope: "col",
+                      class: t === "Visit dates"
+                        ? "ap-visit"
+                        : t === "Submitted"
+                        ? "ap-submitted"
+                        : "",
+                    }, t)
+                  ),
               ),
             ),
+            tbody,
           ),
-          tbody,
         ),
       ),
     );
