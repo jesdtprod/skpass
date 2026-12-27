@@ -1447,8 +1447,14 @@ export async function pickMany({
       "div",
       { class: "dlg-body" },
       intro ? h("p", { class: "dlg-intro" }, intro) : null,
-      searchWrap,
-      options.length ? h("div", { class: "pick-meta-bar" }, countEl, toggleAllBtn) : null,
+      options.length
+        ? h(
+          "div",
+          { class: "pick-toolbar" },
+          searchWrap,
+          h("div", { class: "pick-meta-bar" }, countEl, toggleAllBtn),
+        )
+        : null,
       list,
     ),
     h(

@@ -1363,3 +1363,52 @@ dialog .qr-modal-heading button {
 dialog.dlg .pick-row[hidden] {
   display: none;
 }
+
+/* Keep selection dialogs compact with a consistent content rhythm. */
+dialog.dlg.is-pick .dlg-top,
+dialog.dlg.is-pick .dlg-top-info {
+  align-items: center;
+}
+dialog.dlg.is-pick .dlg-body {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 16px;
+  padding: 20px 24px;
+}
+dialog.dlg.is-pick .dlg-intro,
+dialog.dlg.is-pick .pick-search,
+dialog.dlg.is-pick .pick-meta-bar {
+  margin: 0;
+}
+dialog.dlg.is-pick .pick-toolbar {
+  display: grid;
+  gap: 10px;
+}
+dialog.dlg.is-pick .pick-meta-bar {
+  min-height: 32px;
+}
+dialog.dlg.is-pick .pick-toggle-all {
+  min-height: 32px;
+  padding: 8px 10px;
+}
+dialog.dlg.is-pick .pick-row {
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+}
+dialog.dlg.is-pick .pick-list {
+  flex: 0 0 auto;
+}
+dialog.dlg.is-pick .dlg-actions {
+  padding: 16px 24px;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  dialog.dlg.is-pick .dlg-top,
+  dialog.dlg.is-pick .dlg-body,
+  dialog.dlg.is-pick .dlg-actions {
+    padding: 16px 18px;
+  }
+}
