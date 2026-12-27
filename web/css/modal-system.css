@@ -1402,6 +1402,7 @@ dialog.dlg.is-pick .pick-list {
   flex: 0 0 auto;
 }
 dialog.dlg.is-pick .dlg-actions {
+  margin: 0;
   padding: 16px 24px;
   gap: 12px;
 }
