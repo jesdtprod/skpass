@@ -111,6 +111,7 @@ const SHELL = [
   "./js/admin/statusbar.js",
   "./js/admin/util.js",
   "./js/admin/vehicle-detail.js",
+  "./js/admin/vehicle-status.js",
   "./js/admin/vehicles.js",
   "./js/api.js",
   "./js/captcha.js",

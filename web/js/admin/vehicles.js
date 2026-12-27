@@ -11,8 +11,9 @@ import {
   safeTerm,
 } from "./util.js";
 import { openVehicle, statusBadge, VEHICLE_TYPES } from "./vehicle-detail.js";
+import { filterVehicleStatus, vehicleStatus, vehicleToday } from "./vehicle-status.js";
 
-const PAGE = 25;
+const PAGE = 10;
 
 const ICON_REFRESH =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
@@ -171,10 +172,14 @@ export async function render(root, ctx) {
   const status = h(
     "select",
     { class: "vh-select", "aria-label": "Filter by status" },
-    [["", "All Statuses"], ["approved", "Approved"], ["pending", "Pending"], [
-      "blocked",
-      "Blocked",
-    ], ["rejected", "Rejected"]].map(([v, l]) => h("option", { value: v }, l)),
+    [
+      ["", "All Statuses"],
+      ["approved", "Approved"],
+      ["expired", "Expired"],
+      ["pending", "Pending"],
+      ["blocked", "Blocked"],
+      ["rejected", "Rejected"],
+    ].map(([v, l]) => h("option", { value: v }, l)),
   );
   const statusWrap = h("div", { class: "vh-select-wrap" }, status, svgIcon(ICON_CHEVRON));
 
@@ -251,9 +256,9 @@ export async function render(root, ctx) {
       countBy({ status: "pending" }),
       countBy({ status: "blocked" }),
       countBy({ status: "rejected" }),
-      countBy({ category: "employee", status: state.status }),
-      countBy({ category: "official", status: state.status }),
-      countBy({ category: "visitor", status: state.status }),
+      ...["employee", "official", "visitor"].map((category) =>
+        filterVehicleStatus(countBy({ category }), state.status, vehicleToday(ctx.tz))
+      ),
     ]);
     if (req !== statsReq) return;
     const approved = ap.count ?? 0;
@@ -268,7 +273,7 @@ export async function render(root, ctx) {
         "",
         "Approved passes",
         two(approved),
-        approved ? `${pct(approved)}% of fleet` : "No active passes",
+        approved ? `${pct(approved)}% of fleet` : "No approved passes",
         approved > 0,
         pct(approved),
       ),
@@ -313,33 +318,35 @@ export async function render(root, ctx) {
   let latest = 0;
   async function load({ quiet = false } = {}) {
     const request = ++latest;
+    const today = vehicleToday(ctx.tz);
     let q = ctx.sb.from("vehicles")
       .select(
         "id,plate,owner_name,phone,category,status,vehicle_type,valid_from,valid_to,created_at",
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(state.page * PAGE, state.page * PAGE + PAGE - 1);
-    if (state.status) q = q.eq("status", state.status);
     if (state.category) q = q.eq("category", state.category);
     const t = safeTerm(state.term);
+    const parts = [];
     if (t) {
-      const parts = [`owner_name.ilike.*${t}*`];
+      parts.push(`owner_name.ilike.*${t}*`);
       if (normPlate(t)) parts.push(`plate_norm.ilike.*${normPlate(t)}*`);
       if (phoneSearch(t).length >= 3) parts.push(`phone_norm.ilike.*${phoneSearch(t)}*`);
-      q = q.or(parts.join(","));
     }
+    q = filterVehicleStatus(q, state.status, today, parts);
     const { data, count, error } = await q;
     if (request !== latest) return; // a newer search or page change is on its way
-    if (state.page > 0 && (error || !data.length)) {
-      state.page--; // the last row of this page was removed
-      return load({ quiet });
-    }
     if (error) {
       if (quiet) return;
       return list.replaceChildren(h("div", { class: "alert error" }, "Could not load vehicles."));
     }
     const total = count ?? data.length;
+    if (state.page > 0 && !data.length) {
+      state.page = Math.max(0, Math.ceil(total / PAGE) - 1);
+      return load({ quiet });
+    }
     const filtered = !!(state.term.trim() || state.status || state.category);
     pill.textContent = `${total} ${filtered ? "Matching" : "Registered"}`;
     pill.classList.toggle("clear", total > 0 || !filtered);
@@ -428,7 +435,7 @@ export async function render(root, ctx) {
           { "data-label": "Category" },
           h("span", { class: `ap-cat ${v.category}` }, CATEGORY_LABELS[v.category] ?? v.category),
         ),
-        h("td", { "data-label": "Status" }, statusBadge(v.status)),
+        h("td", { "data-label": "Status" }, statusBadge(vehicleStatus(v, today))),
         h(
           "td",
           { class: "ap-visit", "data-label": "Valid" },
@@ -546,10 +553,23 @@ export async function render(root, ctx) {
   });
   await load();
   const live = liveRefresh(() => load({ quiet: true }));
+  let displayedDay = vehicleToday(ctx.tz);
+  const rollover = setInterval(() => {
+    const today = vehicleToday(ctx.tz);
+    if (today !== displayedDay) {
+      displayedDay = today;
+      load({ quiet: true });
+    }
+  }, 60_000);
   // Deep link from the dashboard's "Add a pass" action: #/vehicles?add=1
   if (location.hash.includes("?add=1")) {
     history.replaceState(null, "", "#/vehicles");
     addPass(ctx, load);
   }
-  return live.stop;
+  return () => {
+    ++latest;
+    ++statsReq;
+    clearInterval(rollover);
+    live.stop();
+  };
 }

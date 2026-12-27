@@ -4,6 +4,7 @@ import { ask, confirmBox, panel } from "./dialog.js";
 import { notifyDecision } from "./notify-owner.js";
 import { bone } from "./skeleton.js";
 import { attempt, fmtTime, h, toast } from "./util.js";
+import { vehicleStatus, vehicleToday } from "./vehicle-status.js";
 
 export const COLS =
   "id,category,status,token,plate,owner_name,phone,vehicle_type,color,photo_path," +
@@ -250,7 +251,8 @@ export async function openVehicle(ctx, id, onChange) {
   }
   if (!p.el.open) return;
 
-  p.el.dataset.status = v.status;
+  const displayStatus = vehicleStatus(v, vehicleToday(ctx.tz));
+  p.el.dataset.status = displayStatus;
   const done = (reopen = true) => {
     p.close();
     onChange?.();
@@ -271,7 +273,7 @@ export async function openVehicle(ctx, id, onChange) {
   const badgeIcon = svgIcon(
     v.status === "blocked" || v.status === "rejected"
       ? ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m15 9-6 6", "m9 9 6 6"]
-      : v.status === "pending"
+      : displayStatus === "pending" || displayStatus === "expired"
       ? ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z", "M12 6v6l4 2"]
       : ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m9 12 2 2 4-4"],
     "1.9",
@@ -283,7 +285,7 @@ export async function openVehicle(ctx, id, onChange) {
     h(
       "div",
       { class: "vd-head-left" },
-      h("span", { class: `vd-badge is-${v.status}`, "aria-hidden": "true" }, badgeIcon),
+      h("span", { class: `vd-badge is-${displayStatus}`, "aria-hidden": "true" }, badgeIcon),
       h(
         "div",
         { class: "vd-head-copy" },
@@ -292,7 +294,7 @@ export async function openVehicle(ctx, id, onChange) {
           "div",
           { class: "vd-title-row" },
           h("h2", { class: "vd-plate" }, v.plate),
-          statusBadge(v.status),
+          statusBadge(displayStatus),
           h(
             "span",
             { class: `vd-cat is-${v.category}` },
@@ -380,18 +382,23 @@ export async function openVehicle(ctx, id, onChange) {
     const c = h("canvas", { "aria-label": `QR for ${v.plate}` });
     drawQr(c, v.token);
     const isSuspended = v.status === "blocked";
+    const isExpired = displayStatus === "expired";
+    const qrState = isSuspended ? "is-suspended" : isExpired ? "is-expired" : "is-active";
     sideCol.append(
       h(
         "div",
-        { class: `vd-qr-card ${isSuspended ? "is-suspended" : ""}`.trim() },
+        {
+          class: `vd-qr-card ${isSuspended ? "is-suspended" : isExpired ? "is-expired" : ""}`
+            .trim(),
+        },
         h(
           "div",
           { class: "vd-qr-head" },
           h("span", { class: "vd-qr-label" }, "Digital Gate Pass"),
           h(
             "span",
-            { class: `vd-qr-state ${isSuspended ? "is-suspended" : "is-active"}` },
-            isSuspended ? "Suspended" : "Active",
+            { class: `vd-qr-state ${qrState}` },
+            isSuspended ? "Suspended" : isExpired ? "Expired" : "Active",
           ),
         ),
         h(
