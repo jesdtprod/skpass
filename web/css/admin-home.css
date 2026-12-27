@@ -828,3 +828,50 @@ body.admin-home {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
+
+/* Shared status and controls stay readable across admin pages. */
+.admin-home .admin-statusbar {
+  min-height: 44px;
+  font-size: 12px;
+  line-height: 18px;
+  text-transform: none;
+  flex-wrap: wrap;
+}
+.admin-home .statusbar-left,
+.admin-home .statusbar-right {
+  flex-wrap: wrap;
+}
+.admin-statusbar:not([data-diagnostics]) :is(.statusbar-secondary, #statusbar-connection) {
+  display: none;
+}
+.admin-statusbar[data-diagnostics] .statusbar-secondary {
+  display: inline-flex;
+}
+.admin-statusbar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: #b2eb65;
+  text-decoration: none;
+}
+.admin-statusbar a:focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 2px;
+}
+.admin-home .admin-workspace {
+  padding-bottom: 60px;
+}
+@media (max-width: 820px) {
+  .admin-home .admin-statusbar {
+    position: static;
+  }
+  .admin-home .admin-workspace {
+    padding-bottom: 0;
+  }
+  .admin-statusbar #statusbar-clock {
+    display: none;
+  }
+  .admin-statusbar a {
+    min-height: 44px;
+  }
+}

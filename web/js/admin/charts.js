@@ -11,7 +11,7 @@ export const COLORS = { in: "#a3e635", out: "#748995" };
 
 /** Stacked daily bars. rows: [{ day:'2026-11-11', in:3, out:2 }] */
 export function dailyChart(rows, { width = 560, height = 160 } = {}) {
-  const W = width, H = height, padL = 34, padB = 30, padT = 12, padR = 8;
+  const W = width, H = height, padL = 34, padB = 30, padT = 12, padR = 22;
   const svg = svgEl("svg", {
     viewBox: `0 0 ${W} ${H}`,
     role: "img",
@@ -220,8 +220,8 @@ export function gateBars(rows) {
  * 24 stacked bars for today, one per hour. buckets: [{ in, out }] x 24.
  * `nowHour` (optional) marks the current hour; `peak` (optional) highlights the busiest hour.
  */
-export function hourChart(buckets, { nowHour = null, peak = null } = {}) {
-  const W = 560, H = 150, padL = 28, padB = 26, padT = 26, padR = 6;
+export function hourChart(buckets, { nowHour = null, peak = null, width = 560 } = {}) {
+  const W = Math.max(240, width), H = 180, padL = 28, padB = 26, padT = 26, padR = 6;
   const svg = svgEl("svg", {
     viewBox: `0 0 ${W} ${H}`,
     role: "img",

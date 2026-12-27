@@ -28,3 +28,13 @@ globalThis.addEventListener("offline", updateNetwork);
 updateNetwork();
 tick();
 setInterval(tick, 1000);
+
+// Keep diagnostics on System Health; operational pages need a concise connection state.
+function updateDiagnostics() {
+  document.querySelector(".admin-statusbar")?.toggleAttribute(
+    "data-diagnostics",
+    location.hash.startsWith("#/health"),
+  );
+}
+globalThis.addEventListener("hashchange", updateDiagnostics);
+updateDiagnostics();

@@ -14,7 +14,6 @@ import {
   pct,
   peakHour,
   relTime,
-  trend,
 } from "./dashboard-calc.js";
 import { attempt, errMsg, fetchAllRows, fmtClock, h, liveRefresh } from "./util.js";
 
@@ -58,13 +57,7 @@ function svgIcon(d, stroke = "1.7") {
 }
 
 /** One metric card. `sub` is the context line shown under the number. */
-function stat(href, n, label, cls = "", _sub = null, total = 0, basis = "registered vehicles") {
-  const ratio = total > 0 ? Math.min(100, Math.max(0, n / total * 100)) : 0;
-  const totalLabel = basis === "registered vehicles"
-    ? "registered vehicles"
-    : basis === "today's scans"
-    ? "scans today"
-    : "scans this period";
+function stat(href, n, label, cls = "", sub = null) {
   const tone = label === "Blocked vehicles" && n
     ? "critical"
     : label === "Approved vehicles"
@@ -77,36 +70,60 @@ function stat(href, n, label, cls = "", _sub = null, total = 0, basis = "registe
       "div",
       { class: "metric-heading" },
       h("div", { class: "l" }, label),
-      h("span", { class: "metric-icon" }, svgIcon(statIcons[label])),
+      h("span", { class: "metric-icon", "aria-hidden": "true" }, svgIcon(statIcons[label])),
     ),
-    h(
-      "div",
-      { class: "metric-value-row" },
-      h("div", { class: "n" }, String(n)),
-      h(
-        "span",
-        { class: "metric-share", title: `Share of ${basis}` },
-        total > 0 ? `${ratio.toFixed(1).replace(/\.0$/, "")}%` : "No data",
-      ),
-    ),
-    h("div", {
-      class: "metric-track",
-      role: "meter",
-      "aria-label": `${label} as a share of ${basis}`,
-      "aria-valuemin": 0,
-      "aria-valuemax": 100,
-      "aria-valuenow": ratio.toFixed(1),
-      "aria-valuetext": `${n} of ${total} ${basis}`,
-      title: `${n} of ${total} ${basis}`,
-    }, h("span", { style: `width:${ratio}%` })),
+    h("div", { class: "metric-value-row" }, h("div", { class: "n" }, String(n))),
     h(
       "div",
       { class: "metric-total" },
-      h("span", {}, `Of ${total} ${totalLabel}`),
+      h("span", {}, sub),
       h(
         "span",
         { class: "metric-link-icon", "aria-hidden": "true" },
         svgIcon("M7 17 17 7M7 7h10v10"),
+      ),
+    ),
+  );
+}
+
+/** A keyboard-accessible alternative to the visual chart. */
+function chartData(rows, caption) {
+  return h(
+    "details",
+    { class: "chart-data" },
+    h("summary", {}, "View chart data"),
+    h(
+      "div",
+      { class: "chart-data-scroll", tabindex: "0", role: "region", "aria-label": caption },
+      h(
+        "table",
+        {},
+        h("caption", {}, caption),
+        h(
+          "thead",
+          {},
+          h(
+            "tr",
+            {},
+            ["Date / time", "Entries", "Exits", "Total"].map((label) =>
+              h("th", { scope: "col" }, label)
+            ),
+          ),
+        ),
+        h(
+          "tbody",
+          {},
+          rows.map((row) =>
+            h(
+              "tr",
+              {},
+              h("th", { scope: "row" }, row.label),
+              h("td", {}, row.in),
+              h("td", {}, row.out),
+              h("td", {}, row.in + row.out),
+            )
+          ),
+        ),
       ),
     ),
   );
@@ -328,7 +345,7 @@ export async function render(root, ctx) {
   );
   const seg = h(
     "div",
-    { class: "seg", role: "group", "aria-label": "Chart period" },
+    { class: "seg", role: "group", "aria-label": "Activity period" },
     PERIODS.map((d) =>
       h(
         "button",
@@ -336,6 +353,12 @@ export async function render(root, ctx) {
         `${d} days`,
       )
     ),
+  );
+  const activityControls = h(
+    "div",
+    { class: "activity-filter" },
+    h("span", {}, "Activity period"),
+    seg,
   );
   const head = h(
     "header",
@@ -357,7 +380,6 @@ export async function render(root, ctx) {
         "div",
         { class: "dash-controls" },
         updatedEl,
-        seg,
         refreshBtn,
       ),
     ),
@@ -403,6 +425,8 @@ export async function render(root, ctx) {
   async function load() {
     if (busy) return;
     busy = true;
+    const restorePeriodFocus = seg.contains(document.activeElement);
+    seg.querySelectorAll("button").forEach((button) => button.disabled = true);
     refreshBtn.setAttribute("aria-busy", "true");
     try {
       const d = await fetchAll(ctx.sb, state.days);
@@ -410,16 +434,27 @@ export async function render(root, ctx) {
       shownStates = JSON.stringify(d.states);
       chartObserver?.disconnect();
       body.replaceChildren(...paint(d, ctx, state.days));
+      body.querySelector(".activity-panel .panel-head")?.after(activityControls);
+
       const chartSlot = body.querySelector(".daily-chart-slot");
-      if (chartSlot) {
-        chartObserver = new ResizeObserver(() => {
-          const { width, height } = chartSlot.getBoundingClientRect();
-          if (width > 0 && height > 0) {
-            chartSlot.replaceChildren(dailyChart(d.stats.data.daily, { width, height }));
-          }
-        });
-        chartObserver.observe(chartSlot);
-      }
+      const hourSlot = body.querySelector(".hour-chart-slot");
+      const buckets = hourBuckets(d.hourly.data ?? [], ctx.tz, d.stats.data?.today);
+      chartObserver = new ResizeObserver((entries) => {
+        for (const { target, contentRect: { width, height } } of entries) {
+          if (width <= 0 || height <= 0) continue;
+          target.replaceChildren(
+            target === chartSlot
+              ? dailyChart(d.stats.data.daily, { width, height })
+              : hourChart(buckets, {
+                width,
+                nowHour: localParts(new Date(), ctx.tz).hour,
+                peak: peakHour(buckets),
+              }),
+          );
+        }
+      });
+      if (chartSlot) chartObserver.observe(chartSlot);
+      if (hourSlot) chartObserver.observe(hourSlot);
     } catch (e) {
       body.replaceChildren(
         h("div", { class: "alert error" }, `Could not load the dashboard. ${errMsg(e)}`),
@@ -427,13 +462,17 @@ export async function render(root, ctx) {
     } finally {
       busy = false;
       refreshBtn.removeAttribute("aria-busy");
+      seg.querySelectorAll("button").forEach((button) => button.disabled = false);
+      if (restorePeriodFocus) {
+        seg.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
       tick();
     }
   }
   refreshBtn.addEventListener("click", load);
   seg.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-days]");
-    if (!b) return;
+    if (!b || busy) return;
     state.days = Number(b.dataset.days);
     try {
       localStorage.setItem(DAY_KEY, String(state.days));
@@ -502,12 +541,6 @@ function paint(d, ctx, days) {
   const pend = d.pending.data ?? [];
   const oldestPendingMs = pend[0] ? now - new Date(pend[0].created_at).getTime() : 0;
   const daily = s.daily ?? [];
-  const today = daily.at(-1);
-  const yesterday = daily.length > 1 ? daily.at(-2) : null;
-  const tr = trend(
-    today ? today.in + today.out : s.scans_today,
-    yesterday ? yesterday.in + yesterday.out : null,
-  );
   const totalVehicles = s.approved + s.pending + s.blocked;
   const note = insideNote(d.states);
   // Gate names are not unique; when two are the same, the one without contact counts.
@@ -552,16 +585,24 @@ function paint(d, ctx, days) {
     ),
   );
 
-  // ---- metric cards (each with a context line)
-  const trendLine = h(
-    "span",
-    { class: tr.dir === "flat" ? "" : tr.dir },
-    tr.dir === "up" ? "▲ " : tr.dir === "down" ? "▼ " : "",
-    tr.text,
-  );
-  const stats = h(
-    "div",
-    { class: "stats" },
+  // Operational priorities first; registration totals are secondary context.
+  const metricSection = (title, cls, ...cards) =>
+    h(
+      "section",
+      { class: `metric-section ${cls}`, "aria-label": title },
+      h("h2", { class: "dashboard-section-title" }, title),
+      h("div", { class: "stats" }, cards),
+    );
+  const stats = metricSection(
+    "Operations now",
+    "primary-metrics",
+    stat(
+      "#/pending",
+      s.pending,
+      "Waiting for approval",
+      s.pending ? "warn" : "",
+      pend[0] ? ["Oldest waiting ", h("b", {}, fmtDuration(oldestPendingMs))] : "Queue is clear",
+    ),
     stat(
       "#/inside",
       s.inside,
@@ -571,56 +612,41 @@ function paint(d, ctx, days) {
         ? [
           "Longest: ",
           h("b", {}, longest.plate),
-          ` · ${fmtDuration(now - new Date(longest.entered_at).getTime())}`,
+          ` \u00b7 ${fmtDuration(now - new Date(longest.entered_at).getTime())}`,
         ]
         : "No vehicles inside",
-      totalVehicles,
-    ),
-    stat(
-      "#/logs",
-      s.scans_today,
-      "Scans today",
-      "",
-      trendLine,
-      daily.reduce((sum, row) => sum + row.in + row.out, 0),
-      "scans in the selected period",
-    ),
-    stat(
-      "#/pending",
-      s.pending,
-      "Waiting for approval",
-      s.pending ? "warn" : "",
-      pend[0] ? ["Oldest waiting ", h("b", {}, fmtDuration(oldestPendingMs))] : "Queue is clear",
-      totalVehicles,
     ),
     stat(
       "#/logs",
       s.warnings_today,
       "Warnings today",
       s.warnings_today ? "warn" : "",
-      s.scans_today
-        ? `${pct(s.warnings_today, s.scans_today)}% of today's scans`
-        : "No scans yet today",
+      s.scans_today ? `From ${s.scans_today} scans today` : "No scans yet today",
+    ),
+  );
+  const secondaryStats = metricSection(
+    "Registration and scan totals",
+    "secondary-metrics",
+    stat(
+      "#/logs",
       s.scans_today,
-      "today's scans",
+      "Scans today",
+      "",
+      `${daily.reduce((sum, row) => sum + row.in + row.out, 0)} movements in the last ${days} days`,
     ),
     stat(
       "#/vehicles",
       s.approved,
       "Approved vehicles",
       "",
-      d.new7 == null ? "" : [h("b", {}, `+${d.new7}`), " approved in the last 7 days"],
-      totalVehicles,
+      `${totalVehicles} current registrations`,
     ),
     stat(
       "#/vehicles",
       s.blocked,
       "Blocked vehicles",
       "",
-      totalVehicles
-        ? `${pct(s.blocked, totalVehicles)}% of registered vehicles`
-        : "No vehicles yet",
-      totalVehicles,
+      totalVehicles ? `${totalVehicles} current registrations` : "No vehicles registered",
     ),
   );
 
@@ -669,27 +695,31 @@ function paint(d, ctx, days) {
         h("b", {}, tot.out),
         h("span", { class: "total-lbl" }, "OUT"),
       ),
-      h(
-        "div",
-        { class: "total-chip total-avg" },
-        h("b", {}, tot.avg),
-        h("span", { class: "total-lbl" }, "/ day"),
-      ),
-      tot.busiest
-        ? h(
-          "div",
-          { class: "total-chip total-peak" },
-          h("span", { class: "total-lbl" }, "Peak:"),
-          h("b", {}, shortDay(tot.busiest.day)),
-          h("span", { class: "total-sub" }, `(${tot.busiest.in + tot.busiest.out})`),
-        )
-        : null,
+    ),
+    h(
+      "p",
+      { class: "activity-context" },
+      `${
+        (daily.length ? tot.total / daily.length : 0).toLocaleString("en-PH", {
+          maximumFractionDigits: 2,
+        })
+      } movements per day${
+        tot.busiest
+          ? ` \u00b7 Peak ${shortDay(tot.busiest.day)}: ${
+            tot.busiest.in + tot.busiest.out
+          } movements`
+          : ""
+      }`,
     ),
     tot.total ? h("div", { class: "daily-chart-slot" }, dailyChart(daily)) : emptyChart(
       "No activity in this period",
       "Entries and exits will appear here after a gate scan.",
     ),
     legend(),
+    chartData(
+      daily.map((row) => ({ ...row, label: row.day })),
+      `Daily activity, last ${days} days`,
+    ),
   );
   const gatePanel = panel(
     "span-4",
@@ -719,12 +749,18 @@ function paint(d, ctx, days) {
     peak ? `Peak ${peak.label} · ${peak.count} movements` : "No movements yet today",
     null,
     null,
-    d.hourly.error
-      ? failed("hourly activity")
-      : peak
-      ? hourChart(buckets, { nowHour: localParts(new Date(), ctx.tz).hour, peak })
+    d.hourly.error ? failed("hourly activity") : peak
+      ? h(
+        "div",
+        { class: "hour-chart-slot" },
+        hourChart(buckets, { nowHour: localParts(new Date(), ctx.tz).hour, peak }),
+      )
       : emptyChart("No scans today", "Hourly activity updates as vehicles enter and exit."),
     legend(),
+    chartData(
+      buckets.map((row, hour) => ({ ...row, label: `${String(hour).padStart(2, "0")}:00` })),
+      "Today's hourly activity",
+    ),
   );
 
   // ---- category mix
@@ -896,5 +932,6 @@ function paint(d, ctx, days) {
       activityFeed,
       insidePanel,
     ),
+    secondaryStats,
   ];
 }
