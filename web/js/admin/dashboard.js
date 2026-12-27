@@ -548,18 +548,23 @@ export async function render(root, ctx) {
 // ------------------------------------------------------------------ the page body
 /** For a phone that will not come back: it would hold its gate at "No contact" until midnight. */
 async function closeGate(ctx, gateId, name) {
-  const ok = await confirmBox({
+  const closed = await confirmBox({
     title: `Mark ${name} as closed?`,
-    message: "Do this only when the phone there will not come back today, for example when it is " +
-      "broken or its battery is empty. Scans still saved on it are not known here. If the phone " +
-      "connects again, its scans are sent and the gate shows as connected.",
+    eyebrow: "Gate Status Override",
+    subject: name,
+    tone: "warn",
+    message:
+      "Do this only when the scanner device at this gate will not come back online today (e.g. broken phone or dead battery).",
+    note:
+      "Pending offline scans on that phone are unknown until it reconnects and syncs automatically.",
     okText: "Mark as Closed",
+    onConfirm: () =>
+      attempt(
+        () => ctx.sb.rpc("close_gate_contact", { p_gate_id: gateId }),
+        `${name} is marked as closed.`,
+      ),
   });
-  if (!ok) return;
-  await attempt(
-    () => ctx.sb.rpc("close_gate_contact", { p_gate_id: gateId }),
-    `${name} is marked as closed.`,
-  );
+  if (!closed) return;
   dispatchEvent(new CustomEvent("skpass:refresh"));
 }
 

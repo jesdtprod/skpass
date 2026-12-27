@@ -1,3 +1,4 @@
+import { confirmBox } from "./admin/dialog.js";
 import { myStatus } from "./api.js";
 import { downloadPassPng, drawQr } from "./qr.js";
 import { listVehicles, readCachedVehicles, removeVehicle, updateVehicle } from "./store.js";
@@ -583,14 +584,21 @@ function card(rec, view, note) {
           "py-2.5 px-3 bg-surface-800 hover:bg-red-950/30 active:bg-red-950/50 border border-slate-700 hover:border-red-900/60 text-slate-200 hover:text-red-300 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer",
         type: "button",
         onclick: async () => {
-          if (
-            confirm(
-              "Remove this vehicle from this device? You can get the QR back with Find my QR.",
-            )
-          ) {
-            await removeVehicle(rec.vehicle_id);
-            render();
-          }
+          const ok = await confirmBox({
+            title: "Remove pass from device?",
+            eyebrow: "Device Storage",
+            subject: rec.plate,
+            message:
+              `Remove ${rec.plate} from this device's saved passes? Your registration stays active in the system.`,
+            note: "You can restore this QR pass anytime using Find my QR.",
+            okText: "Remove Pass",
+            danger: true,
+            onConfirm: async () => {
+              await removeVehicle(rec.vehicle_id);
+              return true;
+            },
+          });
+          if (ok) render();
         },
       },
       svgIcon("remove", "w-3.5 h-3.5 text-slate-400"),

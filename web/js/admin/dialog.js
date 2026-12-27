@@ -38,6 +38,19 @@ const ICONS = {
   ],
   pick: ["M9 11l3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"],
   confirm: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m9 12 2 2 4-4"],
+  trash: [
+    "M3 6h18",
+    "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6",
+    "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2",
+    "M10 11v6",
+    "M14 11v6",
+  ],
+  refresh: [
+    "M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+    "M3 3v5h5",
+    "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16",
+    "M16 16h5v5",
+  ],
   chevron: ["m6 9 6 6 6-6"],
   check: ["M20 6 9 17l-5-5"],
   calendar: [
@@ -915,43 +928,141 @@ export async function ask({
   return submittedResult;
 }
 
-export async function confirmBox({ title, message, okText = "Confirm", danger = false }) {
+/**
+ * Modern confirmation & destructive delete dialog.
+ * Supports tone ("ok" | "warn" | "danger"), semantic icon, target subject badge, impact note,
+ * and optional async onConfirm() with in-modal loading spinner.
+ */
+export async function confirmBox({
+  title,
+  message,
+  okText = "Confirm",
+  cancelText = "Cancel",
+  danger = false,
+  tone = "",
+  icon = "",
+  eyebrow = "",
+  subject = "",
+  note = "",
+  onConfirm = null,
+}) {
+  const resolvedTone = tone || (danger ? "danger" : "ok");
+  const isDanger = resolvedTone === "danger";
+  const isWarn = resolvedTone === "warn";
+  const textHint = `${title} ${okText}`;
+  const isDelete = isDanger && /\b(delete|remove|revoke)\b/i.test(textHint);
+  const isReissue = /\breissue\b/i.test(textHint);
+
+  const badgeIconKey = icon ||
+    (isDelete ? "trash" : isReissue ? "refresh" : isDanger || isWarn ? "danger" : "confirm");
+  const btnIconKey = isDelete ? "trash" : isReissue ? "refresh" : isWarn ? "danger" : "check";
+  const resolvedEyebrow = eyebrow ||
+    (isDelete
+      ? "Permanent Action"
+      : isDanger
+      ? "Security Confirmation"
+      : isWarn
+      ? "Attention Required"
+      : "Confirm Action");
+
+  const cancelBtn = h(
+    "button",
+    { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
+    cancelText,
+  );
+  const okBtn = h(
+    "button",
+    {
+      class: `btn ${isDanger ? "danger" : isWarn ? "warn" : "primary"} dlg-confirm-cta`,
+      type: "button",
+    },
+    dlgIcon(ICONS[btnIconKey] ?? ICONS.check, "2.1"),
+    h("span", {}, okText),
+  );
+  const closeBtn = h(
+    "button",
+    {
+      class: "dlg-x",
+      type: "button",
+      "aria-label": "Close dialog",
+      onclick: () => dlg.close("cancel"),
+    },
+    dlgIcon(ICONS.close, "2"),
+  );
+
   const dlg = h(
     "dialog",
-    { class: `dlg ${danger ? "is-danger" : ""}`.trim(), tabindex: "-1" },
-    dlgHeader({
-      title,
-      eyebrow: danger ? "Security Confirmation" : "Confirm Action",
-      danger,
-      kind: "confirm",
-      onClose: () => dlg.close("cancel"),
-    }),
-    h("div", { class: "dlg-body" }, h("p", { class: "dlg-message" }, message)),
+    {
+      class: `dlg is-confirm is-tone-${resolvedTone} ${isDanger ? "is-danger" : ""}`.trim(),
+      tabindex: "-1",
+    },
     h(
       "div",
-      { class: "dlg-actions" },
+      { class: "dlg-confirm-body" },
       h(
         "div",
-        { class: "dlg-actions-end" },
+        { class: "dlg-confirm-top" },
         h(
-          "button",
-          { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
-          "Cancel",
+          "span",
+          { class: `dlg-confirm-medallion is-tone-${resolvedTone}`, "aria-hidden": "true" },
+          dlgIcon(ICONS[badgeIconKey] ?? ICONS.confirm, "1.9"),
         ),
-        h("button", {
-          class: `btn ${danger ? "danger" : "primary"}`,
-          type: "button",
-          onclick: () => dlg.close("ok"),
-        }, okText),
+        closeBtn,
+      ),
+      h(
+        "div",
+        { class: "dlg-confirm-copy" },
+        h("span", { class: "dlg-eyebrow" }, resolvedEyebrow),
+        h("h2", { class: "dlg-confirm-title" }, title),
+        subject ? h("div", { class: "dlg-confirm-subject" }, subject) : null,
+        message ? h("p", { class: "dlg-confirm-text" }, message) : null,
+        note ? h("div", { class: `dlg-confirm-note is-tone-${resolvedTone}` }, note) : null,
       ),
     ),
+    h(
+      "div",
+      { class: "dlg-actions dlg-confirm-actions" },
+      h("div", { class: "dlg-actions-end" }, cancelBtn, okBtn),
+    ),
   );
+
+  let busy = false;
+  let confirmedResult = true;
+  okBtn.addEventListener("click", async () => {
+    if (busy) return;
+    if (!onConfirm) {
+      dlg.close("ok");
+      return;
+    }
+    busy = true;
+    okBtn.disabled = true;
+    cancelBtn.disabled = true;
+    closeBtn.disabled = true;
+    okBtn.classList.add("is-busy");
+    try {
+      const res = await onConfirm();
+      if (res !== false) {
+        confirmedResult = res ?? true;
+        dlg.close("ok");
+      }
+    } finally {
+      busy = false;
+      okBtn.disabled = false;
+      cancelBtn.disabled = false;
+      closeBtn.disabled = false;
+      okBtn.classList.remove("is-busy");
+    }
+  });
+
+  dlg.addEventListener("cancel", (e) => {
+    if (busy) e.preventDefault();
+  });
   dlg.addEventListener("click", (event) => {
-    if (event.target === dlg) dlg.close("cancel");
+    if (!busy && event.target === dlg) dlg.close("cancel");
   });
   const done = open(dlg);
   dlg.focus({ preventScroll: true });
-  return (await done) === "ok";
+  return (await done) === "ok" ? (onConfirm ? confirmedResult : true) : false;
 }
 
 /** Show arbitrary content in a closeable panel. Returns { close, el }. */

@@ -146,9 +146,12 @@ export async function approveVehicle(ctx, v) {
   if (v.category !== "visitor") {
     const sure = await confirmBox({
       title: `Approve ${v.plate}?`,
+      eyebrow: "Approve Registration",
+      subject: `${v.plate} · ${v.owner_name}`,
       message:
-        `${v.owner_name} will get a QR pass and be notified. You can still block the vehicle later.`,
-      okText: "Approve",
+        `${v.owner_name} will immediately receive an active digital QR gate pass and a notification.`,
+      note: "You can suspend or block this vehicle at any time from Vehicles.",
+      okText: "Approve Pass",
     });
     if (!sure) return false;
   }
@@ -603,17 +606,19 @@ export async function openVehicle(ctx, id, onChange) {
         "M16 16h5v5",
       ],
       async () => {
-        const ok = await confirmBox({
-          title: "Reissue QR code",
+        const reissued = await confirmBox({
+          title: "Reissue QR code?",
+          eyebrow: "Security Action",
+          subject: `${v.plate} · ${v.owner_name}`,
           message:
-            "A new QR is created and the old one stops working immediately. The owner can get the new one from My QR or Find my QR.",
-          okText: "Reissue",
-          danger: true,
+            "A new digital QR pass will be generated for this vehicle. The owner can download the replacement from My QR or Find my QR.",
+          note: "The existing QR code stops working immediately at every gate.",
+          okText: "Reissue QR",
+          tone: "warn",
+          onConfirm: () =>
+            attempt(() => ctx.sb.rpc("reissue_token", { p_vehicle_id: v.id }), "New QR issued."),
         });
-        if (
-          ok &&
-          await attempt(() => ctx.sb.rpc("reissue_token", { p_vehicle_id: v.id }), "New QR issued.")
-        ) done();
+        if (reissued) done();
       },
       "ghost",
     );
@@ -685,20 +690,22 @@ export async function openVehicle(ctx, id, onChange) {
     "Delete",
     ["M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"],
     async () => {
-      const ok = await confirmBox({
-        title: "Delete vehicle",
+      const deleted = await confirmBox({
+        title: "Delete vehicle?",
+        eyebrow: "Permanent Removal",
+        subject: `${v.plate} · ${v.owner_name}`,
         message:
-          `${v.plate} will be removed from all lists and its QR stops working. Its scan history is kept.`,
-        okText: "Delete",
+          `${v.plate} will be removed from all active lists and its QR gate pass will stop working immediately.`,
+        note: "Past entry and exit scan history will remain in the audit logs.",
+        okText: "Delete Vehicle",
         danger: true,
+        onConfirm: () =>
+          attempt(
+            () => ctx.sb.rpc("soft_delete", { p_table: "vehicles", p_id: v.id }),
+            "Vehicle deleted.",
+          ),
       });
-      if (
-        ok &&
-        await attempt(
-          () => ctx.sb.rpc("soft_delete", { p_table: "vehicles", p_id: v.id }),
-          "Vehicle deleted.",
-        )
-      ) {
+      if (deleted) {
         done(false);
       }
     },

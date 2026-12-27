@@ -1,3 +1,4 @@
+import { confirmBox } from "./admin/dialog.js";
 import { goLogin, requireStaff, sb, signOut } from "./auth.js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config.js";
 import { createGateContact } from "./gate-contact.js";
@@ -847,13 +848,21 @@ $("signout").addEventListener("click", async () => {
   // Phone storage can hang: then use the last count, signing out must always work.
   const count = queue.counts(user.id).then((c) => c.pending + c.failed);
   const saved = await within(count.catch(() => unsent), 1000, unsent);
-  if (
-    saved > 0 &&
-    !confirm(
-      `${saved} saved scan(s) have not been sent yet. They stay on this device and ` +
-        "are sent automatically when there is a connection. Sign out now?",
-    )
-  ) return;
+  if (saved > 0) {
+    const ok = await confirmBox({
+      title: "Sign out with unsent scans?",
+      eyebrow: "Offline Queue",
+      subject: `${saved} Saved ${saved === 1 ? "Scan" : "Scans"} Pending`,
+      tone: "warn",
+      message: `${saved} saved scan${
+        saved === 1 ? " has" : "s have"
+      } not synced to the server yet. Are you sure you want to sign out now?`,
+      note:
+        "Unsent scans remain safely stored on this device and upload automatically once online.",
+      okText: "Sign Out Anyway",
+    });
+    if (!ok) return;
+  }
   passSync.stop(); // or a late answer would save the list again
   contact.close();
   signOut();

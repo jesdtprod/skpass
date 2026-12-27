@@ -469,11 +469,15 @@ export async function render(root, ctx) {
       title: `Approve ${
         list.length === 1 ? "this registration" : `all ${list.length} registrations`
       }?`,
-      message: `Confirm approval of ${list.length} pending registration${
-        list.length === 1 ? "" : "s"
-      }. Each vehicle will receive an access pass.${
-        visitors ? ` The ${visitors} visitor pass(es) use the dates the visitor entered.` : ""
-      }`,
+      eyebrow: "Bulk Approval",
+      subject: `${list.length} Pending ${list.length === 1 ? "Pass" : "Passes"}`,
+      message:
+        `Each approved vehicle will immediately receive a digital QR pass and notify its owner.`,
+      note: visitors
+        ? `${visitors} visitor pass${
+          visitors === 1 ? "" : "es"
+        } will use the visit dates entered by the applicant.`
+        : "You can still block or edit any approved pass later from Vehicles.",
       okText: `Approve ${list.length}`,
     });
     if (!okGo) {

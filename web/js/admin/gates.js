@@ -468,20 +468,22 @@ export async function render(root, ctx) {
               `Delete ${g.name}`,
               ICON_TRASH,
               async () => {
-                const ok = await confirmBox({
-                  title: "Delete gate",
+                const deleted = await confirmBox({
+                  title: "Delete gate?",
+                  eyebrow: "Permanent Removal",
+                  subject: `${g.name} (${g.code})`,
                   message:
-                    `${g.name} will disappear from the scanner and lists. Its past scans are kept.`,
-                  okText: "Delete",
+                    `${g.name} will be removed from the guard scanner and active checkpoint lists.`,
+                  note: "Historical movement logs from this gate are preserved.",
+                  okText: "Delete Gate",
                   danger: true,
+                  onConfirm: () =>
+                    attempt(
+                      () => ctx.sb.rpc("soft_delete", { p_table: "gates", p_id: g.id }),
+                      "Gate deleted.",
+                    ),
                 });
-                if (
-                  ok &&
-                  await attempt(
-                    () => ctx.sb.rpc("soft_delete", { p_table: "gates", p_id: g.id }),
-                    "Gate deleted.",
-                  )
-                ) await load();
+                if (deleted) await load();
               },
             ),
           ),
