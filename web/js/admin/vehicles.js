@@ -10,6 +10,7 @@ import {
   normPlate,
   phoneSearch,
   safeTerm,
+  todayLocal,
 } from "./util.js";
 import { openVehicle, statusBadge, VEHICLE_TYPES } from "./vehicle-detail.js";
 import { filterVehicleStatus, vehicleStatus, vehicleToday } from "./vehicle-status.js";
@@ -76,70 +77,197 @@ function svgIcon(d) {
 }
 
 async function addPass(ctx, onDone) {
-  const c = await ask({
-    title: "Add a pass",
-    intro: "Admin-created passes are approved immediately and get a QR right away.",
-    okText: "Next",
-    fields: [{
-      name: "category",
-      label: "Type of pass",
-      type: "select",
-      options: [
-        { value: "visitor", label: "Visitor (date range)" },
-        { value: "official", label: "Official" },
-        { value: "employee", label: "Employee" },
+  let category = "visitor";
+  while (true) {
+    const c = await ask({
+      title: "Add a pass",
+      eyebrow: "Step 1 of 2 · New Access Pass",
+      icon: "pass",
+      intro:
+        "Admin-created passes are approved immediately and issue an active QR code right away.",
+      okText: "Continue",
+      fields: [{
+        name: "category",
+        label: "Type of pass",
+        type: "select",
+        value: category,
+        options: [
+          {
+            value: "visitor",
+            label: "Visitor (date range)",
+            desc: "Temporary visit with required start and end dates",
+          },
+          {
+            value: "official",
+            label: "Official / VIP",
+            desc: "Government official pass with position and agency",
+          },
+          {
+            value: "employee",
+            label: "Employee",
+            desc: "Provincial personnel pass with office assignment",
+          },
+        ],
+      }],
+    });
+    if (!c) return;
+    category = c.category;
+
+    const today = todayLocal();
+    const titles = {
+      visitor: "New Visitor Pass",
+      official: "New Official Pass",
+      employee: "New Employee Pass",
+    };
+    const special = {
+      employee: [
+        { section: "Office Assignment", note: "Employee credentials" },
+        {
+          name: "office",
+          label: "Office / Department",
+          required: true,
+          placeholder: "e.g. Provincial Governor's Office",
+        },
+        {
+          name: "id_number",
+          label: "Employee ID (optional)",
+          placeholder: "e.g. EMP-2026-001",
+        },
+        {
+          name: "valid_to",
+          label: "Valid until (optional)",
+          type: "date",
+          min: today,
+          placeholder: "No expiry date",
+          span: 2,
+        },
       ],
-    }],
-  });
-  if (!c) return;
-  const common = [
-    { name: "plate", label: "Plate number", required: true, maxlength: 15 },
-    { name: "owner_name", label: "Owner name", required: true, maxlength: 100 },
-    { name: "phone", label: "Phone", type: "tel", required: true, maxlength: 20 },
-    {
-      name: "vehicle_type",
-      label: "Vehicle type",
-      type: "select",
-      options: VEHICLE_TYPES,
-      value: "car",
-    },
-    { name: "color", label: "Color (optional)", maxlength: 30 },
-  ];
-  const special = {
-    employee: [
-      { name: "office", label: "Office", required: true },
-      { name: "id_number", label: "Employee ID (optional)" },
-      { name: "valid_to", label: "Valid until (optional)", type: "date" },
-    ],
-    official: [
-      { name: "position", label: "Position", required: true },
-      { name: "agency", label: "Agency", required: true },
-      { name: "valid_to", label: "Valid until (optional)", type: "date" },
-    ],
-    visitor: [
-      { name: "host_name", label: "Who they are visiting", required: true },
-      { name: "purpose", label: "Purpose", required: true },
-      { name: "valid_from", label: "Valid from", type: "date", required: true },
-      { name: "valid_to", label: "Valid until", type: "date", required: true },
-    ],
-  }[c.category];
-  const a = await ask({
-    title: `New ${c.category} pass`,
-    okText: "Create pass",
-    fields: [...special, ...common],
-  });
-  if (!a) return;
-  const payload = { category: c.category, idempotency_key: crypto.randomUUID() };
-  for (const [k, v] of Object.entries(a)) {
-    if (String(v).trim() !== "") payload[k] = String(v).trim();
-  }
-  const r = await attempt(
-    () => ctx.sb.rpc("admin_create_vehicle", { p: payload }),
-    "Pass created.",
-  );
-  if (r?.data?.id) {
-    onDone();
-    openVehicle(ctx, r.data.id, onDone);
+      official: [
+        { section: "Official Credentials", note: "Position & agency" },
+        {
+          name: "position",
+          label: "Position / Title",
+          required: true,
+          placeholder: "e.g. Department Head",
+        },
+        {
+          name: "agency",
+          label: "Agency / Office",
+          required: true,
+          placeholder: "e.g. Provincial Government",
+        },
+        {
+          name: "valid_to",
+          label: "Valid until (optional)",
+          type: "date",
+          min: today,
+          placeholder: "No expiry date",
+          span: 2,
+        },
+      ],
+      visitor: [
+        { section: "Visit Details", note: "Host, purpose & schedule" },
+        {
+          name: "host_name",
+          label: "Who they are visiting",
+          required: true,
+          placeholder: "Host name or office",
+        },
+        {
+          name: "purpose",
+          label: "Purpose of visit",
+          required: true,
+          placeholder: "e.g. Official meeting, delivery",
+        },
+        {
+          name: "valid_from",
+          label: "Valid from",
+          type: "date",
+          required: true,
+          value: today,
+          min: today,
+          placeholder: "Select start date",
+        },
+        {
+          name: "valid_to",
+          label: "Valid until",
+          type: "date",
+          required: true,
+          value: today,
+          min: today,
+          placeholder: "Select end date",
+        },
+      ],
+    }[category];
+
+    const common = [
+      { section: "Owner & Vehicle Information", note: "Printed on digital gate pass" },
+      {
+        name: "plate",
+        label: "Plate number",
+        required: true,
+        maxlength: 15,
+        uppercase: true,
+        placeholder: "e.g. ABC 1234",
+      },
+      {
+        name: "vehicle_type",
+        label: "Vehicle type",
+        type: "select",
+        options: VEHICLE_TYPES,
+        value: "car",
+      },
+      {
+        name: "owner_name",
+        label: "Owner name",
+        required: true,
+        maxlength: 100,
+        placeholder: "Full name",
+      },
+      {
+        name: "phone",
+        label: "Phone number",
+        type: "tel",
+        required: true,
+        maxlength: 20,
+        placeholder: "09XX XXX XXXX",
+      },
+      {
+        name: "color",
+        label: "Vehicle color (optional)",
+        maxlength: 30,
+        placeholder: "e.g. White, Silver, Black",
+        span: 2,
+      },
+    ];
+
+    const res = await ask({
+      title: titles[category],
+      eyebrow: "Step 2 of 2 · Instant Approval",
+      icon: "pass",
+      size: "wide",
+      columns: 2,
+      backText: "Back",
+      okText: "Create Pass",
+      fields: [...special, ...common],
+      onSubmit: async (values) => {
+        const payload = { category, idempotency_key: crypto.randomUUID() };
+        for (const [k, v] of Object.entries(values)) {
+          if (String(v).trim() !== "") payload[k] = String(v).trim();
+        }
+        return await attempt(
+          () => ctx.sb.rpc("admin_create_vehicle", { p: payload }),
+          "Pass created.",
+        );
+      },
+    });
+    if (!res) return;
+    if (res.__back) continue;
+    if (res?.data?.id) {
+      onDone();
+      openVehicle(ctx, res.data.id, onDone);
+    }
+    return;
   }
 }
 

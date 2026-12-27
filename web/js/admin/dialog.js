@@ -1,4 +1,4 @@
-// Modal dialogs: a generic form dialog and a confirm box, built on <dialog>.
+// Modal dialogs: form dialog (with smooth dropdown & custom calendar), confirm box, and pickers.
 import { h } from "./util.js";
 
 function dlgIcon(paths, strokeWidth = "1.9") {
@@ -22,18 +22,35 @@ function dlgIcon(paths, strokeWidth = "1.9") {
   return svg;
 }
 
+const ICONS = {
+  danger: [
+    "M12 9v4",
+    "M12 17h.01",
+    "M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z",
+  ],
+  form: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"],
+  plus: ["M12 5v14", "M5 12h14"],
+  pass: [
+    "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z",
+    "M7 9h4v4H7V9Z",
+    "M14 10h3",
+    "M14 14h3",
+  ],
+  pick: ["M9 11l3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"],
+  confirm: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m9 12 2 2 4-4"],
+  chevron: ["m6 9 6 6 6-6"],
+  check: ["M20 6 9 17l-5-5"],
+  calendar: [
+    "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z",
+    "M8 2v4",
+    "M16 2v4",
+    "M3 10h18",
+  ],
+  close: ["M18 6 6 18", "M6 6l12 12"],
+};
+
 function dlgHeader({ title, eyebrow, danger = false, kind = "confirm", onClose }) {
-  const iconPaths = danger
-    ? [
-      "M12 9v4",
-      "M12 17h.01",
-      "M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z",
-    ]
-    : kind === "form"
-    ? ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"]
-    : kind === "pick"
-    ? ["M9 11l3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"]
-    : ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "m9 12 2 2 4-4"];
+  const iconPaths = danger ? ICONS.danger : (ICONS[kind] ?? ICONS.confirm);
   return h(
     "div",
     { class: "dlg-top" },
@@ -56,9 +73,464 @@ function dlgHeader({ title, eyebrow, danger = false, kind = "confirm", onClose }
         "aria-label": "Close dialog",
         onclick: onClose,
       },
-      dlgIcon(["M18 6 6 18", "M6 6l12 12"], "2"),
+      dlgIcon(ICONS.close, "2"),
     ),
   );
+}
+
+/** Position a fixed popover anchored to a trigger, flipping upward when space below is tight. */
+function placePopover(trigger, popover, { matchWidth = true, width = 296 } = {}) {
+  const rect = trigger.getBoundingClientRect();
+  const margin = 12;
+  const gap = 6;
+  const popWidth = matchWidth ? rect.width : Math.min(width, window.innerWidth - margin * 2);
+  popover.style.width = `${popWidth}px`;
+  popover.style.maxWidth = `calc(100vw - ${margin * 2}px)`;
+
+  let left = rect.left;
+  if (left + popWidth > window.innerWidth - margin) {
+    left = Math.max(margin, rect.right - popWidth);
+  }
+  popover.style.left = `${left}px`;
+
+  const estHeight = popover.offsetHeight || 260;
+  const spaceBelow = window.innerHeight - rect.bottom - margin;
+  const spaceAbove = rect.top - margin;
+  const openUp = spaceBelow < Math.min(estHeight, 240) && spaceAbove > spaceBelow;
+  popover.classList.toggle("is-above", openUp);
+  if (openUp) {
+    popover.style.top = "auto";
+    popover.style.bottom = `${window.innerHeight - rect.top + gap}px`;
+    popover.style.maxHeight = `${Math.max(150, spaceAbove - gap)}px`;
+  } else {
+    popover.style.bottom = "auto";
+    popover.style.top = `${rect.bottom + gap}px`;
+    popover.style.maxHeight = `${Math.max(150, spaceBelow - gap)}px`;
+  }
+}
+
+/** Smooth custom dropdown bound to a hidden native <select> so form values stay standard. */
+function createDlgDropdown(select, field, dlg, onCleanup) {
+  const opts = field.options ?? [];
+  const wrap = h("div", { class: "dlg-select-wrap" });
+  select.hidden = true;
+  select.tabIndex = -1;
+  select.setAttribute("aria-hidden", "true");
+
+  const valueText = h("span", { class: "dlg-select-value" });
+  const trigger = h(
+    "button",
+    {
+      class: "dlg-select-trigger",
+      type: "button",
+      id: `f-${field.name}-trigger`,
+      "aria-haspopup": "listbox",
+      "aria-expanded": "false",
+    },
+    valueText,
+    h("span", { class: "dlg-select-chevron" }, dlgIcon(ICONS.chevron, "2")),
+  );
+
+  const menu = h("div", {
+    class: "dlg-select-menu",
+    role: "listbox",
+    "aria-label": field.label,
+    hidden: true,
+  });
+
+  const itemBtns = [];
+  let openState = false;
+  let activeIdx = 0;
+
+  function syncDisplay() {
+    const idx = Math.max(
+      0,
+      opts.findIndex((o) => String(o.value) === String(select.value)),
+    );
+    const current = opts[idx];
+    valueText.textContent = current ? current.label : (field.placeholder ?? "Select option");
+    valueText.classList.toggle("is-placeholder", !current);
+    itemBtns.forEach((btn, i) => {
+      const selected = i === idx;
+      btn.setAttribute("aria-selected", String(selected));
+      btn.classList.toggle("is-selected", selected);
+    });
+    activeIdx = idx;
+  }
+
+  function closeMenu(restoreFocus = false) {
+    if (!openState) return;
+    openState = false;
+    trigger.setAttribute("aria-expanded", "false");
+    menu.classList.remove("is-open");
+    menu.hidden = true;
+    if (restoreFocus) trigger.focus();
+  }
+
+  function openMenu() {
+    if (openState) return;
+    // Close any other open popover in this dialog first.
+    dlg.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: menu } }));
+    openState = true;
+    menu.hidden = false;
+    placePopover(trigger, menu, { matchWidth: true });
+    // Re-measure with actual height in case it should flip upward.
+    placePopover(trigger, menu, { matchWidth: true });
+    requestAnimationFrame(() => menu.classList.add("is-open"));
+    trigger.setAttribute("aria-expanded", "true");
+    itemBtns[activeIdx]?.scrollIntoView({ block: "nearest" });
+    itemBtns[activeIdx]?.focus();
+  }
+
+  function choose(index) {
+    const o = opts[index];
+    if (!o) return;
+    select.value = String(o.value);
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    syncDisplay();
+    closeMenu(true);
+  }
+
+  opts.forEach((o, idx) => {
+    const item = h(
+      "button",
+      {
+        class: "dlg-select-option",
+        type: "button",
+        role: "option",
+        tabindex: "-1",
+        "aria-selected": "false",
+        onclick: () => choose(idx),
+      },
+      h(
+        "span",
+        { class: "dlg-select-opt-copy" },
+        h("span", { class: "dlg-select-opt-label" }, o.label),
+        o.desc ? h("span", { class: "dlg-select-opt-desc" }, o.desc) : null,
+      ),
+      h("span", { class: "dlg-select-check" }, dlgIcon(ICONS.check, "2.2")),
+    );
+    item.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIdx = (idx + 1) % itemBtns.length;
+        itemBtns[activeIdx].focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIdx = (idx - 1 + itemBtns.length) % itemBtns.length;
+        itemBtns[activeIdx].focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        activeIdx = 0;
+        itemBtns[activeIdx].focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        activeIdx = itemBtns.length - 1;
+        itemBtns[activeIdx].focus();
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        choose(idx);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(true);
+      } else if (e.key === "Tab") {
+        closeMenu(false);
+      }
+    });
+    itemBtns.push(item);
+    menu.append(item);
+  });
+
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (openState) closeMenu(true);
+    else openMenu();
+  });
+  trigger.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openMenu();
+    }
+  });
+
+  const onCloseAll = (e) => {
+    if (e.detail?.except !== menu) closeMenu(false);
+  };
+  const onDocClick = (e) => {
+    if (openState && !wrap.contains(e.target) && !menu.contains(e.target)) closeMenu(false);
+  };
+  const onReposition = () => {
+    if (openState) placePopover(trigger, menu, { matchWidth: true });
+  };
+  dlg.addEventListener("dlg:close-popovers", onCloseAll);
+  dlg.addEventListener("click", onDocClick);
+  window.addEventListener("resize", onReposition);
+  onCleanup(() => {
+    window.removeEventListener("resize", onReposition);
+  });
+
+  syncDisplay();
+  wrap.append(select, trigger, menu);
+  return { node: wrap, focusEl: trigger, close: closeMenu };
+}
+
+/** Custom obsidian calendar picker bound to a hidden native <input type="date">. */
+function createDlgCalendar(input, field, dlg, onCleanup) {
+  const wrap = h("div", { class: "dlg-date-wrap" });
+  input.hidden = true;
+  input.tabIndex = -1;
+  input.setAttribute("aria-hidden", "true");
+
+  const toIso = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${
+      String(d.getDate()).padStart(2, "0")
+    }`;
+  const parseIso = (v) => new Date(`${v}T12:00:00`);
+  const fmtReadable = (v) =>
+    parseIso(v).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+  const valueText = h("span", { class: "dlg-date-value" });
+  const trigger = h(
+    "button",
+    {
+      class: "dlg-date-trigger",
+      type: "button",
+      id: `f-${field.name}-trigger`,
+      "aria-haspopup": "dialog",
+      "aria-expanded": "false",
+    },
+    h("span", { class: "dlg-date-icon" }, dlgIcon(ICONS.calendar, "1.8")),
+    valueText,
+    h("span", { class: "dlg-select-chevron" }, dlgIcon(ICONS.chevron, "2")),
+  );
+
+  const panelEl = h("div", {
+    class: "dlg-cal-panel",
+    role: "dialog",
+    "aria-label": `${field.label} calendar`,
+    hidden: true,
+  });
+
+  let openState = false;
+  let viewMonth = new Date();
+  let focusIso = "";
+
+  function isAllowed(iso) {
+    const min = input.min || "";
+    const max = input.max || "";
+    return (!min || iso >= min) && (!max || iso <= max);
+  }
+
+  function syncDisplay() {
+    if (input.value) {
+      valueText.textContent = fmtReadable(input.value);
+      valueText.classList.remove("is-placeholder");
+    } else {
+      valueText.textContent = field.placeholder ?? "Select date";
+      valueText.classList.add("is-placeholder");
+    }
+  }
+
+  function closeCal(restoreFocus = false) {
+    if (!openState) return;
+    openState = false;
+    trigger.setAttribute("aria-expanded", "false");
+    panelEl.classList.remove("is-open");
+    panelEl.hidden = true;
+    if (restoreFocus) trigger.focus();
+  }
+
+  function pickDate(iso) {
+    input.value = iso;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    syncDisplay();
+    closeCal(true);
+  }
+
+  function renderCalendar(focusDay = false) {
+    panelEl.replaceChildren();
+    const year = viewMonth.getFullYear();
+    const monthIdx = viewMonth.getMonth();
+    const title = h(
+      "strong",
+      { class: "dlg-cal-title", "aria-live": "polite" },
+      viewMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+    );
+    const makeNav = (offset, label, path) => {
+      const nextMonth = new Date(year, monthIdx + offset, 1);
+      const endOfNext = toIso(new Date(nextMonth.getFullYear(), nextMonth.getMonth() + 1, 0));
+      const disabled = (input.min && endOfNext < input.min) ||
+        (input.max && toIso(nextMonth) > input.max);
+      return h(
+        "button",
+        {
+          class: "dlg-cal-nav",
+          type: "button",
+          "aria-label": label,
+          disabled,
+          onclick: (e) => {
+            e.stopPropagation();
+            viewMonth = nextMonth;
+            renderCalendar(false);
+          },
+        },
+        dlgIcon(path, "2.1"),
+      );
+    };
+
+    panelEl.append(
+      h(
+        "div",
+        { class: "dlg-cal-head" },
+        title,
+        h(
+          "div",
+          { class: "dlg-cal-navs" },
+          makeNav(-1, "Previous month", ["m15 18-6-6 6-6"]),
+          makeNav(1, "Next month", ["m9 18 6-6-6-6"]),
+        ),
+      ),
+    );
+
+    const grid = h("div", { class: "dlg-cal-grid" });
+    for (const d of ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]) {
+      grid.append(h("span", { class: "dlg-cal-dow" }, d));
+    }
+    const firstDow = new Date(year, monthIdx, 1).getDay();
+    const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+    for (let i = 0; i < firstDow; i++) grid.append(h("span", { class: "dlg-cal-blank" }));
+
+    const todayIso = toIso(new Date());
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, monthIdx, day);
+      const iso = toIso(d);
+      const allowed = isAllowed(iso);
+      const selected = iso === input.value;
+      const cell = h(
+        "button",
+        {
+          class: `dlg-cal-day ${selected ? "is-selected" : ""}`.trim(),
+          type: "button",
+          "data-date": iso,
+          disabled: !allowed,
+          "aria-label": d.toLocaleDateString("en-US", { dateStyle: "full" }),
+          "aria-current": iso === todayIso ? "date" : null,
+          "aria-pressed": selected ? "true" : null,
+          onclick: (e) => {
+            e.stopPropagation();
+            pickDate(iso);
+          },
+        },
+        String(day),
+      );
+      cell.addEventListener("keydown", (e) => {
+        const shift = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        if (shift != null) {
+          e.preventDefault();
+          const next = new Date(year, monthIdx, day + shift);
+          const nextIso = toIso(next);
+          if (!isAllowed(nextIso)) return;
+          viewMonth = next;
+          focusIso = nextIso;
+          renderCalendar(true);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeCal(true);
+        }
+      });
+      grid.append(cell);
+    }
+    panelEl.append(grid);
+
+    const foot = h("div", { class: "dlg-cal-foot" });
+    if (!field.required && input.value) {
+      foot.append(
+        h(
+          "button",
+          {
+            class: "dlg-cal-action",
+            type: "button",
+            onclick: (e) => {
+              e.stopPropagation();
+              pickDate("");
+            },
+          },
+          "Clear",
+        ),
+      );
+    } else {
+      foot.append(h("span"));
+    }
+    if (isAllowed(todayIso)) {
+      foot.append(
+        h(
+          "button",
+          {
+            class: "dlg-cal-action is-today",
+            type: "button",
+            onclick: (e) => {
+              e.stopPropagation();
+              pickDate(todayIso);
+            },
+          },
+          "Today",
+        ),
+      );
+    }
+    panelEl.append(foot);
+
+    if (focusDay) {
+      (panelEl.querySelector(`[data-date="${focusIso}"]`) ||
+        grid.querySelector("button:not(:disabled)"))?.focus();
+    }
+  }
+
+  function openCal() {
+    if (openState) return;
+    dlg.dispatchEvent(new CustomEvent("dlg:close-popovers", { detail: { except: panelEl } }));
+    const todayIso = toIso(new Date());
+    const initial = input.value || (input.min && todayIso < input.min ? input.min : todayIso);
+    viewMonth = parseIso(initial);
+    focusIso = initial;
+    openState = true;
+    panelEl.hidden = false;
+    renderCalendar(false);
+    placePopover(trigger, panelEl, { matchWidth: false, width: 296 });
+    requestAnimationFrame(() => panelEl.classList.add("is-open"));
+    trigger.setAttribute("aria-expanded", "true");
+    renderCalendar(true);
+  }
+
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (openState) closeCal(true);
+    else openCal();
+  });
+
+  const onCloseAll = (e) => {
+    if (e.detail?.except !== panelEl) closeCal(false);
+  };
+  const onDocClick = (e) => {
+    if (openState && !wrap.contains(e.target) && !panelEl.contains(e.target)) closeCal(false);
+  };
+  const onReposition = () => {
+    if (openState) placePopover(trigger, panelEl, { matchWidth: false, width: 296 });
+  };
+  dlg.addEventListener("dlg:close-popovers", onCloseAll);
+  dlg.addEventListener("click", onDocClick);
+  window.addEventListener("resize", onReposition);
+  onCleanup(() => {
+    window.removeEventListener("resize", onReposition);
+  });
+
+  input.addEventListener("change", syncDisplay);
+  syncDisplay();
+  wrap.append(input, trigger, panelEl);
+  return { node: wrap, focusEl: trigger, close: closeCal };
 }
 
 function open(dlg) {
@@ -73,14 +545,60 @@ function open(dlg) {
 }
 
 /**
- * Ask for form input. fields: [{ name, label, type, required, value, options, hint, min, max,
- * maxlength, minlength, autocomplete }]. Resolves to an object of values, or null if cancelled.
+ * Ask for form input.
+ * fields: [{ name, label, type, required, value, options, hint, min, max, maxlength, minlength,
+ *   autocomplete, placeholder, span, uppercase, presets } | { section, note }]
+ * Optional: eyebrow, icon, size ("wide"), columns (2), backText, onSubmit(values) -> Promise<boolean|any>.
+ * Resolves to an object of values (or onSubmit's truthy return value), or null if cancelled.
  */
-export async function ask({ title, intro, fields = [], okText = "Save", danger = false }) {
-  const form = h("form", { method: "dialog", class: "dlg-form", novalidate: false });
+export async function ask({
+  title,
+  eyebrow,
+  icon = "form",
+  intro,
+  fields = [],
+  okText = "Save",
+  backText = "",
+  danger = false,
+  size = "",
+  columns = 1,
+  onSubmit = null,
+}) {
+  const formId = `dlg-form-${Math.random().toString(36).slice(2, 8)}`;
+  const form = h("form", {
+    id: formId,
+    method: "dialog",
+    class: `dlg-form ${columns === 2 ? "is-two-col" : ""}`.trim(),
+    novalidate: true,
+  });
+  const err = h("p", { class: "field-error", role: "alert", hidden: true });
+  const dlg = h("dialog", {
+    class: `dlg ${size === "wide" ? "is-wide" : ""} ${danger ? "is-danger" : ""}`.trim(),
+  });
+
+  const cleanups = [];
+  const onCleanup = (fn) => cleanups.push(fn);
   const inputs = {};
+  const focusables = {};
+  const realFields = [];
+
   for (const f of fields) {
+    if (f.section) {
+      form.append(
+        h(
+          "div",
+          { class: "dlg-section-head" },
+          h("span", {}, f.section),
+          f.note ? h("small", {}, f.note) : null,
+        ),
+      );
+      continue;
+    }
+    realFields.push(f);
     let input;
+    let controlNode;
+    let focusTarget;
+
     if (f.type === "select") {
       input = h(
         "select",
@@ -89,12 +607,41 @@ export async function ask({ title, intro, fields = [], okText = "Save", danger =
           h("option", { value: o.value, selected: String(o.value) === String(f.value) }, o.label)
         ),
       );
+      const dd = createDlgDropdown(input, f, dlg, onCleanup);
+      controlNode = dd.node;
+      focusTarget = dd.focusEl;
+    } else if (f.type === "date") {
+      input = h("input", { name: f.name, id: `f-${f.name}`, type: "date" });
+      if (f.value != null) input.value = f.value;
+      if (f.min) input.min = f.min;
+      if (f.max) input.max = f.max;
+      const cal = createDlgCalendar(input, f, dlg, onCleanup);
+      controlNode = cal.node;
+      focusTarget = cal.focusEl;
     } else if (f.type === "textarea") {
       input = h("textarea", { name: f.name, id: `f-${f.name}`, rows: 3 }, f.value ?? "");
+      controlNode = input;
+      focusTarget = input;
     } else {
-      input = h("input", { name: f.name, id: `f-${f.name}`, type: f.type ?? "text" });
+      input = h("input", {
+        name: f.name,
+        id: `f-${f.name}`,
+        type: f.type ?? "text",
+        class: f.uppercase ? "is-upper" : "",
+      });
       if (f.value != null) input.value = f.value;
+      if (f.uppercase) {
+        input.addEventListener("input", () => {
+          const s = input.selectionStart;
+          const e = input.selectionEnd;
+          input.value = input.value.toLocaleUpperCase("en");
+          if (s != null && e != null) input.setSelectionRange(s, e);
+        });
+      }
+      controlNode = input;
+      focusTarget = input;
     }
+
     for (
       const k of [
         "required",
@@ -107,10 +654,11 @@ export async function ask({ title, intro, fields = [], okText = "Save", danger =
         "placeholder",
       ]
     ) {
-      // Only real values: required:false must NOT become required="false" (which still means required).
       if (f[k] != null && f[k] !== false) input.setAttribute(k, f[k] === true ? "" : f[k]);
     }
     inputs[f.name] = input;
+    focusables[f.name] = focusTarget;
+
     let counter = null;
     if (f.maxlength && (f.type === "textarea" || !f.type || f.type === "text")) {
       counter = h("span", { class: "field-counter" }, `${input.value.length} / ${f.maxlength}`);
@@ -121,6 +669,7 @@ export async function ask({ title, intro, fields = [], okText = "Save", danger =
       };
       input.addEventListener("input", syncCounter);
     }
+
     const presetRow = f.presets?.length
       ? h(
         "div",
@@ -142,81 +691,178 @@ export async function ask({ title, intro, fields = [], okText = "Save", danger =
         ),
       )
       : null;
+
+    const labelFor = f.type === "select" || f.type === "date"
+      ? `f-${f.name}-trigger`
+      : `f-${f.name}`;
     form.append(
       h(
         "div",
-        { class: "field" },
+        { class: `field ${f.span === 2 || f.type === "textarea" ? "is-span-2" : ""}`.trim() },
         h(
           "div",
           { class: "field-head" },
           h(
             "label",
-            { for: `f-${f.name}` },
+            { for: labelFor },
             f.label,
             f.required ? h("span", { class: "field-req", "aria-hidden": "true" }, "*") : null,
           ),
           counter,
         ),
-        input,
+        controlNode,
         presetRow,
         f.hint ? h("p", { class: "field-hint-note" }, f.hint) : null,
       ),
     );
   }
-  const err = h("p", { class: "field-error", hidden: true });
-  const dlg = h(
-    "dialog",
-    { class: `dlg ${danger ? "is-danger" : ""}`.trim() },
-    dlgHeader({
-      title,
-      eyebrow: danger ? "Security Action" : "Update Details",
-      danger,
-      kind: "form",
-      onClose: () => dlg.close("cancel"),
-    }),
+
+  // Link valid_from -> valid_to automatically so valid_to cannot precede valid_from.
+  if (inputs.valid_from && inputs.valid_to) {
+    const syncRange = () => {
+      if (inputs.valid_from.value) {
+        inputs.valid_to.min = inputs.valid_from.value;
+        if (inputs.valid_to.value && inputs.valid_to.value < inputs.valid_from.value) {
+          inputs.valid_to.value = inputs.valid_from.value;
+          inputs.valid_to.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    };
+    inputs.valid_from.addEventListener("change", syncRange);
+    syncRange();
+  }
+
+  const cancelBtn = h(
+    "button",
+    { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
+    "Cancel",
+  );
+  const backBtn = backText
+    ? h(
+      "button",
+      { class: "btn ghost dlg-back-btn", type: "button", onclick: () => dlg.close("back") },
+      backText,
+    )
+    : null;
+  const submitBtn = h(
+    "button",
+    { class: `btn ${danger ? "danger" : "primary"}`, type: "submit", form: formId },
+    h("span", {}, okText),
+  );
+
+  const bodyScroll = h(
+    "div",
+    { class: "dlg-body" },
     intro ? h("p", { class: "dlg-intro" }, intro) : null,
     form,
     err,
+  );
+  bodyScroll.addEventListener("scroll", () => {
+    dlg.dispatchEvent(new CustomEvent("dlg:close-popovers"));
+  });
+
+  dlg.append(
+    dlgHeader({
+      title,
+      eyebrow: eyebrow ?? (danger ? "Security Action" : "Update Details"),
+      danger,
+      kind: icon,
+      onClose: () => dlg.close("cancel"),
+    }),
+    bodyScroll,
     h(
       "div",
       { class: "dlg-actions" },
-      h(
-        "button",
-        { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
-        "Cancel",
-      ),
-      h(
-        "button",
-        { class: `btn ${danger ? "danger" : "primary"}`, type: "submit", form: "dlg-form-id" },
-        okText,
-      ),
+      backBtn,
+      h("div", { class: "dlg-actions-end" }, cancelBtn, submitBtn),
     ),
   );
+
   dlg.addEventListener("click", (event) => {
     if (event.target === dlg) dlg.close("cancel");
   });
-  form.id = "dlg-form-id";
-  form.addEventListener("submit", (e) => {
+
+  let submittedResult = null;
+  let busy = false;
+
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!form.reportValidity()) return;
-    // minlength is only enforced by browsers for typed input; check it ourselves (paste, autofill).
-    for (const f of fields) {
-      if (f.minlength && inputs[f.name].value.length < Number(f.minlength)) {
-        err.textContent = `${f.label} must be at least ${f.minlength} characters.`;
+    if (busy) return;
+    err.hidden = true;
+
+    for (const f of realFields) {
+      const inp = inputs[f.name];
+      const val = inp.value.trim();
+      if (f.required && !val) {
+        err.textContent = `${f.label} is required.`;
         err.hidden = false;
+        focusables[f.name]?.focus();
         return;
       }
+      if (f.minlength && val.length < Number(f.minlength)) {
+        err.textContent = `${f.label} must be at least ${f.minlength} characters.`;
+        err.hidden = false;
+        focusables[f.name]?.focus();
+        return;
+      }
+      if (f.type === "email" && val && !inp.checkValidity()) {
+        err.textContent = "Please enter a valid email address.";
+        err.hidden = false;
+        focusables[f.name]?.focus();
+        return;
+      }
+      if (f.type === "date" && val) {
+        if (inp.min && val < inp.min) {
+          err.textContent = `${f.label} cannot be earlier than ${inp.min}.`;
+          err.hidden = false;
+          focusables[f.name]?.focus();
+          return;
+        }
+        if (inp.max && val > inp.max) {
+          err.textContent = `${f.label} cannot be after ${inp.max}.`;
+          err.hidden = false;
+          focusables[f.name]?.focus();
+          return;
+        }
+      }
     }
-    err.hidden = true;
-    dlg.close("ok");
+
+    const out = {};
+    for (const f of realFields) out[f.name] = inputs[f.name].value;
+
+    if (!onSubmit) {
+      submittedResult = out;
+      dlg.close("ok");
+      return;
+    }
+
+    busy = true;
+    submitBtn.disabled = true;
+    cancelBtn.disabled = true;
+    if (backBtn) backBtn.disabled = true;
+    submitBtn.classList.add("is-busy");
+    try {
+      const res = await onSubmit(out);
+      if (res) {
+        submittedResult = res;
+        dlg.close("ok");
+      }
+    } finally {
+      busy = false;
+      submitBtn.disabled = false;
+      cancelBtn.disabled = false;
+      if (backBtn) backBtn.disabled = false;
+      submitBtn.classList.remove("is-busy");
+    }
   });
+
   const done = open(dlg);
-  inputs[fields[0]?.name]?.focus();
+  focusables[realFields[0]?.name]?.focus();
   const result = await done;
+  cleanups.forEach((fn) => fn());
+  if (result === "back") return { __back: true };
   if (result !== "ok") return null;
-  const out = {};
-  for (const f of fields) out[f.name] = inputs[f.name].value;
-  return out;
+  return submittedResult;
 }
 
 export async function confirmBox({ title, message, okText = "Confirm", danger = false }) {
@@ -230,20 +876,24 @@ export async function confirmBox({ title, message, okText = "Confirm", danger = 
       kind: "confirm",
       onClose: () => dlg.close("cancel"),
     }),
-    h("p", { class: "dlg-message" }, message),
+    h("div", { class: "dlg-body" }, h("p", { class: "dlg-message" }, message)),
     h(
       "div",
       { class: "dlg-actions" },
       h(
-        "button",
-        { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
-        "Cancel",
+        "div",
+        { class: "dlg-actions-end" },
+        h(
+          "button",
+          { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
+          "Cancel",
+        ),
+        h("button", {
+          class: `btn ${danger ? "danger" : "primary"}`,
+          type: "button",
+          onclick: () => dlg.close("ok"),
+        }, okText),
       ),
-      h("button", {
-        class: `btn ${danger ? "danger" : "primary"}`,
-        type: "button",
-        onclick: () => dlg.close("ok"),
-      }, okText),
     ),
   );
   dlg.addEventListener("click", (event) => {
@@ -312,20 +962,23 @@ export async function pickMany({ title, intro, options, selected = [], okText = 
       kind: "pick",
       onClose: () => dlg.close("cancel"),
     }),
-    intro ? h("p", { class: "dlg-intro" }, intro) : null,
-    list,
+    h("div", { class: "dlg-body" }, intro ? h("p", { class: "dlg-intro" }, intro) : null, list),
     h(
       "div",
       { class: "dlg-actions" },
       h(
-        "button",
-        { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
-        "Cancel",
-      ),
-      h(
-        "button",
-        { class: "btn primary", type: "button", onclick: () => dlg.close("ok") },
-        okText,
+        "div",
+        { class: "dlg-actions-end" },
+        h(
+          "button",
+          { class: "btn ghost", type: "button", onclick: () => dlg.close("cancel") },
+          "Cancel",
+        ),
+        h(
+          "button",
+          { class: "btn primary", type: "button", onclick: () => dlg.close("ok") },
+          okText,
+        ),
       ),
     ),
   );
