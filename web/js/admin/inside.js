@@ -1,3 +1,4 @@
+import { paginateTableRows } from "./table-pagination.js";
 import { insideNote } from "./dashboard-calc.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import { fetchAllRows, fmtTime, h, liveRefresh } from "./util.js";
@@ -143,7 +144,7 @@ export async function render(root, ctx) {
       for (const button of tabs.children) {
         button.setAttribute("aria-pressed", String(button === tab));
       }
-      applyFilters();
+      applyFilters(true);
     });
     tabs.append(tab);
   }
@@ -210,17 +211,24 @@ export async function render(root, ctx) {
     }
   }
 
-  function applyFilters() {
+  const pagination = { page: 0 };
+  function applyFilters(reset = false) {
+    if (reset) pagination.page = 0;
     const term = search.value.trim().toLocaleLowerCase();
     const selectedGate = gateSelect.value;
     let matches = 0;
+    const matching = [];
     for (const row of box.querySelectorAll("tbody tr")) {
       const catOk = category === "all" || row.dataset.category === category;
       const gateOk = !selectedGate || row.dataset.gate === selectedGate;
       const termOk = !term || row.dataset.search.includes(term);
       row.hidden = !(catOk && gateOk && termOk);
-      if (!row.hidden) matches++;
+      if (!row.hidden) {
+        matches++;
+        matching.push(row);
+      }
     }
+    paginateTableRows(box.querySelector("table"), matching, pagination, "Inside Now");
     const summaryEl = box.querySelector(".ap-table-summary");
     if (summaryEl) {
       summaryEl.textContent = matches === rows.length
@@ -445,10 +453,10 @@ export async function render(root, ctx) {
     await load();
     refreshBtn.removeAttribute("aria-busy");
   });
-  search.addEventListener("input", applyFilters);
+  search.addEventListener("input", () => applyFilters(true));
   gateSelect.addEventListener("change", () => {
     syncTabCounts();
-    applyFilters();
+    applyFilters(true);
   });
 
   await load();

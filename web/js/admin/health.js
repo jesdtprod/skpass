@@ -1,38 +1,120 @@
+import { TABLE_PAGE_SIZE, tablePage, tablePager } from "./table-pagination.js";
+import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import { fmtTime, h, liveRefresh } from "./util.js";
 
 const DAY = 864e5;
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
+
+const ICON_REFRESH =
+  "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
+const ICON_LIST = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
+const ICON_SHIELD_OK = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
+const ICON_CHEVRON = "m6 9 6 6 6-6";
+
+function svgIcon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [k, v] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(k, v);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+const two = (n) => (n == null ? "—" : String(n).padStart(2, "0"));
+function kpi(tone, label, value, note, noteHl, fill, title = "") {
+  return h(
+    "div",
+    { class: `ap-kpi ${tone}`, title: title || null },
+    h("div", { class: "k" }, label),
+    h(
+      "div",
+      { class: "v" },
+      h("b", {}, value),
+      h("span", { class: noteHl ? "hl" : "" }, note),
+    ),
+    h("div", { class: "bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, fill))}%` })),
+  );
+}
 
 async function count(q) {
   const { count: n, error } = await q;
   return error ? null : n ?? 0;
 }
 
-const card = (n, label, hint, warn = false) =>
-  h(
-    "div",
-    { class: `stat ${warn ? "warn" : ""}`, title: hint },
-    h("div", { class: "n" }, n === null ? "?" : String(n)),
-    h("div", { class: "l" }, label),
-  );
-
 export async function render(root, ctx) {
+  root.classList.add("approvals-view", "vehicles-view", "health-view");
   const sb = ctx.sb;
-  root.append(
-    h("h1", {}, "System health"),
-    h("p", { class: "sub" }, "What went wrong recently, and how the offline scanners are doing."),
+  const pill = h("span", { class: "ap-pill clear" }, "Checking…");
+  const refreshBtn = h(
+    "button",
+    { class: "ap-btn", type: "button" },
+    svgIcon(ICON_REFRESH),
+    "Refresh",
+  );
+  const logsLink = h(
+    "a",
+    { class: "ap-btn", href: "#/logs" },
+    svgIcon(ICON_LIST),
+    "View Logs",
+  );
+  const kpis = h("div", { class: "ap-kpis hl-kpis" }, ...kpiStripSkeleton(5).children);
+  const errorsBox = h(
+    "div",
+    {},
+    tableSkeleton({ cols: ["120px", "90px", "260px", "120px"], rows: 5 }),
   );
 
-  const stats = h("div", { class: "stats" });
-  root.append(stats);
-  await loadStats(sb, stats);
-  const live = liveRefresh(() => loadStats(sb, stats));
-  await renderErrors(root, ctx);
-  return live.stop;
+  root.append(
+    h(
+      "header",
+      { class: "ap-head" },
+      h(
+        "div",
+        {},
+        h("div", { class: "ap-title" }, h("h1", {}, "System Health"), pill),
+        h(
+          "p",
+          { class: "ap-sub" },
+          "Live diagnostic counters, offline scanner sync activity, and recent browser error reports.",
+        ),
+      ),
+      h("div", { class: "ap-actions" }, refreshBtn, logsLink),
+    ),
+    kpis,
+    errorsBox,
+  );
+
+  const errorState = { page: 0, latest: 0 };
+  const loadAll = async () => {
+    await Promise.all([loadStats(sb, kpis, pill), renderErrors(errorsBox, ctx, errorState)]);
+  };
+
+  refreshBtn.addEventListener("click", async () => {
+    refreshBtn.setAttribute("aria-busy", "true");
+    await loadAll();
+    refreshBtn.removeAttribute("aria-busy");
+  });
+
+  await loadAll();
+  const live = liveRefresh(() => loadStats(sb, kpis, pill));
+  return () => {
+    ++errorState.latest;
+    live.stop();
+  };
 }
 
-/** The counters. Refreshed on live events; the error list below is left as it is. */
-async function loadStats(sb, stats) {
+/** The counters. Refreshed on live events; the error list below stays expanded while reading. */
+async function loadStats(sb, kpis, pill) {
   const [errors24, errors7, offline7, denied24, warnings24] = await Promise.all([
     count(
       sb.from("client_errors").select("id", { count: "exact", head: true }).gte(
@@ -64,93 +146,182 @@ async function loadStats(sb, stats) {
     ),
   ]);
 
-  stats.replaceChildren(
-    card(
-      errors24,
-      "App errors (24 h)",
+  const hasIssues = (errors24 ?? 0) > 0;
+  pill.textContent = hasIssues
+    ? `${errors24} Error${errors24 === 1 ? "" : "s"} (24h)`
+    : "Systems Nominal";
+  pill.classList.toggle("clear", !hasIssues);
+
+  kpis.replaceChildren(
+    kpi(
+      errors24 ? "bad" : "",
+      "App errors (24h)",
+      two(errors24),
+      errors24 ? "Investigate below" : "None reported",
+      Boolean(errors24),
+      errors24 ? Math.min(100, errors24 * 10) : 0,
       "Unexpected browser errors reported by the apps",
-      errors24 > 0,
     ),
-    card(errors7, "App errors (7 days)", "", false),
-    card(
-      offline7,
-      "Offline scans synced (7 days)",
+    kpi(
+      errors7 ? "warn" : "info",
+      "App errors (7d)",
+      two(errors7),
+      errors7 ? "Past 7 days total" : "Clean week",
+      false,
+      errors7 ? Math.min(100, errors7 * 5) : 0,
+    ),
+    kpi(
+      "info",
+      "Offline synced (7d)",
+      two(offline7),
+      offline7 ? "Queued guard scans" : "All live scans",
+      Boolean(offline7),
+      offline7 ? Math.min(100, offline7 * 4) : 0,
       "Scans recorded by guards while offline, sent later",
     ),
-    card(
-      denied24,
-      "Denied scans (24 h)",
-      "Blocked, expired, unregistered or unapproved QR codes",
+    kpi(
+      denied24 ? "warn" : "info",
+      "Denied scans (24h)",
+      two(denied24),
+      denied24 ? "Blocked or invalid QR" : "None denied",
       false,
+      denied24 ? Math.min(100, denied24 * 8) : 0,
+      "Blocked, expired, unregistered or unapproved QR codes",
     ),
-    card(warnings24, "Gate warnings (24 h)", "Double entries / exits and similar", false),
+    kpi(
+      warnings24 ? "warn" : "",
+      "Gate warnings (24h)",
+      two(warnings24),
+      warnings24 ? "Duplicate / entry flags" : "No warnings",
+      false,
+      warnings24 ? Math.min(100, warnings24 * 8) : 0,
+      "Double entries / exits and similar",
+    ),
   );
 }
 
-async function renderErrors(root, ctx) {
+async function renderErrors(box, ctx, state) {
   const sb = ctx.sb;
+  async function load() {
+    const request = ++state.latest;
 
-  const { data, error } = await sb.from("client_errors")
-    .select("id,app,message,stack,url,user_agent,count,created_at")
-    .order("created_at", { ascending: false }).limit(50);
+    const { data, count, error } = await sb.from("client_errors")
+      .select("id,app,message,stack,url,user_agent,count,created_at", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id")
+      .range(state.page * TABLE_PAGE_SIZE, (state.page + 1) * TABLE_PAGE_SIZE - 1);
+    if (request !== state.latest) return;
 
-  root.append(h("h2", {}, "Recent app errors"));
-  if (error) {
-    root.append(h("div", { class: "alert error" }, "Could not load the error list."));
-    return;
-  }
-  if (!data.length) {
-    root.append(h("div", { class: "panel empty" }, "No errors have been reported. 🎉"));
-    return;
-  }
-
-  const tbody = h("tbody");
-  for (const e of data) {
-    const row = h(
-      "tr",
-      { class: "click", tabindex: 0 },
-      h("td", {}, fmtTime(e.created_at, ctx.tz)),
-      h("td", {}, h("span", { class: "st off" }, e.app)),
-      h("td", {}, e.message),
-      h("td", {}, shortUa(e.user_agent)),
-    );
-    const detail = h(
-      "tr",
-      { hidden: true },
-      h(
-        "td",
-        { colspan: 4 },
+    if (error) {
+      return box.replaceChildren(
+        h("div", { class: "alert error" }, "Could not load the error list."),
+      );
+    }
+    const total = count ?? data.length;
+    const current = tablePage(state.page, total);
+    if (current.page !== state.page) {
+      state.page = current.page;
+      return load();
+    }
+    if (!data.length) {
+      return box.replaceChildren(
         h(
-          "pre",
-          { class: "small", style: "white-space:pre-wrap;margin:0" },
-          [e.url ?? "", "", e.stack ?? "(no stack)"].join("\n"),
+          "div",
+          { class: "ap-empty-card" },
+          h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_SHIELD_OK)),
+          h("strong", {}, "No app errors reported"),
+          h(
+            "p",
+            {},
+            "All client applications are running cleanly with zero logged browser errors.",
+          ),
+        ),
+      );
+    }
+
+    const tbody = h("tbody");
+    for (const e of data) {
+      const chev = h("span", { class: "hl-chev", "aria-hidden": "true" }, svgIcon(ICON_CHEVRON));
+      const row = h(
+        "tr",
+        { class: "vh-row hl-row", tabindex: 0, "aria-expanded": "false" },
+        h("td", { class: "ap-submitted", "data-label": "Time" }, fmtTime(e.created_at, ctx.tz)),
+        h("td", { "data-label": "App" }, h("span", { class: "st off" }, e.app)),
+        h("td", { class: "hl-msg", "data-label": "Error" }, e.message),
+        h("td", { "data-label": "Device" }, shortUa(e.user_agent)),
+        h("td", { "data-label": "Details" }, h("div", { class: "row-actions" }, chev)),
+      );
+      const detail = h(
+        "tr",
+        { class: "hl-detail-row", hidden: true },
+        h(
+          "td",
+          { colspan: 5 },
+          h(
+            "pre",
+            { class: "hl-stack" },
+            [e.url ?? "", "", e.stack ?? "(no stack)"].join("\n").trim(),
+          ),
+        ),
+      );
+      const toggle = () => {
+        const open = detail.hidden;
+        detail.hidden = !open;
+        row.setAttribute("aria-expanded", String(open));
+        row.classList.toggle("is-open", open);
+      };
+      row.addEventListener("click", toggle);
+      row.addEventListener("keydown", (ev) => ev.key === "Enter" && toggle());
+      tbody.append(row, detail);
+    }
+    box.replaceChildren(
+      h(
+        "div",
+        { class: "tablewrap" },
+        h(
+          "div",
+          { class: "ap-table-bar" },
+          h("span", { class: "ap-table-summary" }, `Recent app errors (${total})`),
+          h("span", { class: "vh-range-meta" }, "Select a row to inspect stack trace"),
+        ),
+        h(
+          "div",
+          { class: "ap-table-scroll" },
+          h(
+            "table",
+            { class: "data ap-table hl-table", "aria-label": "Recent app errors" },
+            h(
+              "thead",
+              {},
+              h(
+                "tr",
+                {},
+                ["Time", "App", "Error", "Device", ""].map((x) =>
+                  h("th", { scope: "col", class: x === "Time" ? "ap-submitted" : "" }, x)
+                ),
+              ),
+            ),
+            tbody,
+          ),
         ),
       ),
-    );
-    const toggle = () => {
-      detail.hidden = !detail.hidden;
-    };
-    row.addEventListener("click", toggle);
-    row.addEventListener("keydown", (ev) => ev.key === "Enter" && toggle());
-    tbody.append(row, detail);
-  }
-  root.append(
-    h(
-      "div",
-      { class: "tablewrap" },
+      tablePager({
+        page: state.page,
+        total,
+        label: "App Errors",
+        onPage: (next) => {
+          state.page = next;
+          return load();
+        },
+      }),
       h(
-        "table",
-        { class: "data" },
-        h("thead", {}, h("tr", {}, ["Time", "App", "Error", "Device"].map((x) => h("th", {}, x)))),
-        tbody,
+        "p",
+        { class: "hl-footnote" },
+        "Tokens, emails, and long numbers are stripped before storage. Identical errors from one device are recorded at most 3 times per hour.",
       ),
-    ),
-    h(
-      "p",
-      { class: "muted small" },
-      "Click a row for details. Tokens, emails and long numbers are removed before anything is stored. The same error from one device is stored at most 3 times an hour.",
-    ),
-  );
+    );
+  }
+  await load();
+  return () => ++state.latest;
 }
 
 /** "Mozilla/5.0 (Linux; Android 14; ...) Chrome/126" -> "Android · Chrome" */

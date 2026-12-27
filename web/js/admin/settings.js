@@ -1,48 +1,101 @@
+import { bone } from "./skeleton.js";
 import { attempt, h, toast } from "./util.js";
 
-// key -> how to edit/validate it. Values are stored as JSON in settings.value.
-const DEFS = [
-  { key: "org_name", label: "Organisation name", kind: "text", max: 100 },
+const ICON_RESET =
+  "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
+const ICON_SAVE =
+  "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2ZM17 21v-8H7v8M7 3v5h8";
+const ICON_CHEVRON = "m6 9 6 6 6-6";
+
+function svgIcon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [k, v] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(k, v);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+// Grouped definitions: key -> how to edit/validate it. Values are stored as JSON in settings.value.
+const GROUPS = [
   {
-    key: "timezone",
-    label: "Time zone",
-    kind: "tz",
-    hint: "Used for validity dates and daily totals, e.g. Asia/Manila.",
+    title: "General & Identity",
+    sub: "Organization branding and reference time zone for daily totals.",
+    fields: [
+      { key: "org_name", label: "Organisation name", kind: "text", max: 100 },
+      {
+        key: "timezone",
+        label: "Time zone",
+        kind: "tz",
+        hint: "Used for validity dates and daily totals, e.g. Asia/Manila.",
+      },
+    ],
   },
   {
-    key: "cooldown_seconds",
-    label: "Duplicate-scan cooldown (seconds)",
-    kind: "int",
-    min: 0,
-    max: 60,
-    hint: "A second scan of the same vehicle within this time is ignored.",
+    title: "Gate Scanning & Security",
+    sub: "Duplicate scan prevention and anti-passback rules at checkpoints.",
+    fields: [
+      {
+        key: "cooldown_seconds",
+        label: "Duplicate-scan cooldown (seconds)",
+        kind: "int",
+        min: 0,
+        max: 60,
+        hint: "A second scan of the same vehicle within this time is ignored.",
+      },
+      {
+        key: "anti_passback_mode",
+        label: "Double entry / exit",
+        kind: "select",
+        options: [["warn", "Warn (record it, flag it)"], ["block", "Block (refuse the scan)"]],
+        hint: "Applies to entry-only and exit-only gates.",
+      },
+    ],
   },
   {
-    key: "anti_passback_mode",
-    label: "Double entry / exit",
-    kind: "select",
-    options: [["warn", "Warn (record it, flag it)"], ["block", "Block (refuse the scan)"]],
-    hint: "Applies to entry-only and exit-only gates.",
-  },
-  { key: "visitor_max_days", label: "Longest visitor pass (days)", kind: "int", min: 1, max: 365 },
-  {
-    key: "offline_max_age_hours",
-    label: "Offline scan age limit (hours)",
-    kind: "int",
-    min: 1,
-    max: 168,
-    hint:
-      "Scans saved on a phone while offline keep their real time if they sync within this limit. Older ones are recorded with the sync time instead.",
-  },
-  {
-    key: "log_retention_days",
-    label: "Log retention (days)",
-    kind: "int",
-    min: 30,
-    max: 3650,
-    hint: "Recorded for policy. Automatic deletion is not enabled yet.",
+    title: "Passes, Offline Sync & Retention",
+    sub: "Visitor pass limits, offline scanner tolerances, and log retention policy.",
+    wide: true,
+    fields: [
+      {
+        key: "visitor_max_days",
+        label: "Longest visitor pass (days)",
+        kind: "int",
+        min: 1,
+        max: 365,
+      },
+      {
+        key: "offline_max_age_hours",
+        label: "Offline scan age limit (hours)",
+        kind: "int",
+        min: 1,
+        max: 168,
+        hint:
+          "Scans saved offline keep their real timestamp if synced within this limit; older ones use sync time.",
+      },
+      {
+        key: "log_retention_days",
+        label: "Log retention (days)",
+        kind: "int",
+        min: 30,
+        max: 3650,
+        hint: "Recorded for policy. Automatic deletion is not enabled yet.",
+      },
+    ],
   },
 ];
+
+const DEFS = GROUPS.flatMap((g) => g.fields);
 
 function validTz(tz) {
   try {
@@ -53,52 +106,164 @@ function validTz(tz) {
   }
 }
 
-export async function render(root, ctx) {
-  root.append(
-    h("h1", {}, "Settings"),
-    h("p", { class: "sub" }, "System-wide rules. Changes apply immediately."),
-  );
-  const { data, error } = await ctx.sb.from("settings").select("key,value");
-  if (error) return root.append(h("div", { class: "alert error" }, "Could not load settings."));
-  const cur = Object.fromEntries(data.map((r) => [r.key, r.value]));
+function settingsSkeleton() {
+  const card = () =>
+    h(
+      "div",
+      { class: "set-card" },
+      bone("160px", "16px", 5),
+      bone("260px", "12px", 4),
+      bone("100%", "44px", 11),
+      bone("100%", "44px", 11),
+    );
+  return h("div", { class: "set-grid" }, card(), card());
+}
 
-  const form = h("form", { class: "card", novalidate: true });
-  const inputs = {};
-  for (const d of DEFS) {
-    let input;
-    if (d.kind === "select") {
-      input = h(
-        "select",
-        { id: `s-${d.key}` },
-        d.options.map(([v, l]) => h("option", { value: v, selected: cur[d.key] === v }, l)),
-      );
-    } else {
-      input = h("input", { id: `s-${d.key}`, type: d.kind === "int" ? "number" : "text" });
-      input.value = cur[d.key] ?? "";
-      if (d.kind === "int") {
-        input.min = d.min;
-        input.max = d.max;
-        input.step = 1;
-      }
-      if (d.max && d.kind === "text") input.maxLength = d.max;
-    }
-    inputs[d.key] = input;
-    form.append(
+export async function render(root, ctx) {
+  root.classList.add("approvals-view", "vehicles-view", "settings-view");
+
+  const pill = h("span", { class: "ap-pill clear" }, "Loading…");
+  const resetBtn = h(
+    "button",
+    { class: "ap-btn", type: "button", disabled: true },
+    svgIcon(ICON_RESET),
+    "Reset",
+  );
+  const saveBtn = h(
+    "button",
+    { class: "ap-btn primary", type: "submit", form: "sk-settings-form", disabled: true },
+    svgIcon(ICON_SAVE),
+    "Save Settings",
+  );
+
+  const body = h("div", {}, settingsSkeleton());
+
+  root.append(
+    h(
+      "header",
+      { class: "ap-head" },
       h(
         "div",
-        { class: "field" },
-        h("label", { for: `s-${d.key}` }, d.label),
-        input,
-        d.hint ? h("p", { class: "muted small" }, d.hint) : null,
+        {},
+        h("div", { class: "ap-title" }, h("h1", {}, "Settings"), pill),
+        h(
+          "p",
+          { class: "ap-sub" },
+          "System-wide rules for gate scanning, pass validity, offline sync, and retention. Changes apply immediately.",
+        ),
+      ),
+      h("div", { class: "ap-actions" }, resetBtn, saveBtn),
+    ),
+    body,
+  );
+
+  const { data, error } = await ctx.sb.from("settings").select("key,value");
+  if (error) {
+    pill.textContent = "Unavailable";
+    pill.classList.remove("clear");
+    return body.replaceChildren(
+      h("div", { class: "alert error" }, "Could not load settings."),
+    );
+  }
+  const cur = Object.fromEntries(data.map((r) => [r.key, r.value]));
+
+  const form = h("form", { id: "sk-settings-form", class: "set-form", novalidate: true });
+  const grid = h("div", { class: "set-grid" });
+  const inputs = {};
+
+  function isDirty() {
+    for (const d of DEFS) {
+      const raw = inputs[d.key].value.trim();
+      const val = d.kind === "int" && raw !== "" ? Number(raw) : raw;
+      if (JSON.stringify(val) !== JSON.stringify(cur[d.key])) return true;
+    }
+    return false;
+  }
+
+  function syncDirty() {
+    const dirty = isDirty();
+    resetBtn.disabled = !dirty;
+    saveBtn.disabled = !dirty;
+    pill.textContent = dirty ? "Unsaved Changes" : "All Changes Saved";
+    pill.classList.toggle("clear", !dirty);
+  }
+
+  for (const group of GROUPS) {
+    const fieldsWrap = h("div", { class: `set-fields ${group.wide ? "is-three" : ""}`.trim() });
+    for (const d of group.fields) {
+      let control;
+      if (d.kind === "select") {
+        const select = h(
+          "select",
+          { id: `s-${d.key}`, class: "vh-select set-select" },
+          d.options.map(([v, l]) => h("option", { value: v, selected: cur[d.key] === v }, l)),
+        );
+        inputs[d.key] = select;
+        control = h(
+          "div",
+          { class: "vh-select-wrap set-select-wrap" },
+          select,
+          svgIcon(ICON_CHEVRON),
+        );
+      } else {
+        const input = h("input", {
+          id: `s-${d.key}`,
+          class: "set-input",
+          type: d.kind === "int" ? "number" : "text",
+        });
+        input.value = cur[d.key] ?? "";
+        if (d.kind === "int") {
+          input.min = d.min;
+          input.max = d.max;
+          input.step = 1;
+        }
+        if (d.max && d.kind === "text") input.maxLength = d.max;
+        inputs[d.key] = input;
+        control = input;
+      }
+      inputs[d.key].addEventListener("input", syncDirty);
+      inputs[d.key].addEventListener("change", syncDirty);
+      fieldsWrap.append(
+        h(
+          "div",
+          { class: "set-field" },
+          h("label", { for: `s-${d.key}` }, d.label),
+          control,
+          d.hint ? h("p", { class: "set-hint" }, d.hint) : null,
+        ),
+      );
+    }
+    grid.append(
+      h(
+        "section",
+        { class: `set-card ${group.wide ? "is-wide" : ""}`.trim() },
+        h(
+          "div",
+          { class: "set-card-head" },
+          h("h2", {}, group.title),
+          h("p", {}, group.sub),
+        ),
+        fieldsWrap,
       ),
     );
   }
-  const err = h("p", { class: "field-error", hidden: true });
-  form.append(err, h("button", { class: "btn", type: "submit" }, "Save settings"));
-  root.append(h("div", { style: "max-width:520px" }, form));
+
+  const err = h("div", { class: "set-error", role: "alert", hidden: true });
+  form.append(err, grid);
+  body.replaceChildren(form);
+  syncDirty();
+
+  resetBtn.addEventListener("click", () => {
+    err.hidden = true;
+    for (const d of DEFS) {
+      inputs[d.key].value = cur[d.key] ?? "";
+    }
+    syncDirty();
+  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (saveBtn.disabled) return;
     err.hidden = true;
     const changes = [];
     for (const d of DEFS) {
@@ -109,29 +274,41 @@ export async function render(root, ctx) {
         if (!Number.isInteger(val) || val < d.min || val > d.max) {
           err.textContent = `${d.label} must be a whole number from ${d.min} to ${d.max}.`;
           err.hidden = false;
+          inputs[d.key].focus();
           return;
         }
       } else if (d.kind === "tz" && !validTz(raw)) {
         err.textContent = "That is not a valid time zone (try Asia/Manila).";
         err.hidden = false;
+        inputs[d.key].focus();
         return;
       } else if (d.kind === "text" && !raw) {
         err.textContent = `${d.label} cannot be empty.`;
         err.hidden = false;
+        inputs[d.key].focus();
         return;
       }
       if (JSON.stringify(val) !== JSON.stringify(cur[d.key])) changes.push([d.key, val]);
     }
     if (!changes.length) return toast("Nothing changed.");
-    let ok = true;
-    for (const [key, value] of changes) {
-      const r = await attempt(() => ctx.sb.from("settings").update({ value }).eq("key", key));
-      if (!r) ok = false;
-      else cur[key] = value;
-    }
-    if (ok) {
-      toast("Settings saved.");
-      if (changes.some(([k]) => k === "timezone")) ctx.tz = cur.timezone;
+
+    saveBtn.disabled = true;
+    resetBtn.disabled = true;
+    saveBtn.setAttribute("aria-busy", "true");
+    try {
+      let ok = true;
+      for (const [key, value] of changes) {
+        const r = await attempt(() => ctx.sb.from("settings").update({ value }).eq("key", key));
+        if (!r) ok = false;
+        else cur[key] = value;
+      }
+      if (ok) {
+        toast("Settings saved.");
+        if (changes.some(([k]) => k === "timezone")) ctx.tz = cur.timezone;
+      }
+    } finally {
+      saveBtn.removeAttribute("aria-busy");
+      syncDirty();
     }
   });
 }

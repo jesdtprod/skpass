@@ -1,3 +1,4 @@
+import { paginateTableRows } from "./table-pagination.js";
 import { approvalMetrics, localParts } from "./dashboard-calc.js";
 import { confirmBox } from "./dialog.js";
 import { notifyDecision } from "./notify-owner.js";
@@ -163,7 +164,7 @@ export async function render(root, ctx) {
       for (const button of tabs.children) {
         button.setAttribute("aria-pressed", String(button === tab));
       }
-      applyFilters();
+      applyFilters(true);
     });
     tabs.append(tab);
   }
@@ -193,14 +194,21 @@ export async function render(root, ctx) {
       el.hidden = queue.length === 0;
     }
   }
-  function applyFilters() {
+  const pagination = { page: 0 };
+  function applyFilters(reset = false) {
+    if (reset) pagination.page = 0;
     const term = search.value.trim().toLocaleLowerCase();
     let matches = 0;
+    const matching = [];
     for (const row of box.querySelectorAll("tbody tr")) {
       row.hidden = !(category === "all" || row.dataset.category === category) ||
         !row.dataset.search.includes(term);
-      if (!row.hidden) matches++;
+      if (!row.hidden) {
+        matches++;
+        matching.push(row);
+      }
     }
+    paginateTableRows(box.querySelector("table"), matching, pagination, "Approvals");
     const summaryEl = box.querySelector(".ap-table-summary");
     if (summaryEl) {
       summaryEl.textContent = matches === queue.length
@@ -211,7 +219,7 @@ export async function render(root, ctx) {
     const tableWrap = box.querySelector(".tablewrap");
     if (tableWrap) tableWrap.hidden = matches === 0 && queue.length > 0;
   }
-  search.addEventListener("input", applyFilters);
+  search.addEventListener("input", () => applyFilters(true));
   let queue = [];
   let approving = false; // "Approve All" is running
   let latest = 0;

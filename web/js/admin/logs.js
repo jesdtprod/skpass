@@ -1,15 +1,48 @@
+import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 import { movementResult } from "./dashboard-calc.js";
 import { renderIncidents } from "./incidents.js";
 import { tableSkeleton } from "./skeleton.js";
 import { addDays, downloadText, fmtTime, h, safeTerm, toast, toCsv, todayLocal } from "./util.js";
 
-const PAGE = 50;
 const EXPORT_PAGE = 1000;
 const EXPORT_MAX = 10000;
 const SELECT =
   "id,direction,result,warning,missing_exit,scanned_at,vehicles!inner(plate,owner_name,category),gates(name),profiles:scanned_by(full_name)";
 
+const ICON_REFRESH =
+  "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
+const ICON_DOWNLOAD = "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3";
+const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
+const ICON_CHEVRON = "m6 9 6 6 6-6";
+const ICON_LIST = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
+
+const CATEGORY_LABELS = {
+  employee: "Employee",
+  official: "Official",
+  visitor: "Visitor",
+};
+
+function svgIcon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [k, v] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(k, v);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
 export async function render(root, ctx) {
+  root.classList.add("approvals-view", "vehicles-view", "logs-view");
   const today = todayLocal();
   const f = {
     from: addDays(today, -6),
@@ -24,63 +57,106 @@ export async function render(root, ctx) {
   const { data: gates } = await ctx.sb.from("gates").select("id,name").order("name");
   const sel = (opts) => opts.map(([v, l]) => h("option", { value: v }, l));
   const el = {
-    from: h("input", { type: "date", value: f.from }),
-    to: h("input", { type: "date", value: f.to }),
-    gate: h("select", {}, sel([["", "All gates"], ...(gates ?? []).map((g) => [g.id, g.name])])),
-    direction: h("select", {}, sel([["", "In & out"], ["IN", "IN only"], ["OUT", "OUT only"]])),
+    from: h("input", { class: "lg-date", type: "date", value: f.from, "aria-label": "From date" }),
+    to: h("input", { class: "lg-date", type: "date", value: f.to, "aria-label": "To date" }),
+    gate: h(
+      "select",
+      { class: "vh-select", "aria-label": "Filter by gate" },
+      sel([["", "All Gates"], ...(gates ?? []).map((g) => [g.id, g.name])]),
+    ),
+    direction: h(
+      "select",
+      { class: "vh-select", "aria-label": "Filter by direction" },
+      sel([["", "In & Out"], ["IN", "IN only"], ["OUT", "OUT only"]]),
+    ),
     result: h(
       "select",
-      {},
-      sel([["", "All results"], ["ok", "OK"], ["warning", "Warnings"], [
+      { class: "vh-select", "aria-label": "Filter by result" },
+      sel([["", "All Results"], ["ok", "OK"], ["warning", "Warnings"], [
         "missing_exit",
         "No exit scan",
       ]]),
     ),
-    plate: h("input", { type: "search", placeholder: "Plate", "aria-label": "Plate" }),
+    plate: h("input", {
+      type: "search",
+      placeholder: "Search by plate number...",
+      "aria-label": "Search plate",
+    }),
   };
+
+  const headerPill = h("span", { class: "ap-pill clear" }, "Loading…");
+  const refreshBtn = h(
+    "button",
+    { class: "ap-btn", type: "button" },
+    svgIcon(ICON_REFRESH),
+    "Refresh",
+  );
+  const exportBtn = h(
+    "button",
+    { class: "ap-btn primary", type: "button", onclick: exportCsv },
+    svgIcon(ICON_DOWNLOAD),
+    "Export CSV",
+  );
+
   const box = h(
     "div",
     {},
     tableSkeleton({
-      cols: ["110px", "90px", "60px", "65px", "85px", "75px", "130px", "110px"],
+      cols: ["115px", "95px", "130px", "80px", "65px", "85px", "105px", "105px"],
       rows: 8,
     }),
   );
-  const note = h("p", { class: "muted small" });
+  const note = h("p", { class: "lg-export-note", hidden: true });
 
-  const field = (label, input) => h("div", { class: "field" }, h("label", {}, label), input);
-  const movements = h("div", {});
-  const incidents = h("div", { hidden: true });
-  const TABS = [["movements", "Movements"], ["incidents", "Offline incidents"]];
+  const selectWrap = (selectEl) =>
+    h("div", { class: "vh-select-wrap" }, selectEl, svgIcon(ICON_CHEVRON));
+  const dateField = (label, input) =>
+    h("label", { class: "lg-date-field" }, h("span", {}, label), input);
+
+  const movements = h("div", { class: "lg-pane" });
+  const incidents = h("div", { class: "lg-pane", hidden: true });
+  const TABS = [["movements", "Movements"], ["incidents", "Offline Incidents"]];
   const tabs = h(
     "div",
-    { class: "log-tabs", role: "group", "aria-label": "Kind of log" },
+    { class: "ap-filter-tabs", role: "group", "aria-label": "Kind of log" },
     TABS.map(([id, label]) =>
       h("button", { type: "button", "data-tab": id, onclick: () => pickTab(id) }, label)
     ),
   );
+
+  const searchWrap = h("div", { class: "ap-search" }, svgIcon(ICON_SEARCH), el.plate);
+
   root.append(
-    h("h1", {}, "Logs"),
     h(
-      "p",
-      { class: "sub" },
-      "Movements and offline incidents, newest first. Dates use this device's local time.",
+      "header",
+      { class: "ap-head" },
+      h(
+        "div",
+        {},
+        h("div", { class: "ap-title" }, h("h1", {}, "Logs"), headerPill),
+        h(
+          "p",
+          { class: "ap-sub" },
+          "Gate movements and offline incidents, newest first. Dates use this device's local time.",
+        ),
+      ),
+      h("div", { class: "ap-actions" }, refreshBtn, exportBtn),
     ),
-    tabs,
+    h("div", { class: "lg-tab-row" }, tabs),
     movements,
     incidents,
   );
+
   movements.append(
     h(
       "div",
-      { class: "toolbar" },
-      field("From", el.from),
-      field("To", el.to),
-      field("Gate", el.gate),
-      field("Direction", el.direction),
-      field("Result", el.result),
-      field("Plate", el.plate),
-      h("button", { class: "btn", type: "button", onclick: exportCsv }, "Export CSV"),
+      { class: "ap-filterbar lg-filterbar" },
+      searchWrap,
+      dateField("From", el.from),
+      dateField("To", el.to),
+      selectWrap(el.gate),
+      selectWrap(el.direction),
+      selectWrap(el.result),
     ),
     note,
     box,
@@ -88,7 +164,7 @@ export async function render(root, ctx) {
 
   function query(count = false) {
     let q = ctx.sb.from("gate_logs").select(SELECT, count ? { count: "exact" } : undefined)
-      .order("scanned_at", { ascending: false });
+      .order("scanned_at", { ascending: false }).order("id");
     if (f.from) q = q.gte("scanned_at", new Date(`${f.from}T00:00:00`).toISOString());
     if (f.to) q = q.lt("scanned_at", new Date(`${addDays(f.to, 1)}T00:00:00`).toISOString());
     if (f.gate) q = q.eq("gate_id", f.gate);
@@ -101,16 +177,42 @@ export async function render(root, ctx) {
   }
 
   const gateOf = (r) => r.gates?.name ?? "(removed gate)";
-  const pill = (r) => h("span", { class: `st ${r.direction}` }, r.direction);
+  const dirPill = (r) => h("span", { class: `st ${r.direction}` }, r.direction);
 
+  let latest = 0;
+  let activeTab = "movements";
+  let lastCount = 0;
   async function load() {
+    const req = ++latest;
     const { data, count, error } = await query(true).range(f.page * PAGE, f.page * PAGE + PAGE - 1);
+    if (req !== latest) return;
     if (error) {
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load logs."));
     }
+    const total = count ?? data.length;
+    const current = tablePage(f.page, total);
+    if (current.page !== f.page) {
+      f.page = current.page;
+      return load();
+    }
+    lastCount = total;
+    if (activeTab === "movements") {
+      headerPill.textContent = `${total} Movement${total === 1 ? "" : "s"}`;
+      headerPill.classList.toggle("clear", true);
+    }
     if (!data.length) {
       return box.replaceChildren(
-        h("div", { class: "panel empty" }, "No movements match these filters."),
+        h(
+          "div",
+          { class: "ap-empty-card" },
+          h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_LIST)),
+          h("strong", {}, "No movements match these filters"),
+          h(
+            "p",
+            {},
+            "Try widening the date range or clearing the gate, direction, or plate filter.",
+          ),
+        ),
       );
     }
     const tbody = h("tbody");
@@ -119,117 +221,137 @@ export async function render(root, ctx) {
       tbody.append(h(
         "tr",
         {},
-        h("td", {}, fmtTime(r.scanned_at, ctx.tz)),
-        h("td", {}, h("strong", {}, r.vehicles.plate)),
-        h("td", {}, r.vehicles.owner_name),
-        h("td", { class: "cat" }, r.vehicles.category),
-        h("td", {}, pill(r)),
-        h("td", {}, h("span", { class: `st ${res.cls}` }, res.label)),
-        h("td", {}, gateOf(r)),
-        h("td", {}, r.profiles?.full_name ?? ""),
+        h("td", { class: "ap-submitted", "data-label": "Time" }, fmtTime(r.scanned_at, ctx.tz)),
+        h("td", { "data-label": "Plate" }, h("span", { class: "ap-plate" }, r.vehicles.plate)),
+        h(
+          "td",
+          { "data-label": "Owner" },
+          h("div", { class: "ap-owner" }, h("b", {}, r.vehicles.owner_name)),
+        ),
+        h(
+          "td",
+          { "data-label": "Category" },
+          h(
+            "span",
+            { class: `ap-cat ${r.vehicles.category}` },
+            CATEGORY_LABELS[r.vehicles.category] ?? r.vehicles.category,
+          ),
+        ),
+        h("td", { "data-label": "Direction" }, dirPill(r)),
+        h("td", { "data-label": "Result" }, h("span", { class: `st ${res.cls}` }, res.label)),
+        h("td", { "data-label": "Gate" }, h("span", { class: "in-gate" }, gateOf(r))),
+        h(
+          "td",
+          { "data-label": "Guard" },
+          r.profiles?.full_name ? r.profiles.full_name : h("span", { class: "ap-muted-dash" }, "—"),
+        ),
       ));
     }
-    const pages = Math.max(1, Math.ceil(count / PAGE));
+    const startIdx = f.page * PAGE + 1;
+    const endIdx = Math.min(total, f.page * PAGE + data.length);
     box.replaceChildren(
       h(
         "div",
         { class: "tablewrap" },
         h(
-          "table",
-          { class: "data" },
+          "div",
+          { class: "ap-table-bar" },
+          h("span", { class: "ap-table-summary" }, `${total} movement${total === 1 ? "" : "s"}`),
+          h("span", { class: "vh-range-meta" }, `Showing ${startIdx}–${endIdx} of ${total}`),
+        ),
+        h(
+          "div",
+          { class: "ap-table-scroll" },
           h(
-            "thead",
-            {},
+            "table",
+            { class: "data ap-table lg-table", "aria-label": "Gate movement logs" },
             h(
-              "tr",
+              "thead",
               {},
-              ["Time", "Plate", "Owner", "Category", "Direction", "Result", "Gate", "Guard"].map((
-                x,
-              ) => h("th", {}, x)),
+              h(
+                "tr",
+                {},
+                ["Time", "Plate", "Owner", "Category", "Direction", "Result", "Gate", "Guard"].map(
+                  (x) =>
+                    h("th", {
+                      scope: "col",
+                      class: x === "Time" ? "ap-submitted" : "",
+                    }, x),
+                ),
+              ),
             ),
+            tbody,
           ),
-          tbody,
         ),
-      ),
-      h(
-        "div",
-        { class: "pager" },
-        h(
-          "span",
-          {},
-          `${count} movement${count === 1 ? "" : "s"} · page ${f.page + 1} of ${pages}`,
-        ),
-        h(
-          "span",
-          { class: "row-actions" },
-          h("button", {
-            class: "btn sm ghost",
-            type: "button",
-            disabled: f.page === 0,
-            onclick: () => {
-              f.page--;
-              load();
-            },
-          }, "Previous"),
-          h("button", {
-            class: "btn sm ghost",
-            type: "button",
-            disabled: f.page + 1 >= pages,
-            onclick: () => {
-              f.page++;
-              load();
-            },
-          }, "Next"),
-        ),
+        tablePager({
+          page: f.page,
+          total,
+          label: "Movements",
+          onPage: (next) => {
+            f.page = next;
+            return load();
+          },
+        }),
       ),
     );
   }
 
   async function exportCsv() {
-    note.textContent = "Preparing export…";
-    const rows = [[
-      "Time",
-      "Plate",
-      "Owner",
-      "Category",
-      "Direction",
-      "Result",
-      "Warning",
-      "Missing exit",
-      "Gate",
-      "Guard",
-    ]];
-    let truncated = false;
-    for (let from = 0;; from += EXPORT_PAGE) {
-      const { data, error } = await query().range(from, from + EXPORT_PAGE - 1);
-      if (error) {
-        note.textContent = "";
-        return toast("Export failed. Please try again.", "error");
+    if (exportBtn.disabled) return;
+    exportBtn.disabled = true;
+    exportBtn.setAttribute("aria-busy", "true");
+    note.textContent = "Preparing CSV export…";
+    note.hidden = false;
+    try {
+      const rows = [[
+        "Time",
+        "Plate",
+        "Owner",
+        "Category",
+        "Direction",
+        "Result",
+        "Warning",
+        "Missing exit",
+        "Gate",
+        "Guard",
+      ]];
+      let truncated = false;
+      for (let from = 0;; from += EXPORT_PAGE) {
+        const { data, error } = await query().range(from, from + EXPORT_PAGE - 1);
+        if (error) {
+          note.hidden = true;
+          return toast("Export failed. Please try again.", "error");
+        }
+        for (const r of data) {
+          rows.push([
+            fmtTime(r.scanned_at, ctx.tz),
+            r.vehicles.plate,
+            r.vehicles.owner_name,
+            r.vehicles.category,
+            r.direction,
+            r.result,
+            r.warning ?? "",
+            r.missing_exit ? "yes" : "",
+            gateOf(r),
+            r.profiles?.full_name ?? "",
+          ]);
+        }
+        if (data.length < EXPORT_PAGE) break;
+        if (rows.length - 1 >= EXPORT_MAX) {
+          truncated = true;
+          break;
+        }
       }
-      for (const r of data) {
-        rows.push([
-          fmtTime(r.scanned_at, ctx.tz),
-          r.vehicles.plate,
-          r.vehicles.owner_name,
-          r.vehicles.category,
-          r.direction,
-          r.result,
-          r.warning ?? "",
-          r.missing_exit ? "yes" : "",
-          gateOf(r),
-          r.profiles?.full_name ?? "",
-        ]);
-      }
-      if (data.length < EXPORT_PAGE) break;
-      if (rows.length - 1 >= EXPORT_MAX) {
-        truncated = true;
-        break;
-      }
+      downloadText(`skpass-logs-${f.from || "all"}_to_${f.to || "now"}.csv`, toCsv(rows));
+      const msg = truncated
+        ? `Exported the newest ${EXPORT_MAX} rows. Narrow the dates to export the rest.`
+        : `Exported ${rows.length - 1} rows.`;
+      note.textContent = msg;
+      toast(msg);
+    } finally {
+      exportBtn.disabled = false;
+      exportBtn.removeAttribute("aria-busy");
     }
-    downloadText(`skpass-logs-${f.from || "all"}_to_${f.to || "now"}.csv`, toCsv(rows));
-    note.textContent = truncated
-      ? `Exported the newest ${EXPORT_MAX} rows. Narrow the dates to export the rest.`
-      : `Exported ${rows.length - 1} rows.`;
   }
 
   const apply = () => {
@@ -255,22 +377,50 @@ export async function render(root, ctx) {
   const stops = [];
   const loaded = new Set();
   let left = false;
+  let reloadIncidents = null;
   async function showTab(id) {
+    activeTab = id;
     for (const b of tabs.children) b.setAttribute("aria-pressed", String(b.dataset.tab === id));
     movements.hidden = id !== "movements";
     incidents.hidden = id !== "incidents";
+    exportBtn.hidden = id !== "movements";
+    if (id === "movements" && loaded.has("movements")) {
+      headerPill.textContent = `${lastCount} Movement${lastCount === 1 ? "" : "s"}`;
+      headerPill.classList.toggle("clear", true);
+    }
     if (loaded.has(id)) return;
     loaded.add(id);
     if (id === "movements") return load();
-    const stop = await renderIncidents(incidents, ctx, gates ?? []);
-    if (left) stop();
-    else stops.push(stop);
+    headerPill.textContent = "Offline Incidents";
+    headerPill.classList.toggle("clear", false);
+    const stop = await renderIncidents(incidents, ctx, gates ?? [], (n) => {
+      if (activeTab === "incidents") {
+        headerPill.textContent = `${n} Incident${n === 1 ? "" : "s"}`;
+        headerPill.classList.toggle("clear", n === 0);
+      }
+    });
+    if (left) {
+      stop?.();
+    } else if (typeof stop === "function") {
+      stops.push(stop);
+    } else if (stop) {
+      stops.push(stop.stop);
+      reloadIncidents = stop.reload;
+    }
   }
   /** The address follows the tab, so a link to the other tab always does something. */
   function pickTab(id) {
     history.replaceState(null, "", id === "incidents" ? "#/logs?tab=incidents" : "#/logs");
     return showTab(id);
   }
+
+  refreshBtn.addEventListener("click", async () => {
+    refreshBtn.setAttribute("aria-busy", "true");
+    if (activeTab === "movements") await load();
+    else if (reloadIncidents) await reloadIncidents();
+    refreshBtn.removeAttribute("aria-busy");
+  });
+
   await showTab(location.hash.includes("tab=incidents") ? "incidents" : "movements");
   return () => {
     left = true;

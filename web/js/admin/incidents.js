@@ -1,31 +1,69 @@
+import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 // Offline incidents: what guards decided with no connection that is not a normal movement.
 import { incidentLabel } from "./dashboard-calc.js";
 import { tableSkeleton } from "./skeleton.js";
 import { addDays, fmtTime, h, liveRefresh, todayLocal } from "./util.js";
 
-const PAGE = 50;
 const SELECT =
   "id,kind,code,direction,happened_at,vehicles(plate),gates(name),profiles:reported_by(full_name)";
 const HEAD = ["Time", "Plate", "What happened", "Gate", "Direction", "Guard"];
+const ICON_CHEVRON = "m6 9 6 6 6-6";
+const ICON_SHIELD = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z";
 
-/** The "Offline incidents" tab of Logs. Returns a function that stops it. */
-export async function renderIncidents(root, ctx, gates) {
+function svgIcon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [k, v] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(k, v);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+/** The "Offline incidents" tab of Logs. Returns `{ stop, reload }`. */
+export async function renderIncidents(root, ctx, gates, onCount) {
   const today = todayLocal();
   let page = 0;
-  const from = h("input", { type: "date", value: addDays(today, -6) });
-  const to = h("input", { type: "date", value: today });
-  const gate = h("select", {}, [
-    h("option", { value: "" }, "All gates"),
+  const from = h("input", {
+    class: "lg-date",
+    type: "date",
+    value: addDays(today, -6),
+    "aria-label": "From date",
+  });
+  const to = h("input", {
+    class: "lg-date",
+    type: "date",
+    value: today,
+    "aria-label": "To date",
+  });
+  const gate = h("select", { class: "vh-select", "aria-label": "Filter by gate" }, [
+    h("option", { value: "" }, "All Gates"),
     ...gates.map((g) => h("option", { value: g.id }, g.name)),
   ]);
-  const field = (label, input) => h("div", { class: "field" }, h("label", {}, label), input);
+  const dateField = (label, input) =>
+    h("label", { class: "lg-date-field" }, h("span", {}, label), input);
   const box = h(
     "div",
     {},
-    tableSkeleton({ cols: ["110px", "90px", "220px", "110px", "65px", "110px"], rows: 5 }),
+    tableSkeleton({ cols: ["115px", "95px", "220px", "110px", "70px", "110px"], rows: 5 }),
   );
   root.append(
-    h("div", { class: "toolbar" }, field("From", from), field("To", to), field("Gate", gate)),
+    h(
+      "div",
+      { class: "ap-filterbar lg-filterbar" },
+      dateField("From", from),
+      dateField("To", to),
+      h("div", { class: "vh-select-wrap" }, gate, svgIcon(ICON_CHEVRON)),
+    ),
     box,
   );
 
@@ -46,69 +84,103 @@ export async function renderIncidents(root, ctx, gates) {
       if (quiet) return;
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load incidents."));
     }
+    const total = count ?? data.length;
+    const current = tablePage(page, total);
+    if (current.page !== page) {
+      page = current.page;
+      return load();
+    }
+    onCount?.(total);
     if (!data.length) {
       return box.replaceChildren(
-        h("div", { class: "panel empty" }, "No offline incidents in these dates."),
+        h(
+          "div",
+          { class: "ap-empty-card" },
+          h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_SHIELD)),
+          h("strong", {}, "No offline incidents in these dates"),
+          h("p", {}, "Offline guard overrides or refused passes will appear here once synced."),
+        ),
       );
     }
     const rows = data.map((r) =>
       h(
         "tr",
         {},
-        h("td", {}, fmtTime(r.happened_at, ctx.tz)),
-        h("td", {}, h("strong", {}, r.vehicles?.plate ?? "Unknown QR")),
+        h("td", { class: "ap-submitted", "data-label": "Time" }, fmtTime(r.happened_at, ctx.tz)),
         h(
           "td",
-          {},
-          h("span", { class: `incident ${r.kind === "turned_away" ? "away" : "through"}` }, [
+          { "data-label": "Plate" },
+          h("span", { class: "ap-plate" }, r.vehicles?.plate ?? "Unknown QR"),
+        ),
+        h(
+          "td",
+          { "data-label": "What happened" },
+          h(
+            "span",
+            { class: `st ${r.kind === "turned_away" ? "rejected" : "pending"}` },
             incidentLabel(r),
-          ]),
+          ),
         ),
-        h("td", {}, r.gates?.name ?? "(removed gate)"),
         h(
           "td",
-          {},
-          r.direction ? h("span", { class: `st ${r.direction}` }, r.direction) : "\u2014",
+          { "data-label": "Gate" },
+          h("span", { class: "in-gate" }, r.gates?.name ?? "(removed gate)"),
         ),
-        h("td", {}, r.profiles?.full_name ?? ""),
+        h(
+          "td",
+          { "data-label": "Direction" },
+          r.direction
+            ? h("span", { class: `st ${r.direction}` }, r.direction)
+            : h("span", { class: "ap-muted-dash" }, "—"),
+        ),
+        h(
+          "td",
+          { "data-label": "Guard" },
+          r.profiles?.full_name ? r.profiles.full_name : h("span", { class: "ap-muted-dash" }, "—"),
+        ),
       )
     );
-    const pages = Math.max(1, Math.ceil(count / PAGE));
-    const turn = (label, step, disabled) =>
-      h("button", {
-        class: "btn sm ghost",
-        type: "button",
-        disabled,
-        onclick: () => {
-          page += step;
-          load();
-        },
-      }, label);
+    const startIdx = page * PAGE + 1;
+    const endIdx = Math.min(total, page * PAGE + data.length);
     box.replaceChildren(
       h(
         "div",
         { class: "tablewrap" },
         h(
-          "table",
-          { class: "data" },
-          h("thead", {}, h("tr", {}, HEAD.map((x) => h("th", {}, x)))),
-          h("tbody", {}, rows),
-        ),
-      ),
-      h(
-        "div",
-        { class: "pager" },
-        h(
-          "span",
-          {},
-          `${count} incident${count === 1 ? "" : "s"} \u00b7 page ${page + 1} of ${pages}`,
+          "div",
+          { class: "ap-table-bar" },
+          h("span", { class: "ap-table-summary" }, `${total} incident${total === 1 ? "" : "s"}`),
+          h("span", { class: "vh-range-meta" }, `Showing ${startIdx}–${endIdx} of ${total}`),
         ),
         h(
-          "span",
-          { class: "row-actions" },
-          turn("Previous", -1, page === 0),
-          turn("Next", 1, page + 1 >= pages),
+          "div",
+          { class: "ap-table-scroll" },
+          h(
+            "table",
+            { class: "data ap-table lg-table", "aria-label": "Offline gate incidents" },
+            h(
+              "thead",
+              {},
+              h(
+                "tr",
+                {},
+                HEAD.map((x) =>
+                  h("th", { scope: "col", class: x === "Time" ? "ap-submitted" : "" }, x)
+                ),
+              ),
+            ),
+            h("tbody", {}, rows),
+          ),
         ),
+        tablePager({
+          page: page,
+          total,
+          label: "Offline Incidents",
+          onPage: (next) => {
+            page = next;
+            return load();
+          },
+        }),
       ),
     );
   }
@@ -121,5 +193,5 @@ export async function renderIncidents(root, ctx, gates) {
   }
   const live = liveRefresh(() => load({ quiet: true }));
   await load();
-  return () => live.stop();
+  return { stop: live.stop, reload: load };
 }

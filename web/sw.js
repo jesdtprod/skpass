@@ -107,6 +107,7 @@ const SHELL = [
   "./js/admin/settings.js",
   "./js/admin/sidebar.js",
   "./js/admin/skeleton.js",
+  "./js/admin/table-pagination.js",
   "./js/admin/staff.js",
   "./js/admin/statusbar.js",
   "./js/admin/util.js",

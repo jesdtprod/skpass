@@ -1,36 +1,210 @@
+import { paginateTableRows } from "./table-pagination.js";
 import { ask, confirmBox } from "./dialog.js";
-import { bone } from "./skeleton.js";
-import { attempt, h } from "./util.js";
+import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
+import { attempt, fetchAllRows, h } from "./util.js";
 
 const MODES = [
   { value: "both", label: "Entrance and exit (auto IN / OUT)" },
   { value: "in", label: "Entrance only (IN)" },
   { value: "out", label: "Exit only (OUT)" },
 ];
-const MODE_TEXT = { both: "Entrance + exit", in: "Entrance only", out: "Exit only" };
+const MODE_TEXT = { both: "Entrance + Exit", in: "Entrance Only", out: "Exit Only" };
 
-export async function render(root, ctx) {
-  const box = h(
-    "div",
-    { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px" },
-    bone("100%", "140px", 14),
-    bone("100%", "140px", 14),
-    bone("100%", "140px", 14),
+const ICON_REFRESH =
+  "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
+const ICON_PLUS = "M12 5v14M5 12h14";
+const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
+const ICON_EDIT = "M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z";
+const ICON_POWER = "M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04";
+const ICON_TRASH = "M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2";
+const ICON_GATE = "M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z";
+const ICON_X = "M6 6l12 12M18 6L6 18";
+
+function svgIcon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [k, v] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(k, v);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+function iconBtn(kind, label, d, onclick) {
+  const button = h(
+    "button",
+    {
+      class: `ap-icon ${kind}`,
+      type: "button",
+      title: label,
+      "aria-label": label,
+      onclick: async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        try {
+          await onclick();
+        } finally {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+        }
+      },
+    },
+    svgIcon(d),
   );
-  root.append(
-    h("h1", {}, "Gates"),
-    h(
-      "p",
-      { class: "sub" },
-      "Add as many gates as you need. Give each gate a location and a lane type (entrance, exit, or both). Assign gates to guards under Staff; a guard only sees the gates assigned to them.",
-    ),
+  return button;
+}
+
+const two = (n) => String(n).padStart(2, "0");
+function kpi(tone, label, value, note, noteHl, fill) {
+  return h(
+    "div",
+    { class: `ap-kpi ${tone}` },
+    h("div", { class: "k" }, label),
     h(
       "div",
-      { class: "toolbar" },
-      h("button", { class: "btn", type: "button", onclick: add }, "+ Add gate"),
+      { class: "v" },
+      h("b", {}, value),
+      h("span", { class: noteHl ? "hl" : "" }, note),
     ),
-    box,
+    h("div", { class: "bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, fill))}%` })),
   );
+}
+
+export async function render(root, ctx) {
+  root.classList.add("approvals-view", "vehicles-view", "gates-view");
+  const pill = h("span", { class: "ap-pill clear" }, "Loading…");
+  const refreshBtn = h(
+    "button",
+    { class: "ap-btn", type: "button" },
+    svgIcon(ICON_REFRESH),
+    "Refresh",
+  );
+  const addBtn = h(
+    "button",
+    { class: "ap-btn primary", type: "button", onclick: add },
+    svgIcon(ICON_PLUS),
+    "Add Gate",
+  );
+  const kpis = h("div", { class: "ap-kpis" }, ...kpiStripSkeleton(4).children);
+
+  const search = h("input", {
+    type: "search",
+    placeholder: "Search by gate name, code, location, or guard...",
+    "aria-label": "Search gates",
+  });
+  const searchWrap = h("div", { class: "ap-search" }, svgIcon(ICON_SEARCH), search);
+
+  let modeFilter = "all";
+  const tabCounts = new Map();
+  const tabs = h("div", { class: "ap-filter-tabs", "aria-label": "Lane types" });
+  for (
+    const [value, label] of [["all", "All Lanes"], ["both", "Entrance + Exit"], [
+      "in",
+      "Entrance Only",
+    ], ["out", "Exit Only"]]
+  ) {
+    const badge = h("span", { class: "ap-tab-count", hidden: true }, "0");
+    tabCounts.set(value, badge);
+    const tab = h(
+      "button",
+      { type: "button", "aria-pressed": value === "all" ? "true" : "false" },
+      h("span", {}, label),
+      badge,
+    );
+    tab.addEventListener("click", () => {
+      modeFilter = value;
+      for (const button of tabs.children) {
+        button.setAttribute("aria-pressed", String(button === tab));
+      }
+      applyFilters(true);
+    });
+    tabs.append(tab);
+  }
+
+  const box = h(
+    "div",
+    {},
+    tableSkeleton({ cols: ["160px", "80px", "120px", "150px", "80px"], rows: 4, actions: 3 }),
+  );
+  const noMatches = h(
+    "div",
+    { class: "ap-empty-card ap-no-matches", role: "status", hidden: true },
+    h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_X)),
+    h("strong", {}, "No matching gates"),
+    h("p", {}, "Try a different search query or lane type filter."),
+  );
+
+  root.append(
+    h(
+      "header",
+      { class: "ap-head" },
+      h(
+        "div",
+        {},
+        h("div", { class: "ap-title" }, h("h1", {}, "Gates"), pill),
+        h(
+          "p",
+          { class: "ap-sub" },
+          "Configure checkpoint lanes and locations. Assign gates to guards under Staff so each guard only sees their stations.",
+        ),
+      ),
+      h("div", { class: "ap-actions" }, refreshBtn, addBtn),
+    ),
+    kpis,
+    h("div", { class: "ap-filterbar" }, searchWrap, tabs),
+    box,
+    noMatches,
+  );
+
+  let rows = [];
+
+  function syncTabCounts() {
+    const counts = { all: rows.length, both: 0, in: 0, out: 0 };
+    for (const g of rows) {
+      if (g.direction_mode in counts) counts[g.direction_mode]++;
+    }
+    for (const [key, el] of tabCounts) {
+      el.textContent = String(counts[key] ?? 0);
+      el.hidden = rows.length === 0;
+    }
+  }
+
+  const pagination = { page: 0 };
+  function applyFilters(reset = false) {
+    if (reset) pagination.page = 0;
+    const term = search.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    const matching = [];
+    for (const tr of box.querySelectorAll("tbody tr")) {
+      const okMode = modeFilter === "all" || tr.dataset.mode === modeFilter;
+      const okTerm = !term || tr.dataset.search.includes(term);
+      tr.hidden = !(okMode && okTerm);
+      if (!tr.hidden) {
+        matches++;
+        matching.push(tr);
+      }
+    }
+    paginateTableRows(box.querySelector("table"), matching, pagination, "Gates");
+    const summaryEl = box.querySelector(".ap-table-summary");
+    if (summaryEl) {
+      summaryEl.textContent = matches === rows.length
+        ? `${rows.length} configured gate${rows.length === 1 ? "" : "s"}`
+        : `Showing ${matches} of ${rows.length} gates`;
+    }
+    noMatches.hidden = matches > 0 || !rows.length;
+    const tableWrap = box.querySelector(".tablewrap");
+    if (tableWrap) tableWrap.hidden = matches === 0 && rows.length > 0;
+  }
 
   async function add() {
     const a = await ask({
@@ -114,7 +288,10 @@ export async function render(root, ctx) {
 
   async function load() {
     const [{ data, error }, { data: links }] = await Promise.all([
-      ctx.sb.from("gates").select("id,code,name,location,active,direction_mode").order("name"),
+      fetchAllRows(() =>
+        ctx.sb.from("gates").select("id,code,name,location,active,direction_mode").order("name")
+          .order("id")
+      ),
       ctx.sb.from("staff_gates").select("gate_id,profiles(full_name)"),
     ]);
     const staffByGate = new Map();
@@ -126,50 +303,143 @@ export async function render(root, ctx) {
     if (error) {
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load gates."));
     }
-    if (!data.length) {
+    rows = data ?? [];
+    const total = rows.length;
+    const active = rows.filter((g) => g.active).length;
+    const inactive = total - active;
+    const unassigned = rows.filter((g) => g.active && !(staffByGate.get(g.id)?.length)).length;
+    const pct = (n) => total ? Math.round((n / total) * 100) : 0;
+
+    pill.textContent = total ? `${active} Active Gate${active === 1 ? "" : "s"}` : "No Gates";
+    pill.classList.toggle("clear", active > 0 || total === 0);
+
+    kpis.replaceChildren(
+      kpi(
+        "",
+        "Total gates",
+        two(total),
+        total ? "Configured stations" : "None added",
+        total > 0,
+        total ? 100 : 0,
+      ),
+      kpi(
+        "",
+        "Active gates",
+        two(active),
+        total ? `${pct(active)}% operational` : "None active",
+        active > 0,
+        pct(active),
+      ),
+      kpi(
+        inactive ? "warn" : "info",
+        "Inactive gates",
+        two(inactive),
+        inactive ? "Paused checkpoints" : "All operational",
+        false,
+        pct(inactive),
+      ),
+      kpi(
+        unassigned ? "warn" : "info",
+        "Unassigned active",
+        two(unassigned),
+        unassigned ? "Assign guards under Staff" : "All active gates covered",
+        unassigned > 0,
+        pct(unassigned),
+      ),
+    );
+    syncTabCounts();
+
+    if (!total) {
+      noMatches.hidden = true;
       return box.replaceChildren(
-        h("div", { class: "panel empty" }, "No gates yet. Add your first gate."),
+        h(
+          "div",
+          { class: "ap-empty-card" },
+          h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_GATE)),
+          h("strong", {}, "No gates configured yet"),
+          h("p", {}, "Add your first checkpoint gate so guards can start scanning vehicles."),
+        ),
       );
     }
     const tbody = h("tbody");
-    for (const g of data) {
+    for (const g of rows) {
+      const guards = staffByGate.get(g.id) ?? [];
       tbody.append(h(
         "tr",
-        {},
-        h("td", {}, h("strong", {}, g.name)),
-        h("td", {}, g.code),
-        h("td", {}, g.location ?? "\u2014"),
-        h("td", {}, MODE_TEXT[g.direction_mode]),
+        {
+          "data-mode": g.direction_mode,
+          "data-search": `${g.name} ${g.code} ${g.location ?? ""} ${guards.join(" ")}`
+            .toLocaleLowerCase(),
+        },
         h(
           "td",
-          {},
-          staffByGate.get(g.id)?.join(", ") ?? h("span", { class: "muted" }, "No guard yet"),
+          { "data-label": "Gate" },
+          h(
+            "div",
+            { class: "ap-owner" },
+            h("b", {}, g.name),
+            h("small", {}, g.location || "No location specified"),
+          ),
+        ),
+        h("td", { "data-label": "Code" }, h("span", { class: "ap-plate" }, g.code)),
+        h(
+          "td",
+          { "data-label": "Lane type" },
+          h("span", {
+            class: `ap-cat ${
+              g.direction_mode === "both"
+                ? "employee"
+                : g.direction_mode === "in"
+                ? "visitor"
+                : "official"
+            }`,
+          }, MODE_TEXT[g.direction_mode]),
         ),
         h(
           "td",
-          {},
-          h("span", { class: `st ${g.active ? "ok" : "off"}` }, g.active ? "Active" : "Inactive"),
+          { "data-label": "Guards" },
+          guards.length
+            ? h(
+              "div",
+              { class: "st-chip-list" },
+              guards.map((n) => h("span", { class: "st-chip" }, n)),
+            )
+            : h("span", { class: "ap-muted-dash" }, "No guard assigned"),
         ),
         h(
           "td",
-          {},
+          { "data-label": "Status" },
+          h(
+            "span",
+            { class: `st ${g.active ? "approved" : "off"}` },
+            g.active ? "Active" : "Inactive",
+          ),
+        ),
+        h(
+          "td",
+          { "data-label": "Actions" },
           h(
             "div",
             { class: "row-actions" },
-            h("button", { class: "btn sm ghost", type: "button", onclick: () => edit(g) }, "Edit"),
-            h("button", {
-              class: "btn sm ghost",
-              type: "button",
-              onclick: async () =>
-                await attempt(
-                  () => ctx.sb.from("gates").update({ active: !g.active }).eq("id", g.id),
-                  g.active ? "Gate deactivated." : "Gate activated.",
-                ) && load(),
-            }, g.active ? "Deactivate" : "Activate"),
-            h("button", {
-              class: "btn sm ghost danger-text",
-              type: "button",
-              onclick: async () => {
+            iconBtn("view", `Edit ${g.name}`, ICON_EDIT, () => edit(g)),
+            iconBtn(
+              g.active ? "view" : "approve",
+              g.active ? `Deactivate ${g.name}` : `Activate ${g.name}`,
+              ICON_POWER,
+              async () => {
+                if (
+                  await attempt(
+                    () => ctx.sb.from("gates").update({ active: !g.active }).eq("id", g.id),
+                    g.active ? "Gate deactivated." : "Gate activated.",
+                  )
+                ) await load();
+              },
+            ),
+            iconBtn(
+              "reject",
+              `Delete ${g.name}`,
+              ICON_TRASH,
+              async () => {
                 const ok = await confirmBox({
                   title: "Delete gate",
                   message:
@@ -183,9 +453,9 @@ export async function render(root, ctx) {
                     () => ctx.sb.rpc("soft_delete", { p_table: "gates", p_id: g.id }),
                     "Gate deleted.",
                   )
-                ) load();
+                ) await load();
               },
-            }, "Delete"),
+            ),
           ),
         ),
       ));
@@ -195,23 +465,41 @@ export async function render(root, ctx) {
         "div",
         { class: "tablewrap" },
         h(
-          "table",
-          { class: "data" },
+          "div",
+          { class: "ap-table-bar" },
+          h("span", { class: "ap-table-summary" }, ""),
+          h("span", { class: "vh-range-meta" }, "Assign guards under Staff"),
+        ),
+        h(
+          "div",
+          { class: "ap-table-scroll" },
           h(
-            "thead",
-            {},
+            "table",
+            { class: "data ap-table", "aria-label": "Configured gates" },
             h(
-              "tr",
+              "thead",
               {},
-              ["Name", "Code", "Location", "Lane type", "Guards", "Status", ""].map((x) =>
-                h("th", {}, x)
+              h(
+                "tr",
+                {},
+                ["Gate", "Code", "Lane type", "Guards", "Status", "Actions"].map((x) =>
+                  h("th", { scope: "col" }, x)
+                ),
               ),
             ),
+            tbody,
           ),
-          tbody,
         ),
       ),
     );
+    applyFilters();
   }
+
+  refreshBtn.addEventListener("click", async () => {
+    refreshBtn.setAttribute("aria-busy", "true");
+    await load();
+    refreshBtn.removeAttribute("aria-busy");
+  });
+  search.addEventListener("input", () => applyFilters(true));
   await load();
 }

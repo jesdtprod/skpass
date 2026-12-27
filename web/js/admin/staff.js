@@ -1,9 +1,83 @@
+import { paginateTableRows } from "./table-pagination.js";
 import { SUPABASE_URL } from "../config.js";
 import { ask, pickMany } from "./dialog.js";
-import { tableSkeleton } from "./skeleton.js";
-import { attempt, fmtTime, h } from "./util.js";
+import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
+import { attempt, fetchAllRows, fmtTime, h } from "./util.js";
 
 const FN = `${SUPABASE_URL}/functions/v1/create-staff`;
+
+const ICON_REFRESH =
+  "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
+const ICON_PLUS = "M12 5v14M5 12h14";
+const ICON_SEARCH = "M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0";
+const ICON_GATE = "M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z";
+const ICON_KEY =
+  "M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4";
+const ICON_POWER = "M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04";
+const ICON_ROLE = "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5";
+const ICON_USERS =
+  "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75";
+const ICON_X = "M6 6l12 12M18 6L6 18";
+
+function svgIcon(d) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (
+    const [k, v] of Object.entries({
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    })
+  ) svg.setAttribute(k, v);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+function iconBtn(kind, label, d, onclick) {
+  const button = h(
+    "button",
+    {
+      class: `ap-icon ${kind}`,
+      type: "button",
+      title: label,
+      "aria-label": label,
+      onclick: async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        try {
+          await onclick();
+        } finally {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+        }
+      },
+    },
+    svgIcon(d),
+  );
+  return button;
+}
+
+const two = (n) => String(n).padStart(2, "0");
+function kpi(tone, label, value, note, noteHl, fill) {
+  return h(
+    "div",
+    { class: `ap-kpi ${tone}` },
+    h("div", { class: "k" }, label),
+    h(
+      "div",
+      { class: "v" },
+      h("b", {}, value),
+      h("span", { class: noteHl ? "hl" : "" }, note),
+    ),
+    h("div", { class: "bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, fill))}%` })),
+  );
+}
 
 async function callStaff(ctx, body) {
   const { data: { session } } = await ctx.sb.auth.getSession();
@@ -46,25 +120,139 @@ const PASSWORD_FIELD = {
 };
 
 export async function render(root, ctx) {
+  root.classList.add("approvals-view", "vehicles-view", "staff-view");
+  const pill = h("span", { class: "ap-pill clear" }, "Loading…");
+  const refreshBtn = h(
+    "button",
+    { class: "ap-btn", type: "button" },
+    svgIcon(ICON_REFRESH),
+    "Refresh",
+  );
+  const addBtn = h(
+    "button",
+    { class: "ap-btn primary", type: "button", onclick: add },
+    svgIcon(ICON_PLUS),
+    "Add Staff",
+  );
+  const kpis = h("div", { class: "ap-kpis" }, ...kpiStripSkeleton(4).children);
+
+  const search = h("input", {
+    type: "search",
+    placeholder: "Search by name, email, role, or assigned gate...",
+    "aria-label": "Search staff",
+  });
+  const searchWrap = h("div", { class: "ap-search" }, svgIcon(ICON_SEARCH), search);
+
+  let roleFilter = "all";
+  const tabCounts = new Map();
+  const tabs = h("div", { class: "ap-filter-tabs", "aria-label": "Staff roles" });
+  for (
+    const [value, label] of [["all", "All Staff"], ["guard", "Guards"], [
+      "admin",
+      "Administrators",
+    ], ["disabled", "Disabled"]]
+  ) {
+    const badge = h("span", { class: "ap-tab-count", hidden: true }, "0");
+    tabCounts.set(value, badge);
+    const tab = h(
+      "button",
+      { type: "button", "aria-pressed": value === "all" ? "true" : "false" },
+      h("span", {}, label),
+      badge,
+    );
+    tab.addEventListener("click", () => {
+      roleFilter = value;
+      for (const button of tabs.children) {
+        button.setAttribute("aria-pressed", String(button === tab));
+      }
+      applyFilters(true);
+    });
+    tabs.append(tab);
+  }
+
   const box = h(
     "div",
     {},
     tableSkeleton({
-      cols: ["140px", "160px", "80px", "130px", "110px"],
+      cols: ["165px", "90px", "145px", "80px", "110px"],
       rows: 5,
-      actions: 2,
+      actions: 3,
     }),
   );
-  root.append(
-    h("h1", {}, "Staff"),
-    h("p", { class: "sub" }, "Guards scan at the gates. Administrators manage everything."),
-    h(
-      "div",
-      { class: "toolbar" },
-      h("button", { class: "btn", type: "button", onclick: add }, "+ Add staff"),
-    ),
-    box,
+  const noMatches = h(
+    "div",
+    { class: "ap-empty-card ap-no-matches", role: "status", hidden: true },
+    h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_X)),
+    h("strong", {}, "No matching staff accounts"),
+    h("p", {}, "Try a different name, email, gate, or role filter."),
   );
+
+  root.append(
+    h(
+      "header",
+      { class: "ap-head" },
+      h(
+        "div",
+        {},
+        h("div", { class: "ap-title" }, h("h1", {}, "Staff"), pill),
+        h(
+          "p",
+          { class: "ap-sub" },
+          "Guards scan at their assigned gates. Administrators manage passes, gates, staff, and settings.",
+        ),
+      ),
+      h("div", { class: "ap-actions" }, refreshBtn, addBtn),
+    ),
+    kpis,
+    h("div", { class: "ap-filterbar" }, searchWrap, tabs),
+    box,
+    noMatches,
+  );
+
+  let rows = [];
+
+  function syncTabCounts() {
+    const counts = {
+      all: rows.length,
+      guard: rows.filter((p) => p.role === "guard" && p.active).length,
+      admin: rows.filter((p) => p.role === "admin" && p.active).length,
+      disabled: rows.filter((p) => !p.active).length,
+    };
+    for (const [key, el] of tabCounts) {
+      el.textContent = String(counts[key] ?? 0);
+      el.hidden = rows.length === 0;
+    }
+  }
+
+  const pagination = { page: 0 };
+  function applyFilters(reset = false) {
+    if (reset) pagination.page = 0;
+    const term = search.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    const matching = [];
+    for (const tr of box.querySelectorAll("tbody tr")) {
+      const okRole = roleFilter === "all" ||
+        (roleFilter === "disabled"
+          ? tr.dataset.active === "false"
+          : tr.dataset.role === roleFilter && tr.dataset.active === "true");
+      const okTerm = !term || tr.dataset.search.includes(term);
+      tr.hidden = !(okRole && okTerm);
+      if (!tr.hidden) {
+        matches++;
+        matching.push(tr);
+      }
+    }
+    paginateTableRows(box.querySelector("table"), matching, pagination, "Staff");
+    const summaryEl = box.querySelector(".ap-table-summary");
+    if (summaryEl) {
+      summaryEl.textContent = matches === rows.length
+        ? `${rows.length} staff account${rows.length === 1 ? "" : "s"}`
+        : `Showing ${matches} of ${rows.length} accounts`;
+    }
+    noMatches.hidden = matches > 0 || !rows.length;
+    const tableWrap = box.querySelector(".tablewrap");
+    if (tableWrap) tableWrap.hidden = matches === 0 && rows.length > 0;
+  }
 
   async function add() {
     const a = await ask({
@@ -121,13 +309,18 @@ export async function render(root, ctx) {
       () => ctx.sb.rpc("set_staff_gates", { p_profile_id: p.id, p_gate_ids: chosen }),
       "Gates updated.",
     );
-    load();
+    await load();
   }
 
+  let latest = 0;
   async function load() {
-    const { data, error } = await ctx.sb.from("profiles").select(
-      "id,full_name,email,role,active,created_at",
-    ).order("created_at");
+    const request = ++latest;
+    const { data, error } = await fetchAllRows(() =>
+      ctx.sb.from("profiles").select(
+        "id,full_name,email,role,active,created_at",
+      ).order("created_at").order("id")
+    );
+    if (request !== latest) return;
     if (error) {
       return box.replaceChildren(h("div", { class: "alert error" }, "Could not load staff."));
     }
@@ -139,91 +332,185 @@ export async function render(root, ctx) {
     const gatesOf = (id) =>
       (links ?? []).filter((l) => l.profile_id === id).map((l) => gateName.get(l.gate_id))
         .filter(Boolean);
+
+    rows = data ?? [];
+    const pageTotal = rows.length;
+    const activeCount = rows.filter((p) => p.active).length;
+    const guards = rows.filter((p) => p.role === "guard" && p.active);
+    const assignedGuards = guards.filter((p) => gatesOf(p.id).length > 0).length;
+    const admins = rows.filter((p) => p.role === "admin" && p.active).length;
+    const pct = (n) => pageTotal ? Math.round((n / pageTotal) * 100) : 0;
+
+    pill.textContent = `${total} Staff Account${total === 1 ? "" : "s"}`;
+    pill.classList.toggle("clear", activeCount > 0 || total === 0);
+
+    kpis.replaceChildren(
+      kpi(
+        "",
+        "Total staff",
+        two(total),
+        `${activeCount} active · ${pageTotal - activeCount} disabled`,
+        total > 0,
+        total ? 100 : 0,
+      ),
+      kpi(
+        "",
+        "Active accounts",
+        two(activeCount),
+        pageTotal ? `${pct(activeCount)}% enabled` : "None",
+        activeCount > 0,
+        pct(activeCount),
+      ),
+      kpi(
+        "info",
+        "Active guards",
+        two(guards.length),
+        guards.length ? `${assignedGuards} with gates assigned` : "No active guards",
+        guards.length > 0,
+        pct(guards.length),
+      ),
+      kpi(
+        "warn",
+        "Administrators",
+        two(admins),
+        "Full console access",
+        admins > 0,
+        pct(admins),
+      ),
+    );
+    syncTabCounts();
+
+    if (!pageTotal) {
+      noMatches.hidden = true;
+      return box.replaceChildren(
+        h(
+          "div",
+          { class: "ap-empty-card" },
+          h("span", { class: "ap-empty-icon", "aria-hidden": "true" }, svgIcon(ICON_USERS)),
+          h("strong", {}, "No staff accounts found"),
+          h("p", {}, "Create guard or administrator accounts to manage gate operations."),
+        ),
+      );
+    }
+
     const tbody = h("tbody");
-    for (const p of data) {
+    for (const p of rows) {
       const me = p.id === ctx.profile.id;
+      const g = gatesOf(p.id);
       tbody.append(h(
         "tr",
-        {},
+        {
+          "data-role": p.role,
+          "data-active": String(Boolean(p.active)),
+          "data-search": `${p.full_name} ${p.email ?? ""} ${p.role} ${g.join(" ")}`
+            .toLocaleLowerCase(),
+        },
         h(
           "td",
-          {},
-          h("strong", {}, p.full_name),
-          me ? h("span", { class: "muted" }, " (you)") : null,
+          { "data-label": "Staff" },
+          h(
+            "div",
+            { class: "ap-owner" },
+            h(
+              "b",
+              { class: "st-name-line" },
+              p.full_name,
+              me ? h("span", { class: "st-you-pill" }, "You") : null,
+            ),
+            h("small", {}, p.email ?? "No email"),
+          ),
         ),
-        h("td", {}, p.email ?? "—"),
-        h("td", { class: "cat" }, p.role),
         h(
           "td",
-          {},
-          p.role === "admin" ? h("span", { class: "muted" }, "All gates") : (() => {
-            const g = gatesOf(p.id);
-            return g.length
-              ? h("div", { class: "gate-chips" }, g.map((n) => h("span", {}, n)))
-              : h("span", { class: "muted" }, "None assigned");
-          })(),
+          { "data-label": "Role" },
+          h(
+            "span",
+            { class: `ap-cat ${p.role === "admin" ? "official" : "visitor"}` },
+            p.role === "admin" ? "Admin" : "Guard",
+          ),
         ),
         h(
           "td",
-          {},
-          h("span", { class: `st ${p.active ? "ok" : "off"}` }, p.active ? "Active" : "Disabled"),
+          { "data-label": "Gates" },
+          p.role === "admin"
+            ? h("span", { class: "ap-muted-dash" }, "All gates")
+            : g.length
+            ? h("div", { class: "st-chip-list" }, g.map((n) => h("span", { class: "st-chip" }, n)))
+            : h("span", { class: "ap-muted-dash" }, "None assigned"),
         ),
-        h("td", {}, fmtTime(p.created_at, ctx.tz)),
         h(
           "td",
-          {},
+          { "data-label": "Status" },
+          h(
+            "span",
+            { class: `st ${p.active ? "approved" : "off"}` },
+            p.active ? "Active" : "Disabled",
+          ),
+        ),
+        h("td", { class: "ap-submitted", "data-label": "Created" }, fmtTime(p.created_at, ctx.tz)),
+        h(
+          "td",
+          { "data-label": "Actions" },
           h(
             "div",
             { class: "row-actions" },
             p.role === "guard"
-              ? h("button", {
-                class: "btn sm",
-                type: "button",
-                onclick: () => assignGates(p),
-              }, "Assign gates")
+              ? iconBtn(
+                "approve",
+                `Assign gates for ${p.full_name}`,
+                ICON_GATE,
+                () => assignGates(p),
+              )
               : null,
-            h("button", {
-              class: "btn sm ghost",
-              type: "button",
-              onclick: async () => {
-                const a = await ask({
-                  title: `New password for ${p.full_name}`,
-                  okText: "Set password",
-                  fields: [PASSWORD_FIELD],
-                });
-                if (a) {
-                  await attempt(
-                    () =>
-                      callStaff(ctx, {
-                        action: "set_password",
-                        user_id: p.id,
-                        password: a.password,
-                      }),
-                    "Password updated.",
-                  );
-                }
-              },
-            }, "Set password"),
-            me ? null : h("button", {
-              class: "btn sm ghost",
-              type: "button",
-              onclick: async () =>
-                await attempt(
-                  () => ctx.sb.from("profiles").update({ active: !p.active }).eq("id", p.id),
-                  p.active ? "Account disabled." : "Account enabled.",
-                ) && load(),
-            }, p.active ? "Disable" : "Enable"),
-            me ? null : h("button", {
-              class: "btn sm ghost",
-              type: "button",
-              onclick: async () =>
+            iconBtn("view", `Set password for ${p.full_name}`, ICON_KEY, async () => {
+              const a = await ask({
+                title: `New password for ${p.full_name}`,
+                okText: "Set password",
+                fields: [PASSWORD_FIELD],
+              });
+              if (a) {
                 await attempt(
                   () =>
-                    ctx.sb.from("profiles").update({ role: p.role === "admin" ? "guard" : "admin" })
-                      .eq("id", p.id),
-                  "Role changed.",
-                ) && load(),
-            }, p.role === "admin" ? "Make guard" : "Make admin"),
+                    callStaff(ctx, {
+                      action: "set_password",
+                      user_id: p.id,
+                      password: a.password,
+                    }),
+                  "Password updated.",
+                );
+              }
+            }),
+            me ? null : iconBtn(
+              p.active ? "reject" : "approve",
+              p.active ? `Disable ${p.full_name}` : `Enable ${p.full_name}`,
+              ICON_POWER,
+              async () => {
+                if (
+                  await attempt(
+                    () => ctx.sb.from("profiles").update({ active: !p.active }).eq("id", p.id),
+                    p.active ? "Account disabled." : "Account enabled.",
+                  )
+                ) await load();
+              },
+            ),
+            me ? null : iconBtn(
+              "view",
+              p.role === "admin"
+                ? `Switch ${p.full_name} to Guard`
+                : `Promote ${p.full_name} to Admin`,
+              ICON_ROLE,
+              async () => {
+                if (
+                  await attempt(
+                    () =>
+                      ctx.sb.from("profiles").update({
+                        role: p.role === "admin" ? "guard" : "admin",
+                      }).eq("id", p.id),
+                    "Role changed.",
+                  )
+                ) await load();
+              },
+            ),
           ),
         ),
       ));
@@ -233,23 +520,41 @@ export async function render(root, ctx) {
         "div",
         { class: "tablewrap" },
         h(
-          "table",
-          { class: "data" },
+          "div",
+          { class: "ap-table-bar" },
+          h("span", { class: "ap-table-summary" }, ""),
+          h("span", { class: "vh-range-meta" }, "Hover icons for account actions"),
+        ),
+        h(
+          "div",
+          { class: "ap-table-scroll" },
           h(
-            "thead",
-            {},
+            "table",
+            { class: "data ap-table st-table", "aria-label": "Staff accounts" },
             h(
-              "tr",
+              "thead",
               {},
-              ["Name", "Email", "Role", "Gates", "Status", "Created", ""].map((x) =>
-                h("th", {}, x)
+              h(
+                "tr",
+                {},
+                ["Staff", "Role", "Gates", "Status", "Created", "Actions"].map((x) =>
+                  h("th", { scope: "col", class: x === "Created" ? "ap-submitted" : "" }, x)
+                ),
               ),
             ),
+            tbody,
           ),
-          tbody,
         ),
       ),
     );
+    applyFilters();
   }
+
+  refreshBtn.addEventListener("click", async () => {
+    refreshBtn.setAttribute("aria-busy", "true");
+    await load();
+    refreshBtn.removeAttribute("aria-busy");
+  });
+  search.addEventListener("input", () => applyFilters(true));
   await load();
 }

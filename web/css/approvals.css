@@ -953,3 +953,340 @@
   border-color: rgba(251, 191, 36, 0.32);
   background: rgba(251, 191, 36, 0.12);
 }
+
+/* ---- Shared status variants for Logs, Gates, Staff, Health ---- */
+.vehicles-view .st.ok,
+.vehicles-view .st.IN {
+  color: #bef264;
+  background: rgba(163, 230, 53, 0.12);
+  border: 1px solid rgba(163, 230, 53, 0.28);
+}
+.vehicles-view .st.warning {
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+}
+.vehicles-view .st.OUT {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.vehicles-view .st.off {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.vehicles-view .st.IN,
+.vehicles-view .st.OUT {
+  text-transform: uppercase;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ---- Logs view extensions ---- */
+.logs-view .lg-tab-row {
+  margin: 18px 0 14px;
+}
+.logs-view .lg-pane[hidden] {
+  display: none;
+}
+.logs-view .lg-filterbar {
+  flex-wrap: wrap;
+}
+.logs-view .lg-filterbar .ap-search {
+  min-width: 220px;
+}
+.logs-view .lg-date-field {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ap-control-h);
+  min-height: var(--ap-control-h);
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: var(--ap-recessed);
+}
+.logs-view .lg-date-field span {
+  font: 600 10px/1 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ap-dim);
+}
+.admin-home .approvals-view.logs-view input.lg-date {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ap-text);
+  font: 500 12.5px/1 "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+.admin-home .approvals-view.logs-view input.lg-date:focus {
+  outline: none;
+}
+.logs-view .lg-date-field:focus-within {
+  border-color: #a3e635;
+}
+.logs-view .lg-export-note {
+  margin: -6px 0 14px;
+  color: var(--ap-muted);
+  font: 500 12.5px/1.4 "Plus Jakarta Sans", sans-serif;
+}
+.logs-view .lg-export-note[hidden] {
+  display: none;
+}
+.logs-view .lg-table th:last-child,
+.logs-view .lg-table td:last-child {
+  width: auto;
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .logs-view .lg-date-field {
+    flex: 1 1 150px;
+    justify-content: space-between;
+  }
+  .logs-view .lg-table td:last-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    grid-column: auto;
+  }
+  .logs-view .lg-table td:last-child::before {
+    display: block;
+  }
+}
+
+/* ---- Gates & Staff shared chips & table rules ---- */
+.st-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.st-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: 500 11.5px/1.1 "Plus Jakarta Sans", sans-serif;
+  white-space: nowrap;
+}
+.st-name-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.st-you-pill {
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(163, 230, 53, 0.32);
+  background: rgba(163, 230, 53, 0.12);
+  color: #bef264;
+  font: 700 9.5px/1 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+}
+.staff-view .st-table td:last-child {
+  width: 184px;
+}
+@media (max-width: 760px) {
+  .gates-view .ap-table td:last-child .row-actions,
+  .staff-view .st-table td:last-child .row-actions {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  }
+}
+
+/* ---- System Health view extensions ---- */
+.health-view .hl-kpis {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 1200px) {
+  .health-view .hl-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .health-view .hl-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.health-view .hl-table td:last-child {
+  width: 56px;
+}
+.health-view .hl-msg {
+  color: var(--ap-text);
+  font-weight: 500;
+  max-width: 460px;
+  overflow-wrap: anywhere;
+}
+.health-view .hl-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--ap-muted);
+  transition: transform 0.18s ease, color 0.15s ease;
+}
+.health-view .hl-chev svg {
+  width: 15px;
+  height: 15px;
+}
+.health-view .hl-row.is-open .hl-chev {
+  transform: rotate(180deg);
+  color: #a3e635;
+}
+.health-view .hl-detail-row td {
+  padding: 0 18px 16px;
+  background: rgba(8, 12, 18, 0.55);
+}
+.health-view .hl-stack {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: #080c12;
+  color: #cbd5e1;
+  font: 400 12px/1.55 "JetBrains Mono", ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.health-view .hl-footnote {
+  margin: 12px 4px 0;
+  color: var(--ap-dim);
+  font: 400 12px/1.5 "Plus Jakarta Sans", sans-serif;
+}
+@media (max-width: 760px) {
+  .health-view .hl-detail-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .health-view .hl-detail-row td {
+    padding: 0;
+    background: transparent;
+  }
+  .health-view .hl-detail-row td::before {
+    display: none;
+  }
+}
+
+/* ---- Settings view extensions ---- */
+.settings-view .set-form {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-view .set-error {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  background: rgba(244, 63, 94, 0.1);
+  color: #fda4af;
+  font: 500 13px/1.45 "Plus Jakarta Sans", sans-serif;
+}
+.settings-view .set-error[hidden] {
+  display: none;
+}
+.settings-view .set-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.settings-view .set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid var(--ap-border);
+  background: linear-gradient(180deg, var(--ap-surface-top) 0%, var(--ap-surface-bot) 100%);
+  box-shadow: var(--ap-shadow), var(--ap-inner-glow);
+}
+.settings-view .set-card.is-wide {
+  grid-column: 1 / -1;
+}
+.settings-view .set-card-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+.settings-view .set-card-head h2 {
+  margin: 0;
+  font: 700 15.5px/1.25 "Space Grotesk", sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--ap-text);
+}
+.settings-view .set-card-head p {
+  margin: 4px 0 0;
+  color: var(--ap-muted);
+  font: 400 12.5px/1.45 "Plus Jakarta Sans", sans-serif;
+}
+.settings-view .set-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.settings-view .set-fields.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.settings-view .set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-view .set-field label {
+  font: 600 11px/1.2 "JetBrains Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9fb2c2;
+}
+.admin-home .approvals-view.settings-view input.set-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--ap-control-h);
+  min-height: var(--ap-control-h);
+  margin: 0;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: var(--ap-recessed);
+  color: var(--ap-text);
+  font: 500 13.5px/1 "Plus Jakarta Sans", sans-serif;
+  transition: border-color 0.15s ease;
+}
+.admin-home .approvals-view.settings-view input.set-input:focus {
+  outline: none;
+  border-color: #a3e635;
+}
+.settings-view .set-select-wrap,
+.admin-home .approvals-view.settings-view select.set-select {
+  width: 100%;
+}
+.settings-view .set-hint {
+  margin: 0;
+  color: var(--ap-dim);
+  font: 400 12px/1.45 "Plus Jakarta Sans", sans-serif;
+}
+@media (max-width: 960px) {
+  .settings-view .set-grid,
+  .settings-view .set-fields.is-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 639px) {
+  .settings-view .set-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+}

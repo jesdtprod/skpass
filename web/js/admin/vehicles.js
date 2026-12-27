@@ -1,3 +1,4 @@
+import { TABLE_PAGE_SIZE as PAGE, tablePage, tablePager } from "./table-pagination.js";
 import { ask } from "./dialog.js";
 import { kpiStripSkeleton, tableSkeleton } from "./skeleton.js";
 import {
@@ -12,8 +13,6 @@ import {
 } from "./util.js";
 import { openVehicle, statusBadge, VEHICLE_TYPES } from "./vehicle-detail.js";
 import { filterVehicleStatus, vehicleStatus, vehicleToday } from "./vehicle-status.js";
-
-const PAGE = 10;
 
 const ICON_REFRESH =
   "M4 4v6h6M20 20v-6h-6M5.6 9a8 8 0 0 1 13.6-2.4L20 10M18.4 15a8 8 0 0 1-13.6 2.4L4 14";
@@ -344,7 +343,7 @@ export async function render(root, ctx) {
     }
     const total = count ?? data.length;
     if (state.page > 0 && !data.length) {
-      state.page = Math.max(0, Math.ceil(total / PAGE) - 1);
+      state.page = tablePage(state.page, total).page;
       return load({ quiet });
     }
     const filtered = !!(state.term.trim() || state.status || state.category);
@@ -455,7 +454,6 @@ export async function render(root, ctx) {
         h("td", { "data-label": "Action" }, h("div", { class: "row-actions" }, viewBtn)),
       ));
     }
-    const pages = Math.max(1, Math.ceil(total / PAGE));
     const startIdx = state.page * PAGE + 1;
     const endIdx = Math.min(total, state.page * PAGE + data.length);
     list.replaceChildren(
@@ -500,33 +498,15 @@ export async function render(root, ctx) {
             tbody,
           ),
         ),
-        h(
-          "div",
-          { class: "vh-pager" },
-          h("span", { class: "vh-page-label" }, `Page ${state.page + 1} of ${pages}`),
-          h(
-            "div",
-            { class: "vh-pager-actions" },
-            h("button", {
-              class: "ap-btn vh-page-btn",
-              type: "button",
-              disabled: state.page === 0,
-              onclick: () => {
-                state.page--;
-                load();
-              },
-            }, "Previous"),
-            h("button", {
-              class: "ap-btn vh-page-btn",
-              type: "button",
-              disabled: state.page + 1 >= pages,
-              onclick: () => {
-                state.page++;
-                load();
-              },
-            }, "Next"),
-          ),
-        ),
+        tablePager({
+          page: state.page,
+          total,
+          label: "Vehicles",
+          onPage: (page) => {
+            state.page = page;
+            return load();
+          },
+        }),
       ),
     );
   }

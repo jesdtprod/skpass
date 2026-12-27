@@ -376,20 +376,21 @@ export function renderRouteSkeleton(routeId) {
 
     case "logs": {
       root.append(
-        headerSkeleton("110px", "350px"),
+        headerSkeleton("110px", "360px", [
+          bone("95px", "36px", 10),
+          boneBrand("120px", "36px", 10),
+        ]),
         h(
           "div",
           { class: "admin-skeleton-toolbar" },
-          bone("120px", "40px", 10, "admin-skeleton-input"),
-          bone("120px", "40px", 10, "admin-skeleton-input"),
-          bone("130px", "40px", 10, "admin-skeleton-input"),
-          bone("110px", "40px", 10, "admin-skeleton-input"),
-          bone("110px", "40px", 10, "admin-skeleton-input"),
-          bone("130px", "40px", 10, "admin-skeleton-input"),
-          bone("105px", "38px", 10),
+          bone("220px", "44px", 11, "admin-skeleton-input"),
+          bone("140px", "44px", 11),
+          bone("140px", "44px", 11),
+          bone("140px", "44px", 11),
+          bone("130px", "44px", 11),
         ),
         tableSkeleton({
-          cols: ["110px", "90px", "60px", "65px", "85px", "75px", "130px", "110px"],
+          cols: ["115px", "95px", "130px", "80px", "65px", "85px", "105px", "105px"],
           rows: 8,
         }),
       );
@@ -398,28 +399,43 @@ export function renderRouteSkeleton(routeId) {
 
     case "gates": {
       root.append(
-        headerSkeleton("120px", "360px", [boneBrand("110px", "38px", 10)]),
+        headerSkeleton("120px", "360px", [
+          bone("95px", "36px", 10),
+          boneBrand("115px", "36px", 10),
+        ]),
+        kpiStripSkeleton(4),
         h(
           "div",
-          {
-            style:
-              "display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px",
-          },
-          bone("100%", "140px", 14),
-          bone("100%", "140px", 14),
-          bone("100%", "140px", 14),
+          { class: "admin-skeleton-toolbar" },
+          bone("260px", "44px", 11, "admin-skeleton-input"),
+          bone("340px", "44px", 11),
         ),
+        tableSkeleton({
+          cols: ["160px", "80px", "120px", "150px", "80px"],
+          rows: 4,
+          actions: 3,
+        }),
       );
       break;
     }
 
     case "staff": {
       root.append(
-        headerSkeleton("120px", "340px", [boneBrand("110px", "38px", 10)]),
+        headerSkeleton("120px", "360px", [
+          bone("95px", "36px", 10),
+          boneBrand("115px", "36px", 10),
+        ]),
+        kpiStripSkeleton(4),
+        h(
+          "div",
+          { class: "admin-skeleton-toolbar" },
+          bone("260px", "44px", 11, "admin-skeleton-input"),
+          bone("320px", "44px", 11),
+        ),
         tableSkeleton({
-          cols: ["140px", "160px", "80px", "130px", "110px"],
+          cols: ["165px", "90px", "145px", "80px", "110px"],
           rows: 5,
-          actions: 2,
+          actions: 3,
         }),
       );
       break;
@@ -427,21 +443,13 @@ export function renderRouteSkeleton(routeId) {
 
     case "health": {
       root.append(
-        headerSkeleton("170px", "300px"),
-        h(
-          "div",
-          {
-            style:
-              "display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-bottom:12px",
-          },
-          bone("100%", "90px", 14),
-          bone("100%", "90px", 14),
-          bone("100%", "90px", 14),
-          bone("100%", "90px", 14),
-          bone("100%", "90px", 14),
-        ),
+        headerSkeleton("170px", "360px", [
+          bone("95px", "36px", 10),
+          bone("110px", "36px", 10),
+        ]),
+        kpiStripSkeleton(5),
         tableSkeleton({
-          cols: ["120px", "180px", "100px", "140px"],
+          cols: ["120px", "90px", "260px", "120px"],
           rows: 5,
         }),
       );
@@ -450,14 +458,19 @@ export function renderRouteSkeleton(routeId) {
 
     case "settings": {
       root.append(
-        headerSkeleton("130px", "260px"),
+        headerSkeleton("130px", "360px", [
+          bone("90px", "36px", 10),
+          boneBrand("130px", "36px", 10),
+        ]),
         h(
           "div",
-          { style: "display:flex;flex-direction:column;gap:18px" },
-          bone("100%", "180px", 16),
-          bone("100%", "160px", 16),
-          bone("100%", "200px", 16),
+          {
+            style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px",
+          },
+          bone("100%", "220px", 18),
+          bone("100%", "220px", 18),
         ),
+        bone("100%", "190px", 18),
       );
       break;
     }
