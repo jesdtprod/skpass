@@ -157,8 +157,19 @@ nav > a {
 }
 @media (min-width: 1024px) {
   footer {
+    display: flex;
+    align-items: center;
     min-height: 76px;
     padding-block: 7px;
+  }
+  .inner {
+    width: 100%;
+  }
+  .footer-links {
+    gap: 2px;
+  }
+  nav > a {
+    min-height: 24px;
   }
 }
 a:hover {
