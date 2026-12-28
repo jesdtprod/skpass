@@ -155,6 +155,12 @@ nav > a {
   flex-direction: column;
   align-items: flex-start;
 }
+@media (min-width: 1024px) {
+  footer {
+    min-height: 76px;
+    padding-block: 7px;
+  }
+}
 a:hover {
   color: #e9eef0;
 }

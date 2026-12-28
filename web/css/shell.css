@@ -18,7 +18,7 @@ skpass-footer {
 }
 @media (min-width: 1024px) {
   skpass-footer {
-    min-height: 94px;
+    min-height: 76px;
   }
 }
 
